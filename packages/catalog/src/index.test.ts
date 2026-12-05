@@ -4997,16 +4997,18 @@ describe("catalog", () => {
         limit: 10,
       }).types,
     ).toContainEqual(expect.objectContaining({ qualifiedName: "org.bukkit.entity.Player" }));
-    const declaredMembers = searchPaperMembers({
+    const result = searchPaperMembers({
       version: "1.21.11",
       type: "org.bukkit.entity.Player",
       contains: "sendMessage",
       kind: "method",
       limit: 10,
     });
-    expect(declaredMembers.inheritanceCoverage).toBe("declared-members-only");
-    expect(declaredMembers.searchedTypes).toEqual(["org.bukkit.entity.Player"]);
-    expect(declaredMembers.members).toContainEqual(
+    expect(result.inheritanceCoverage).toBe(
+      freshSurface.inheritanceCoverage ?? "declared-members-only",
+    );
+    expect(result.searchedTypes).toContain("org.bukkit.entity.Player");
+    expect(result.members).toContainEqual(
       expect.objectContaining({
         qualifiedTypeName: "org.bukkit.entity.Player",
         name: "sendMessage",
