@@ -170014,19 +170014,21 @@
       "id": "paper-javadocs-type-search-index-1.20.1",
       "kind": "official-javadocs-search-index",
       "url": "https://jd.papermc.io/paper/1.20.1/type-search-index.js",
-      "retrievedAt": "2026-09-23T04:20:46.000Z"
+      "retrievedAt": "2026-12-07T13:32:59Z",
+      "lastModified": "Mon, 07 Dec 2026 13:36:07 GMT"
     },
     {
       "id": "paper-javadocs-member-search-index-1.20.1",
       "kind": "official-javadocs-search-index",
       "url": "https://jd.papermc.io/paper/1.20.1/member-search-index.js",
-      "retrievedAt": "2026-09-23T04:20:46.000Z"
+      "retrievedAt": "2026-12-07T13:32:59Z",
+      "lastModified": "Mon, 07 Dec 2026 13:36:07 GMT"
     },
     {
       "id": "paper-javadocs-overview-tree-1.20.1",
       "kind": "official-javadocs-type-hierarchy",
       "url": "https://jd.papermc.io/paper/1.20.1/overview-tree.html",
-      "retrievedAt": "2026-09-23T04:20:46.000Z"
+      "retrievedAt": "2026-12-07T13:32:59Z"
     }
   ]
 }
