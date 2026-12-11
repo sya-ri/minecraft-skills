@@ -16,6 +16,7 @@ import {
   getCatalog,
   getDataManifest,
   getDatapackSchemaSurface,
+  getPackFileSchema,
   getPaperApiSurface,
   getPaperPluginData,
   getVersionDetail,
@@ -1156,8 +1157,10 @@ function validationSampleContent(
     };
   }
   if (path.endsWith(".json")) {
-    // Official 26.3 block-transformer files use an array at the JSON root.
-    if (domain === "datapack" && /(?:^|\/)data\/[^/]+\/block_transformer\//.test(path)) {
+    if (
+      domain === "datapack" &&
+      getPackFileSchema({ version: detail.version, domain, path }).jsonSchema?.type === "array"
+    ) {
       return [];
     }
     return {};
