@@ -24,6 +24,7 @@ import {
   getPaperPluginData,
   getSupportMatrix,
   getVersionDetail,
+  getVersionIndex,
 } from "@minecraft-skills/catalog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readBoundedArchiveFile } from "./boundedArchiveFile.js";
@@ -2390,7 +2391,9 @@ describe("minecraft-skills CLI", () => {
   });
 
   it("prints latest Java version", async () => {
-    expect((await capture(["minecraft", "latest"])).stdout).toEqual(["26.3"]);
+    expect((await capture(["minecraft", "latest"])).stdout).toEqual([
+      getVersionIndex("java").latest.release,
+    ]);
   });
 
   it("prints effective version coverage", async () => {

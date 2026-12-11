@@ -61,6 +61,7 @@ import { ingestResourcepackModelSummaries } from "./resourcepackModelSummaries.j
 import { buildResourcepackModelSummary } from "./resourcepackModels.js";
 import { ingestVanillaInventories } from "./vanillaInventories.js";
 import { buildVanillaData, type VanillaPathIndex } from "./vanillaInventory.js";
+import { writeVersionSupportDocumentation } from "./versionSupportDocumentation.js";
 
 type ValidationResult = {
   ok: boolean;
@@ -1445,6 +1446,7 @@ Usage:
   minecraft-skills-maintainer audit-current-sources
   minecraft-skills-maintainer package-smoke [--keep-temp]
   minecraft-skills-maintainer write-data-manifest [--data-version <version>] [--base-url <url>]
+  minecraft-skills-maintainer write-version-support
   minecraft-skills-maintainer ingest-java-manifest --input <manifest.json> [--retrieved-at <iso>]
   minecraft-skills-maintainer ingest-java-version-detail --version-json <version.json> [--version-json-url <url>] [--client-jar <client.jar>] [--retrieved-at <iso>]
   minecraft-skills-maintainer ingest-java-version-details [--skip-client-jars] [--force] [--retrieved-at <iso>]
@@ -1472,6 +1474,7 @@ Commands:
   audit-current-sources Compare bundled latest Java/Paper data with Mojang and PaperMC APIs.
   package-smoke         Pack public packages, install them in a temp project, and smoke-test imports/bins.
   write-data-manifest   Regenerate downloadable heavy data manifest from checked-in surface files.
+  write-version-support Regenerate the version coverage table and aliases from the bundled data.
   ingest-java-manifest  Generate Java 1.13+ release index from Mojang version manifest.
   ingest-java-version-detail
                         Generate detail JSON from Mojang version JSON and optional client jar.
@@ -1971,6 +1974,12 @@ export async function runMaintainerCli(argv: string[]): Promise<number> {
       const root = findRepositoryRoot();
       const written = materializeVersionDetails(root);
       console.log(`wrote ${written} Java version detail files`);
+      return 0;
+    }
+
+    if (command === "write-version-support") {
+      writeVersionSupportDocumentation(findRepositoryRoot());
+      console.log("updated docs/VERSION_SUPPORT.md");
       return 0;
     }
 

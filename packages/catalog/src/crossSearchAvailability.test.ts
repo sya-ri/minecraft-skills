@@ -54,16 +54,17 @@ describe("cross-search availability", () => {
   });
 
   it("preserves Paper guidance without an API cache and resolves aliases exactly", async () => {
-    state.missing.add("java/paper-api-surfaces/26.3.json");
-    const { searchAll } = await import("./index.js");
+    const { getPaperPluginData, searchAll } = await import("./index.js");
+    const latestPaper = getPaperPluginData().latest.minecraftVersion;
+    state.missing.add(`java/paper-api-surfaces/${latestPaper}.json`);
     const result = searchAll({ query: "paper event", version: "latest", domain: "paper-plugin" });
-    expect(result.version).toBe("26.3");
+    expect(result.version).toBe(latestPaper);
     expect(result.results.some((entry) => entry.surface === "catalog")).toBe(true);
     expect(result.unavailableSurfaces).toEqual([
       {
         surface: "paper-api",
         reason: "not-available",
-        fetch: { kind: "paper-api-surface", version: "26.3" },
+        fetch: { kind: "paper-api-surface", version: latestPaper },
       },
     ]);
     expect(state.fetch).not.toHaveBeenCalled();

@@ -10,7 +10,7 @@ datapacks, resourcepacks, or Paper plugins. A `✅` entry means minecraft-skills
 machine-readable surface for that topic; a blank cell means the surface is not available for that
 version. It does not prove behavior beyond the surface described in `docs/USAGE.md`.
 
-## Summary
+## Additional coverage
 
 - Entity metadata declarations: exact Java 26.3 (161 entity types), 26.2 (158) and 1.21.11 (157),
   available as downloadable `entity-metadata-surface` data with zero initial extraction gaps.
@@ -19,30 +19,9 @@ version. It does not prove behavior beyond the surface described in `docs/USAGE.
   [entity metadata coverage](ENTITY_METADATA.md#coverage-and-integrity).
 - Block property/state definitions: Java 26.3, 26.2 and 1.21.11, available as the downloadable
   `block-state-surface` kind. Other releases are explicitly unsupported for this new surface.
-
-- Java release coverage: 1.13 through 26.3 (51 releases).
-- Datapack coverage: server reports, command paths, vanilla datapack paths, and observed schema
-  surfaces for 51/51 releases.
-- Resourcepack coverage: vanilla asset paths and model summaries for 51/51 releases.
-- Paper support metadata: 47 Minecraft versions, latest 26.3 build 5 (ALPHA).
-- Paper API package indexes: 47/47 supported Paper versions.
-- Paper API type/member surfaces: 39/47 supported Paper versions. Inherited member searches
-  have Javadocs hierarchy coverage for 1.20.1, 26.2 and 26.3; other surfaces remain
-  declared-members-only.
-- Downloadable heavy surfaces include command trees, block states, entity metadata, datapack
-  schema surfaces, Paper API surfaces and resourcepack models. The manifest lists their hashes
-  and pinned Git commit or release-tag URLs; installed packages fetch them into the runtime cache
-  on demand.
-
-## Aliases
-
-| Alias | Version |
-| --- | --- |
-| latestJava | 26.3 |
-| latestPaper | 26.3 |
-| latestWithDatapackSchemaSurface | 26.3 |
-| latestWithPaperApiSurface | 26.3 |
-| latestWithResourcepackModels | 26.3 |
+- Paper member search reports whether each version includes Javadocs hierarchy coverage.
+- The heavy data manifest records the downloadable files, source URLs, and hashes. Installed
+  packages fetch these files into the runtime cache on demand.
 
 ## Legend
 
@@ -57,6 +36,27 @@ version. It does not prove behavior beyond the surface described in `docs/USAGE.
   version. Package indexes may still exist when this cell is blank.
 - `Heavy data` means at least one domain surface is downloadable via `minecraft-skills data fetch`;
   the npm package keeps large surfaces out of the tarball.
+
+<!-- version-support:start -->
+
+## Summary
+
+- Java release coverage: 1.13 through 26.3 (51 releases).
+- Datapack coverage: 51/51 releases.
+- Resourcepack coverage: 51/51 releases.
+- Paper support metadata: 47 Minecraft versions, latest 26.3 build 5 (ALPHA).
+- Paper API package indexes: 47/47 supported Paper versions.
+- Paper API type/member surfaces: 39/47 supported Paper versions.
+
+## Aliases
+
+| Alias | Version |
+| --- | --- |
+| latestJava | 26.3 |
+| latestPaper | 26.3 |
+| latestWithDatapackSchemaSurface | 26.3 |
+| latestWithPaperApiSurface | 26.3 |
+| latestWithResourcepackModels | 26.3 |
 
 ## Version Table
 
@@ -114,7 +114,4 @@ version. It does not prove behavior beyond the surface described in `docs/USAGE.
 | 1.13.1 | 2018-08-22 | 4 | 4 | ✅ | ✅ | ✅ | 386 | ✅ | ✅ |
 | 1.13 | 2018-07-18 | 4 | 4 | ✅ | ✅ | ✅ | 173 |  | ✅ |
 
-## Notes
-
-- Paper latest supported version is 26.3; its recorded build 5 is ALPHA. Versions without Paper support: 26.1, 1.21.2, 1.20.3, 1.16.
-- Paper API package indexes exist, but type/member surfaces are unavailable for: 1.13, 1.14, 1.15, 1.17, 1.18, 1.19, 1.20, 1.21.
+<!-- version-support:end -->

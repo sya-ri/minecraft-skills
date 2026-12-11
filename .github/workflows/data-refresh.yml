@@ -106,6 +106,7 @@ jobs:
           node packages/maintainer/dist/cli.mjs write-data-manifest \
             --data-version "$DATA_VERSION" \
             --base-url "https://raw.githubusercontent.com/sya-ri/minecraft-skills/main/packages/data/data"
+          node packages/maintainer/dist/cli.mjs write-version-support
           mise exec -- pnpm exec biome check . --write
 
       - name: Check refreshed data
