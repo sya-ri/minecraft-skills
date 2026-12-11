@@ -2398,14 +2398,20 @@ describe("minecraft-skills CLI", () => {
 
   it("prints effective version coverage", async () => {
     const result = await capture(["minecraft", "list"]);
-    expect(result.stdout[0]).toBe("26.3\trelease\t2026-09-15T11:23:02+00:00\tversion-json-and-jar");
+    const latest = getVersionDetail("java", getVersionIndex("java").latest.release);
+    expect(result.stdout[0]).toBe(
+      [latest.version, latest.type, latest.releaseTime, latest.coverage].join("\t"),
+    );
   });
 
   it("prints pack formats by version", async () => {
     const result = await capture(["minecraft", "pack-formats"]);
-    expect(result.stdout[0]).toContain("26.3\t2026-09-15T11:23:02+00:00\tdata=121");
-    expect(result.stdout[0]).toContain("resource=97");
-    expect(result.stdout[0]).toContain("paper=api-reference-linked");
+    expect(result.stdout.map((line) => line.split("\t")[0])).toEqual(
+      getVersionIndex("java").versions.map(({ id }) => id),
+    );
+    expect(result.stdout.find((line) => line.startsWith("26.3\t"))?.split("\t")).toEqual(
+      expect.arrayContaining(["data=121", "resource=97", "paper=api-reference-linked"]),
+    );
   });
 
   it("prints one pack format and reverse pack format matches", async () => {
@@ -3502,7 +3508,9 @@ describe("minecraft-skills CLI", () => {
   it("prints vanilla inventory", async () => {
     const result = await capture(["minecraft", "vanilla-inventory"]);
     expect(result.code).toBe(0);
-    expect(result.stdout.join("\n")).toContain('"version": "26.3"');
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      version: getVersionIndex("java").latest.release,
+    });
     expect(result.stdout.join("\n")).toContain('"assets/minecraft/models"');
     expect(result.stdout.join("\n")).toContain('"data/minecraft/tags"');
   });
