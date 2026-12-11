@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 0.1.14 - 2026-12-12
+
+### Added
+
+- Bundled vanilla metadata, pack formats, and server report summaries for Minecraft Java 26.4,
+  plus downloadable datapack schemas and resourcepack model summaries.
+- Paper 26.4 support metadata and Javadoc indexes for build 61 (ALPHA). Paper 26.3 build 273
+  (STABLE) and its refreshed API indexes remain available by exact version.
+
+### Fixed
+
+- Data Refresh regenerates the version support table, validates samples using observed JSON
+  root shapes, and records manifest hashes after formatting. Tests follow the bundled latest
+  versions and continue to check historical data by exact version.
+
+### Changed
+
+- Published data snapshot `2026.12.11-32`, with downloadable surfaces pinned to the `v0.1.14`
+  tag. See the [version support table](docs/VERSION_SUPPORT.md) for available features by version.
+
 ## 0.1.13 - 2026-11-27
 
 ### Fixed
