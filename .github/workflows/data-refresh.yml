@@ -103,10 +103,12 @@ jobs:
           node packages/maintainer/dist/cli.mjs ingest-resourcepack-models-all \
             --retrieved-at "$RETRIEVED_AT"
           node packages/maintainer/dist/cli.mjs materialize-version-details
+          mise exec -- pnpm exec biome check . --write
           node packages/maintainer/dist/cli.mjs write-data-manifest \
             --data-version "$DATA_VERSION" \
             --base-url "https://raw.githubusercontent.com/sya-ri/minecraft-skills/main/packages/data/data"
-          mise exec -- pnpm exec biome check . --write
+          mise exec -- pnpm exec biome format --write packages/data/data/data-manifest.json
+          node packages/maintainer/dist/cli.mjs write-version-support
 
       - name: Check refreshed data
         if: ${{ steps.paper.outputs.changed == 'true' || steps.audit.outcome == 'failure' || (github.event_name == 'workflow_dispatch' && inputs.force) }}

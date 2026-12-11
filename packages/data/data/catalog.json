@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "latest": {
-    "java": "26.3"
+    "java": "26.4"
   },
   "supportPolicy": {
     "javaPrimarySince": "1.13",

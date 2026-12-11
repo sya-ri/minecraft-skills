@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hasBundledDataFile } from "@minecraft-skills/data";
 import { describe, expect, it } from "vitest";
 import {
   buildModrinthProjectSearchUrl,
@@ -57,6 +58,7 @@ import {
   getVanillaDatapackJson,
   getVanillaInventory,
   getVersionDetail,
+  getVersionIndex,
   listAuthoringChecklists,
   listAuthoringDiagnostics,
   listAuthoringGuardrails,
@@ -2335,12 +2337,20 @@ describe("catalog", () => {
   });
 
   it("exposes support matrix aliases for data selection", () => {
+    const java = getVersionIndex("java");
+    const paper = getPaperPluginData();
     const matrix = getSupportMatrix();
     expect(matrix.aliases).toMatchObject({
-      latestJava: "26.3",
-      latestPaper: "26.3",
-      latestWithDatapackSchemaSurface: "26.3",
-      latestWithPaperApiSurface: "26.3",
+      latestJava: java.latest.release,
+      latestPaper: paper.latest.minecraftVersion,
+      latestWithDatapackSchemaSurface:
+        java.versions.find(({ id }) =>
+          hasBundledDataFile(`java/datapack-schema-surfaces/${id}.json`),
+        )?.id ?? null,
+      latestWithPaperApiSurface:
+        paper.versions.findLast((version) =>
+          hasBundledDataFile(`java/paper-api-surfaces/${version}.json`),
+        ) ?? null,
     });
     expect(matrix.downloadable).toContainEqual(
       expect.objectContaining({
@@ -2351,7 +2361,9 @@ describe("catalog", () => {
   });
 
   it("resolves the latest Java version", () => {
-    expect(resolveVersion("java", "latest")).toBe("26.3");
+    const latest = getVersionIndex("java").latest.release;
+    expect(resolveVersion("java", "latest")).toBe(latest);
+    expect(resolveVersion("java", "latest-release")).toBe(latest);
   });
 
   it("does not pretend a release is a bundled snapshot", () => {
@@ -2360,7 +2372,7 @@ describe("catalog", () => {
     );
   });
 
-  it("loads extracted version details for the latest release", () => {
+  it("loads extracted version details for Java 26.3", () => {
     const version = getVersionDetail("java", "26.3");
     expect(version.coverage).toBe("version-json-and-jar");
     expect(version.packFormats.data).toBe(121);
@@ -5135,10 +5147,11 @@ describe("catalog", () => {
   });
 
   it("builds Paper API references for unsupported versions", () => {
+    const latestPaper = getPaperPluginData().latest.minecraftVersion;
     const reference = getPaperApiReference("26.1");
     expect(reference.supported).toBe(false);
-    expect(reference.minecraftVersion).toBe("26.3");
-    expect(reference.latestSupportedVersion).toBe("26.3");
+    expect(reference.minecraftVersion).toBe(latestPaper);
+    expect(reference.latestSupportedVersion).toBe(latestPaper);
     expect(reference.apiDependency).toBeNull();
     expect(reference.javadocsUrl).toBeNull();
   });
@@ -5178,18 +5191,24 @@ describe("catalog", () => {
     const version = getVersionDetail("java", "26.1");
     expect(version.domains["paper-plugin"].status).toBe("not-yet-published");
     expect(version.domains["paper-plugin"].facts).toContain("paper_supported=false");
-    expect(version.domains["paper-plugin"].facts).toContain("paper_latest_supported=26.3");
+    expect(version.domains["paper-plugin"].facts).toContain(
+      `paper_latest_supported=${getPaperPluginData().latest.minecraftVersion}`,
+    );
   });
 
   it("lists pack formats for all bundled releases", () => {
     const formats = listPackFormats();
-    expect(formats).toHaveLength(51);
-    expect(formats[0]).toMatchObject({
-      version: "26.3",
-      data: 121,
-      resource: 97,
-      paperPluginStatus: "api-reference-linked",
-    });
+    expect(formats.map(({ version }) => version)).toEqual(
+      getVersionIndex("java").versions.map(({ id }) => id),
+    );
+    expect(formats).toContainEqual(
+      expect.objectContaining({
+        version: "26.3",
+        data: 121,
+        resource: 97,
+        paperPluginStatus: "api-reference-linked",
+      }),
+    );
     expect(formats.at(-1)).toMatchObject({
       version: "1.13",
       data: 4,
@@ -5233,7 +5252,7 @@ describe("catalog", () => {
 
   it("loads vanilla inventory for latest release", () => {
     const inventory = getVanillaInventory("java", "latest");
-    expect(inventory.version).toBe("26.3");
+    expect(inventory.version).toBe(getVersionIndex("java").latest.release);
     expect(inventory.resources.entryCount).toBeGreaterThan(10_000);
     expect(inventory.datapack.entryCount).toBeGreaterThan(8_000);
     expect(inventory.resources.topLevel.map((entry) => entry.path)).toContain(
@@ -5279,7 +5298,7 @@ describe("catalog", () => {
 
   it("loads server reports summary for latest release", () => {
     const reports = getJavaReportsSummary("java", "latest");
-    expect(reports.version).toBe("26.3");
+    expect(reports.version).toBe(getVersionIndex("java").latest.release);
     expect(reports.commands.rootLiterals).toContain("execute");
     expect(reports.commands.executablePathCount).toBeGreaterThan(1_000);
     expect(reports.datapack.registries.map((registry) => registry.id)).toContain(

@@ -87,6 +87,10 @@ changed Paper API surfaces, or a manual force run triggers regeneration. When
 regeneration and repository checks pass, the workflow pushes a `data-refresh/<run-id>` branch and
 opens a pull request.
 
+The workflow runs `write-version-support` after generating the data manifest. Run the same
+maintainer command after a local data refresh to update the coverage table and aliases in
+`docs/VERSION_SUPPORT.md` from the bundled data.
+
 Paper surface refreshes can add hierarchy coverage to an existing Minecraft version. Tests that
 exercise bundled surfaces must accept the coverage recorded in that surface. Keep declared-only
 fallback tests isolated from bundled coverage so an upstream Javadoc improvement does not block

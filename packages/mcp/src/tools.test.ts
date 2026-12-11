@@ -17,6 +17,7 @@ import {
   getPaperPluginData,
   getSupportMatrix,
   getVersionDetail,
+  getVersionIndex,
   listDomains,
 } from "@minecraft-skills/catalog";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -843,7 +844,9 @@ describe("MCP tools", () => {
   });
 
   it("calls latest_version", async () => {
-    expect((await callMinecraftSkillsTool("latest_version", {})).content[0]?.text).toBe("26.3");
+    expect((await callMinecraftSkillsTool("latest_version", {})).content[0]?.text).toBe(
+      getVersionIndex("java").latest.release,
+    );
   });
 
   it("calls get_mojang_version_metadata", async () => {
@@ -2249,7 +2252,9 @@ describe("MCP tools", () => {
 
   it("calls get_vanilla_inventory", async () => {
     const result = await callMinecraftSkillsTool("get_vanilla_inventory", {});
-    expect(result.content[0]?.text).toContain('"version": "26.3"');
+    expect(JSON.parse(result.content[0]?.text ?? "null")).toMatchObject({
+      version: getVersionIndex("java").latest.release,
+    });
     expect(result.content[0]?.text).toContain('"assets/minecraft/models"');
   });
 

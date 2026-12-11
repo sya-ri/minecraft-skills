@@ -7482,7 +7482,7 @@
       "qualifiedTypeName": "co.aikar.util.LoadingIntMap.Feeder",
       "name": "Feeder",
       "label": "Feeder()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/co/aikar/util/LoadingIntMap.Feeder.html#Feeder--"
     },
     {
@@ -7545,7 +7545,7 @@
       "qualifiedTypeName": "co.aikar.util.LoadingMap.Feeder",
       "name": "Feeder",
       "label": "Feeder()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/co/aikar/util/LoadingMap.Feeder.html#Feeder--"
     },
     {
@@ -12153,7 +12153,7 @@
       "qualifiedTypeName": "com.destroystokyo.paper.event.server.GS4QueryEvent.QueryResponse.PluginInformation",
       "name": "PluginInformation",
       "label": "PluginInformation(String, String)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/com/destroystokyo/paper/event/server/GS4QueryEvent.QueryResponse.PluginInformation.html#PluginInformation-java.lang.String-java.lang.String-"
     },
     {
@@ -14826,7 +14826,7 @@
       "qualifiedTypeName": "com.destroystokyo.paper.Title.Builder",
       "name": "Builder",
       "label": "Builder()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/com/destroystokyo/paper/Title.Builder.html#Builder--"
     },
     {
@@ -15096,7 +15096,7 @@
       "qualifiedTypeName": "com.destroystokyo.paper.util.VersionFetcher.DummyVersionFetcher",
       "name": "DummyVersionFetcher",
       "label": "DummyVersionFetcher()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/com/destroystokyo/paper/util/VersionFetcher.DummyVersionFetcher.html#DummyVersionFetcher--"
     },
     {
@@ -22269,7 +22269,7 @@
       "qualifiedTypeName": "org.bukkit.command.CommandSender.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/command/CommandSender.Spigot.html#Spigot--"
     },
     {
@@ -28929,7 +28929,7 @@
       "qualifiedTypeName": "org.bukkit.entity.Entity.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/entity/Entity.Spigot.html#Spigot--"
     },
     {
@@ -30801,7 +30801,7 @@
       "qualifiedTypeName": "org.bukkit.entity.LightningStrike.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/entity/LightningStrike.Spigot.html#Spigot--"
     },
     {
@@ -32232,7 +32232,7 @@
       "qualifiedTypeName": "org.bukkit.entity.Player.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/entity/Player.Spigot.html#Spigot--"
     },
     {
@@ -53733,7 +53733,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.meta.BookMeta.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/meta/BookMeta.Spigot.html#Spigot--"
     },
     {
@@ -55686,7 +55686,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.ExactChoice",
       "name": "ExactChoice",
       "label": "ExactChoice(ItemStack...)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.ExactChoice.html#ExactChoice-org.bukkit.inventory.ItemStack...-"
     },
     {
@@ -55695,7 +55695,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.ExactChoice",
       "name": "ExactChoice",
       "label": "ExactChoice(ItemStack)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.ExactChoice.html#ExactChoice-org.bukkit.inventory.ItemStack-"
     },
     {
@@ -55704,7 +55704,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.ExactChoice",
       "name": "ExactChoice",
       "label": "ExactChoice(List<ItemStack>)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.ExactChoice.html#ExactChoice-java.util.List-"
     },
     {
@@ -55803,7 +55803,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.MaterialChoice",
       "name": "MaterialChoice",
       "label": "MaterialChoice(List<Material>)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.MaterialChoice.html#MaterialChoice-java.util.List-"
     },
     {
@@ -55812,7 +55812,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.MaterialChoice",
       "name": "MaterialChoice",
       "label": "MaterialChoice(Material...)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.MaterialChoice.html#MaterialChoice-org.bukkit.Material...-"
     },
     {
@@ -55821,7 +55821,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.MaterialChoice",
       "name": "MaterialChoice",
       "label": "MaterialChoice(Material)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.MaterialChoice.html#MaterialChoice-org.bukkit.Material-"
     },
     {
@@ -55830,7 +55830,7 @@
       "qualifiedTypeName": "org.bukkit.inventory.RecipeChoice.MaterialChoice",
       "name": "MaterialChoice",
       "label": "MaterialChoice(Tag<Material>)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/inventory/RecipeChoice.MaterialChoice.html#MaterialChoice-org.bukkit.Tag-"
     },
     {
@@ -57162,7 +57162,7 @@
       "qualifiedTypeName": "org.bukkit.loot.LootContext.Builder",
       "name": "Builder",
       "label": "Builder(Location)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/loot/LootContext.Builder.html#Builder-org.bukkit.Location-"
     },
     {
@@ -57666,7 +57666,7 @@
       "qualifiedTypeName": "org.bukkit.map.MapFont.CharacterSprite",
       "name": "CharacterSprite",
       "label": "CharacterSprite(int, int, boolean[])",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/map/MapFont.CharacterSprite.html#CharacterSprite-int-int-boolean:A-"
     },
     {
@@ -64389,7 +64389,7 @@
       "qualifiedTypeName": "org.bukkit.Particle.DustOptions",
       "name": "DustOptions",
       "label": "DustOptions(Color, float)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/Particle.DustOptions.html#DustOptions-org.bukkit.Color-float-"
     },
     {
@@ -69285,7 +69285,7 @@
       "qualifiedTypeName": "org.bukkit.Registry.SimpleRegistry",
       "name": "SimpleRegistry",
       "label": "SimpleRegistry(Class<T>, Predicate<T>)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/Registry.SimpleRegistry.html#SimpleRegistry-java.lang.Class-java.util.function.Predicate-"
     },
     {
@@ -69294,7 +69294,7 @@
       "qualifiedTypeName": "org.bukkit.Registry.SimpleRegistry",
       "name": "SimpleRegistry",
       "label": "SimpleRegistry(Class<T>)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/Registry.SimpleRegistry.html#SimpleRegistry-java.lang.Class-"
     },
     {
@@ -70770,7 +70770,7 @@
       "qualifiedTypeName": "org.bukkit.Server.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/Server.Spigot.html#Spigot--"
     },
     {
@@ -73722,7 +73722,7 @@
       "qualifiedTypeName": "org.bukkit.util.ChatPaginator.ChatPage",
       "name": "ChatPage",
       "label": "ChatPage(String[], int, int)",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/util/ChatPaginator.ChatPage.html#ChatPage-java.lang.String:A-int-int-"
     },
     {
@@ -75909,7 +75909,7 @@
       "qualifiedTypeName": "org.bukkit.World.Spigot",
       "name": "Spigot",
       "label": "Spigot()",
-      "kind": "method",
+      "kind": "constructor",
       "url": "https://jd.papermc.io/paper/1.15.1/org/bukkit/World.Spigot.html#Spigot--"
     },
     {
@@ -78537,13 +78537,15 @@
       "id": "paper-javadocs-allclasses-1.15.1",
       "kind": "official-javadocs-legacy-index",
       "url": "https://jd.papermc.io/paper/1.15.1/allclasses-noframe.html",
-      "retrievedAt": "2026-06-22T00:00:00.000Z"
+      "retrievedAt": "2026-12-11T15:57:42Z",
+      "lastModified": "Fri, 11 Dec 2026 15:58:24 GMT"
     },
     {
       "id": "paper-javadocs-index-all-1.15.1",
       "kind": "official-javadocs-legacy-index",
       "url": "https://jd.papermc.io/paper/1.15.1/index-all.html",
-      "retrievedAt": "2026-06-22T00:00:00.000Z"
+      "retrievedAt": "2026-12-11T15:57:42Z",
+      "lastModified": "Fri, 11 Dec 2026 15:58:24 GMT"
     }
   ]
 }
