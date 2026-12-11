@@ -41,29 +41,30 @@ version. It does not prove behavior beyond the surface described in `docs/USAGE.
 
 ## Summary
 
-- Java release coverage: 1.13 through 26.3 (51 releases).
-- Datapack coverage: 51/51 releases.
-- Resourcepack coverage: 51/51 releases.
-- Paper support metadata: 47 Minecraft versions, latest 26.3 build 5 (ALPHA).
-- Paper API package indexes: 47/47 supported Paper versions.
-- Paper API type/member surfaces: 39/47 supported Paper versions.
+- Java release coverage: 1.13 through 26.4 (52 releases).
+- Datapack coverage: 52/52 releases.
+- Resourcepack coverage: 52/52 releases.
+- Paper support metadata: 48 Minecraft versions, latest 26.4 build 61 (ALPHA).
+- Paper API package indexes: 48/48 supported Paper versions.
+- Paper API type/member surfaces: 40/48 supported Paper versions.
 
 ## Aliases
 
 | Alias | Version |
 | --- | --- |
-| latestJava | 26.3 |
-| latestPaper | 26.3 |
-| latestWithDatapackSchemaSurface | 26.3 |
-| latestWithPaperApiSurface | 26.3 |
-| latestWithResourcepackModels | 26.3 |
+| latestJava | 26.4 |
+| latestPaper | 26.4 |
+| latestWithDatapackSchemaSurface | 26.4 |
+| latestWithPaperApiSurface | 26.4 |
+| latestWithResourcepackModels | 26.4 |
 
 ## Version Table
 
 | Version | Released | Data PF | Resource PF | Datapack | Resourcepack | Paper | Paper build | Paper API surface | Heavy data |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 26.3 | 2026-09-15 | 121.0 | 97.1 | ✅ | ✅ | ✅ | 5 | ✅ | ✅ |
-| 26.2 | 2026-06-16 | 107.1 | 88.0 | ✅ | ✅ | ✅ | 124 | ✅ | ✅ |
+| 26.4 | 2026-12-08 | 129.0 | 104.0 | ✅ | ✅ | ✅ | 61 | ✅ | ✅ |
+| 26.3 | 2026-09-15 | 121.0 | 97.1 | ✅ | ✅ | ✅ | 273 | ✅ | ✅ |
+| 26.2 | 2026-06-16 | 107.1 | 88.0 | ✅ | ✅ | ✅ | 135 | ✅ | ✅ |
 | 26.1.2 | 2026-04-09 | 101.1 | 84.0 | ✅ | ✅ | ✅ | 74 | ✅ | ✅ |
 | 26.1.1 | 2026-04-01 | 101.1 | 84.0 | ✅ | ✅ | ✅ | 29 | ✅ | ✅ |
 | 26.1 | 2026-03-24 | 101.1 | 84.0 | ✅ | ✅ |  |  |  | ✅ |

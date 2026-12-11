@@ -3,16 +3,16 @@
   "projectId": "paper",
   "projectName": "Paper",
   "latest": {
-    "minecraftVersion": "26.3",
-    "build": 5,
+    "minecraftVersion": "26.4",
+    "build": 61,
     "channel": "ALPHA"
   },
   "support": {
     "primarySince": "1.13",
     "legacyBefore": "1.13",
     "minecraftLatestGap": {
-      "javaLatest": "26.3",
-      "paperLatest": "26.3",
+      "javaLatest": "26.4",
+      "paperLatest": "26.4",
       "status": "paper-current-with-java-latest"
     }
   },
@@ -28,7 +28,8 @@
     "1.21",
     "26.1",
     "26.2",
-    "26.3"
+    "26.3",
+    "26.4"
   ],
   "versions": [
     "1.13",
@@ -77,7 +78,8 @@
     "26.1.1",
     "26.1.2",
     "26.2",
-    "26.3"
+    "26.3",
+    "26.4"
   ],
   "versionBuilds": [
     {
@@ -352,14 +354,20 @@
     },
     {
       "minecraftVersion": "26.2",
-      "latestBuild": 124,
-      "buildCount": 109,
+      "latestBuild": 135,
+      "buildCount": 120,
       "latestChannel": "STABLE"
     },
     {
       "minecraftVersion": "26.3",
-      "latestBuild": 5,
-      "buildCount": 3,
+      "latestBuild": 273,
+      "buildCount": 182,
+      "latestChannel": "STABLE"
+    },
+    {
+      "minecraftVersion": "26.4",
+      "latestBuild": 61,
+      "buildCount": 12,
       "latestChannel": "ALPHA"
     }
   ],
@@ -382,49 +390,49 @@
       "id": "papermc-downloads-project-paper",
       "kind": "official",
       "url": "https://fill.papermc.io/v3/projects/paper",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "spigot-event-list-search-api",
       "kind": "project-api",
       "url": "https://spigot-event-list.s7a.dev/api/search/events",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "spigot-event-search-skill-api-reference",
       "kind": "project-api-reference",
       "url": "https://raw.githubusercontent.com/sya-ri/spigot-event-list/master/skills/spigot-event-search/references/api.md",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "papermc-docs-paper-dev",
       "kind": "official-docs",
       "url": "https://docs.papermc.io/paper/dev/",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "papermc-docs-paper-scheduling",
       "kind": "official-docs",
       "url": "https://docs.papermc.io/paper/dev/scheduler/",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "papermc-docs-paper-folia-support",
       "kind": "official-docs",
       "url": "https://docs.papermc.io/paper/dev/folia-support/",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "papermc-docs-folia-overview",
       "kind": "official-docs",
       "url": "https://docs.papermc.io/folia/reference/overview/",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     },
     {
       "id": "papermc-downloads-paper-version-builds",
       "kind": "official-bulk",
       "url": "https://fill.papermc.io/v3/projects/paper/versions/{minecraftVersion}/builds",
-      "retrievedAt": "2026-09-15T18:49:47.961Z"
+      "retrievedAt": "2026-12-11T15:57:42Z"
     }
   ]
 }
