@@ -73,15 +73,13 @@ provenance; see [npm trusted publishing](https://docs.npmjs.com/trusted-publishe
 
 - `@minecraft-skills/data`
 - `@minecraft-skills/catalog`
-- `@minecraft-skills/lint` (configure its trusted publisher before its first release)
+- `@minecraft-skills/lint`
 - `@minecraft-skills/rcon`
 - `minecraft-skills`
 - `@minecraft-skills/mcp`
 
-For the first lint release, bump the catalog and lint packages together with the CLI and
-their exact workspace dependencies. The linter imports the new command registry, which
-the previously published catalog does not export. Verify the tarballs with `pack:smoke`
-before publishing the new versions.
+Keep the catalog, linter and CLI versions aligned with their exact workspace dependencies.
+Use `pnpm run pack:smoke` to verify that the packaged CLI and linter work together.
 
 Java manifest ingestion also updates the catalog's latest Java alias from the official release
 index. Paper build ingestion preserves each latest build's official channel in `latestChannel`

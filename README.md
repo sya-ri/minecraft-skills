@@ -3,6 +3,7 @@
 [![npm](https://img.shields.io/npm/v/minecraft-skills.svg)](https://www.npmjs.com/package/minecraft-skills)
 [![npm data](https://img.shields.io/npm/v/%40minecraft-skills%2Fdata.svg?label=%40minecraft-skills%2Fdata)](https://www.npmjs.com/package/@minecraft-skills/data)
 [![npm catalog](https://img.shields.io/npm/v/%40minecraft-skills%2Fcatalog.svg?label=%40minecraft-skills%2Fcatalog)](https://www.npmjs.com/package/@minecraft-skills/catalog)
+[![npm lint](https://img.shields.io/npm/v/%40minecraft-skills%2Flint.svg?label=%40minecraft-skills%2Flint)](https://www.npmjs.com/package/@minecraft-skills/lint)
 [![npm rcon](https://img.shields.io/npm/v/%40minecraft-skills%2Frcon.svg?label=%40minecraft-skills%2Frcon)](https://www.npmjs.com/package/@minecraft-skills/rcon)
 [![npm mcp](https://img.shields.io/npm/v/%40minecraft-skills%2Fmcp.svg?label=%40minecraft-skills%2Fmcp)](https://www.npmjs.com/package/@minecraft-skills/mcp)
 
@@ -32,10 +33,15 @@ Use the same `npx minecraft-skills` prefix for the commands in the
 
 ### Offline checks and GitHub Actions
 
-Use [`@minecraft-skills/lint`](packages/lint/README.md) for local packs, mod assets, plugin
-JARs, server properties and distributed skills. It reports errors, warnings and incomplete
-coverage separately. The package guide includes a source checkout command, a Node.js example
-and a GitHub Actions workflow.
+Check local packs, mod assets, JARs, Mixin configs, server properties and skill folders.
+
+```sh
+npm install --save-dev --save-exact @minecraft-skills/lint
+npx minecraft-skills-lint datapack packs/example --version 1.21
+```
+
+The [linter guide](packages/lint/README.md) covers exit codes, warning policies, the
+Node.js API and GitHub Actions annotations.
 
 ### MCP
 

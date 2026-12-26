@@ -4,19 +4,17 @@ Run offline Minecraft Java Edition checks from a shell, a Node.js program or a G
 job. The same catalog validators power the Minecraft Skills CLI. The linter reads one local
 target and never launches a server, loads plugin classes, connects to RCON or fetches data.
 
-## Try it from a source checkout
+## Install and run
 
-Use the repository's Node.js and pnpm versions. These commands work before the first npm release.
+Use Node.js 22.12 or newer. Install the linter in your project and check the directory
+containing `pack.mcmeta` and `data/`. Replace the path and Java Edition version with your own.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm --filter @minecraft-skills/lint... build
-node packages/lint/dist/cli.mjs skill packages/data/data/skills/minecraft-datapacks
-node packages/lint/dist/cli.mjs datapack ./my-pack --version 1.21 --format json
+npm install --save-dev --save-exact @minecraft-skills/lint
+npx minecraft-skills-lint datapack packs/example --version 1.21 --format json
 ```
 
-After publication, add `@minecraft-skills/lint` as a pinned development dependency and run
-`minecraft-skills-lint` from your package scripts. Use Node.js 22.12 or newer.
+Run `npx minecraft-skills-lint --help` to see all targets and options.
 
 ## Choose a target
 
@@ -36,10 +34,10 @@ rendering, load order and behavior on a running server need separate verificatio
 `--allow-merged-namespace-dependencies` only when other packs contribute to a local namespace.
 
 ```sh
-minecraft-skills-lint assets src/main/resources --version 26.2 \
+npx minecraft-skills-lint assets src/main/resources --version 26.2 \
   --reference-locale en_us --required-locale ja_jp --fail-on-warning
-minecraft-skills-lint paper-jar build/libs/plugin.jar --fail-on-warning
-minecraft-skills-lint mixin src/main/resources/example.mixins.json --format json
+npx minecraft-skills-lint paper-jar build/libs/plugin.jar --fail-on-warning
+npx minecraft-skills-lint mixin src/main/resources/example.mixins.json --format json
 ```
 
 For translation comparison, supply at least one different `--required-locale` and repeat it
@@ -70,8 +68,8 @@ A successful static check alone cannot establish that a pack loads or a plugin w
 
 ## GitHub Actions
 
-With the released package in your project's lockfile, run the local executable after
-`npm ci`. The GitHub format emits [workflow annotations](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
+Commit `package.json` and `package-lock.json` so `npm ci` installs the same linter version
+on every run. The GitHub format emits [workflow annotations](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 for file and line locations when available. The exit code controls the job result.
 
 ```yaml
