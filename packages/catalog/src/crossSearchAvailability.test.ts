@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { freshTestCatalog } from "./freshTestCatalog.js";
 
 const state = vi.hoisted(() => ({
   missing: new Set<string>(),
@@ -34,35 +35,35 @@ vi.mock("@minecraft-skills/data", async (importOriginal) => {
 const schemaPath = "java/datapack-schema-surfaces/26.2.json";
 const paperPath = "java/paper-api-surfaces/26.2.json";
 
-beforeEach(() => {
+let catalog: typeof import("./index.js");
+
+beforeEach(async () => {
   state.missing.clear();
   state.corrupt.clear();
   state.assetsUnavailable = false;
   state.reads.clear();
   state.manifestReads = 0;
   state.fetch.mockClear();
-  vi.resetModules();
+  catalog = await freshTestCatalog();
 });
 
-it("reads each scenario dependency once and refreshes the manifest between support requests", async () => {
-  const { searchAuthoringScenarios, listVersionSupport } = await import("./index.js");
-  const result = searchAuthoringScenarios({ query: "inventory GUI shift-click drag" });
+it("reads each scenario dependency once and refreshes the manifest between support requests", () => {
+  const result = catalog.searchAuthoringScenarios({ query: "inventory GUI shift-click drag" });
   expect(result.results[0]?.scenario.id).toBe("paper-inventory-gui-interaction-review");
   expect(state.reads.get("authoring-recipes.json")).toBe(1);
   expect(state.reads.get("intent-lookups.json")).toBe(1);
-  listVersionSupport();
-  listVersionSupport();
+  catalog.listVersionSupport();
+  catalog.listVersionSupport();
   expect(state.manifestReads).toBe(2);
 });
 
 describe("offline pack validation", () => {
-  it("resolves fixed releases once per catalog and refreshes aliases and misses", async () => {
-    const { validateDatapackProject, resolveVersion } = await import("./index.js");
+  it("resolves fixed releases once per catalog and refreshes aliases and misses", () => {
     const files = Array.from({ length: 40 }, (_, i) => ({
       path: `data/demo/tags/function/entry${i}.json`,
       content: { values: [] },
     }));
-    const result = validateDatapackProject({
+    const result = catalog.validateDatapackProject({
       version: "1.21",
       files: [
         { path: "pack.mcmeta", content: { pack: { pack_format: 48, description: "test" } } },
@@ -71,15 +72,16 @@ describe("offline pack validation", () => {
     });
     expect(result.valid).toBe(true);
     expect(state.reads.get("java/versions.json")).toBe(1);
-    resolveVersion("java", "latest");
-    expect(() => resolveVersion("java", "not-a-version")).toThrow("Unsupported java version");
+    catalog.resolveVersion("java", "latest");
+    expect(() => catalog.resolveVersion("java", "not-a-version")).toThrow(
+      "Unsupported java version",
+    );
     expect(state.reads.get("java/versions.json")).toBe(3);
   });
 
-  it("keeps local tag references checkable and reports absent observed schemas", async () => {
+  it("keeps local tag references checkable and reports absent observed schemas", () => {
     state.missing.add("java/datapack-schema-surfaces/1.21.json");
-    const { validateDatapackProject } = await import("./index.js");
-    const result = validateDatapackProject({
+    const result = catalog.validateDatapackProject({
       version: "1.21",
       files: [
         { path: "pack.mcmeta", content: { pack: { pack_format: 48, description: "offline" } } },
@@ -95,14 +97,13 @@ describe("offline pack validation", () => {
   it.each([
     ["datapack", "datapack-schema-surfaces", "data/demo/recipe/test.json"],
     ["resourcepack", "resourcepack-models", "assets/demo/models/item/test.json"],
-  ] as const)("checks %s syntax without its optional data", async (domain, dir, path) => {
+  ] as const)("checks %s syntax without its optional data", (domain, dir, path) => {
     state.missing.add(`java/${dir}/1.21.json`);
-    const { validatePackFileContent } = await import("./index.js");
     const options = { domain, path, version: "1.21" };
-    const partial = validatePackFileContent({ ...options, content: "{}" });
+    const partial = catalog.validatePackFileContent({ ...options, content: "{}" });
     expect(partial).toMatchObject({ valid: true, validated: false, schemaAvailable: false });
     expect(partial.notes.join(" ")).toContain("data fetch");
-    expect(validatePackFileContent({ ...options, content: "{" })).toMatchObject({
+    expect(catalog.validatePackFileContent({ ...options, content: "{" })).toMatchObject({
       valid: false,
       validated: false,
       issues: [{ keyword: "parse" }],
@@ -110,20 +111,22 @@ describe("offline pack validation", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("does not treat corrupt local data as absent", async () => {
+  it("does not treat corrupt local data as absent", () => {
     state.corrupt.add(schemaPath);
-    const { getPackFileSchema } = await import("./index.js");
     expect(() =>
-      getPackFileSchema({ domain: "datapack", version: "26.2", path: "data/demo/recipe/bad.json" }),
+      catalog.getPackFileSchema({
+        domain: "datapack",
+        version: "26.2",
+        path: "data/demo/recipe/bad.json",
+      }),
     ).toThrow("Corrupt indexed data");
   });
 });
 
 describe("cross-search availability", () => {
-  it("preserves bundled command matches when the downloadable schema is absent", async () => {
+  it("preserves bundled command matches when the downloadable schema is absent", () => {
     state.missing.add(schemaPath);
-    const { searchAll } = await import("./index.js");
-    const result = searchAll({ query: "give", version: "26.2", domain: "datapack" });
+    const result = catalog.searchAll({ query: "give", version: "26.2", domain: "datapack" });
     expect(result.results.some((entry) => entry.surface === "commands")).toBe(true);
     expect(result.searchComplete).toBe(false);
     expect(result.unavailableSurfaces).toEqual([
@@ -137,11 +140,14 @@ describe("cross-search availability", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("preserves Paper guidance without an API cache and resolves aliases exactly", async () => {
-    const { getPaperPluginData, searchAll } = await import("./index.js");
-    const latestPaper = getPaperPluginData().latest.minecraftVersion;
+  it("preserves Paper guidance without an API cache and resolves aliases exactly", () => {
+    const latestPaper = catalog.getPaperPluginData().latest.minecraftVersion;
     state.missing.add(`java/paper-api-surfaces/${latestPaper}.json`);
-    const result = searchAll({ query: "paper event", version: "latest", domain: "paper-plugin" });
+    const result = catalog.searchAll({
+      query: "paper event",
+      version: "latest",
+      domain: "paper-plugin",
+    });
     expect(result.version).toBe(latestPaper);
     expect(result.results.some((entry) => entry.surface === "catalog")).toBe(true);
     expect(result.unavailableSurfaces).toEqual([
@@ -154,11 +160,10 @@ describe("cross-search availability", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("returns explicit partial results for the original broad client query", async () => {
+  it("returns explicit partial results for the original broad client query", () => {
     state.missing.add(schemaPath);
     state.missing.add(paperPath);
-    const { searchAll } = await import("./index.js");
-    const result = searchAll({
+    const result = catalog.searchAll({
       query: "Minecraft client ServerList swap replace save hidden servers",
       version: "26.2",
       limit: 3,
@@ -172,19 +177,26 @@ describe("cross-search availability", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("does not report unavailable sources outside the selected domain", async () => {
+  it("does not report unavailable sources outside the selected domain", () => {
     state.missing.add(schemaPath);
     state.missing.add(paperPath);
-    const { searchAll } = await import("./index.js");
-    const result = searchAll({ query: "apple", version: "26.2", domain: "resourcepack", limit: 1 });
+    const result = catalog.searchAll({
+      query: "apple",
+      version: "26.2",
+      domain: "resourcepack",
+      limit: 1,
+    });
     expect(result.searchComplete).toBe(true);
     expect(result.unavailableSurfaces).toEqual([]);
     expect(result.truncated).toBe(true);
   });
 
-  it("reports unsupported exact Paper versions without substituting latest API facts", async () => {
-    const { searchAll } = await import("./index.js");
-    const result = searchAll({ query: "PlayerJoinEvent", version: "26.1", domain: "paper-plugin" });
+  it("reports unsupported exact Paper versions without substituting latest API facts", () => {
+    const result = catalog.searchAll({
+      query: "PlayerJoinEvent",
+      version: "26.1",
+      domain: "paper-plugin",
+    });
     expect(result.version).toBe("26.1");
     expect(result.unavailableSurfaces).toEqual([
       { surface: "paper-api", reason: "unsupported-version" },
@@ -193,10 +205,9 @@ describe("cross-search availability", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("keeps optional community-cache failures explicit without leaking local paths", async () => {
+  it("keeps optional community-cache failures explicit without leaking local paths", () => {
     state.assetsUnavailable = true;
-    const { searchAll } = await import("./index.js");
-    const result = searchAll({ query: "apple", version: "26.2", domain: "resourcepack" });
+    const result = catalog.searchAll({ query: "apple", version: "26.2", domain: "resourcepack" });
     expect(result.searchComplete).toBe(false);
     expect(result.unavailableSurfaces).toEqual([
       { surface: "minecraft-assets-cache", reason: "not-searchable" },
@@ -210,19 +221,17 @@ describe("cross-search availability", () => {
   it.each([
     [schemaPath, "datapack"],
     [paperPath, "paper-plugin"],
-  ] as const)("does not disguise corrupt indexed data as missing: %s", async (path, domain) => {
+  ] as const)("does not disguise corrupt indexed data as missing: %s", (path, domain) => {
     state.corrupt.add(path);
-    const { searchAll } = await import("./index.js");
-    expect(() => searchAll({ query: "Minecraft", version: "26.2", domain })).toThrow(
+    expect(() => catalog.searchAll({ query: "Minecraft", version: "26.2", domain })).toThrow(
       "Corrupt indexed data",
     );
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("keeps invalid inputs as errors", async () => {
-    const { searchAll } = await import("./index.js");
-    expect(() => searchAll({ query: " " })).toThrow();
-    expect(() => searchAll({ query: "Minecraft", version: "../26.2" })).toThrow();
-    expect(() => searchAll({ query: "Minecraft", limit: -1 })).toThrow();
+  it("keeps invalid inputs as errors", () => {
+    expect(() => catalog.searchAll({ query: " " })).toThrow();
+    expect(() => catalog.searchAll({ query: "Minecraft", version: "../26.2" })).toThrow();
+    expect(() => catalog.searchAll({ query: "Minecraft", limit: -1 })).toThrow();
   });
 });

@@ -1,7 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  readSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readBoundedArchiveFile, readBoundedServerProperties } from "./files.js";
 import { lint, lintExitCode } from "./index.js";
 import { formatLintReport, runLintCli } from "./run.js";
 
@@ -140,6 +149,36 @@ describe("standalone lint", () => {
     );
     put("assets/demo/lang/ja_jp.json", '{"demo.hello":"こんにちは"}');
     expect(run(...args).code).toBe(0);
+  });
+
+  it("assembles short reads before decoding server.properties as UTF-8", () => {
+    const content = "\uFEFFmotd=日本語\n";
+    const file = put("server.properties", content);
+    const result = readBoundedServerProperties(file, {
+      read: (fd, buffer, offset, _length, position) => readSync(fd, buffer, offset, 1, position),
+    });
+    expect(result).toBe(content);
+  });
+
+  it.each([
+    [0, "archive changed while it was being read"],
+    [-1, "invalid local file read length"],
+    [4, "invalid local file read length"],
+  ] as const)("closes the file and rejects an unexpected read of %i bytes", (length, error) => {
+    const file = put("demo.jar", "jar");
+    const close = vi.fn(closeSync);
+    expect(() =>
+      readBoundedArchiveFile(
+        file,
+        3,
+        { command: "test", extension: ".jar" },
+        {
+          read: () => length,
+          close,
+        },
+      ),
+    ).toThrow(error);
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it("reports stable server checks without disclosing property values", () => {

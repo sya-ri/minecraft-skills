@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { freshTestCatalog } from "./freshTestCatalog.js";
 
 const mocks = vi.hoisted(() => ({
   getDataManifest: vi.fn(),
@@ -50,12 +51,11 @@ describe("explicit Paper member data recovery", () => {
   let searchPaperMembersWithData: typeof import("./index.js").searchPaperMembersWithData;
 
   beforeEach(async () => {
-    vi.resetModules();
     cacheDir = mkdtempSync(join(tmpdir(), "minecraft-skills-paper-recovery-"));
     vi.stubEnv("MINECRAFT_SKILLS_CACHE_DIR", cacheDir);
     mocks.getDataManifest.mockReturnValue(manifest);
     // Finish loading a fresh catalog before a test can install its per-case fetch mock.
-    ({ searchPaperMembers, searchPaperMembersWithData } = await import("./index.js"));
+    ({ searchPaperMembers, searchPaperMembersWithData } = await freshTestCatalog());
   });
 
   afterEach(() => {

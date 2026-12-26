@@ -3,136 +3,84 @@ import { type LookupSuggestionOptions, searchAll, suggestMinecraftLookups } from
 
 const version = "1.21.11";
 
+function checks(cli: string, mcp: string, ...tasks: string[]) {
+  return tasks.map((task) => ({ task, cli, mcp }));
+}
+
 describe("static validation discovery", () => {
   it.each([
-    [
+    ...checks(
+      "datapack validate-project 1.21.11 <directory>",
+      "validate_datapack_project",
       "データパックの参照切れの検査",
-      "datapack validate-project 1.21.11 <directory>",
-      "validate_datapack_project",
-    ],
-    [
       "check a data-pack project",
-      "datapack validate-project 1.21.11 <directory>",
-      "validate_datapack_project",
-    ],
-    [
+    ),
+    ...checks(
+      "resourcepack validate-project 1.21.11 <directory>",
+      "validate_resourcepack_project",
       "リソースパックのモデル参照を確認",
-      "resourcepack validate-project 1.21.11 <directory>",
-      "validate_resourcepack_project",
-    ],
-    [
       "check resourcepack references",
-      "resourcepack validate-project 1.21.11 <directory>",
-      "validate_resourcepack_project",
-    ],
-    [
-      "リソースパックの翻訳漏れをチェック",
+      "validate resource pack PNG references",
+      "check a resource-pack for missing PNG files on my server",
+      "check a resourcepack PNG.mcmeta file",
+    ),
+    ...checks(
       "resourcepack validate-translations 1.21.11 <files...> --pack-root <root> --reference-locale <source> --required-locale <target>",
       "validate_resourcepack_translations",
-    ],
-    [
-      "リソースパックのPNGの透過を確認",
+      "リソースパックの翻訳漏れをチェック",
+    ),
+    ...checks(
       "resourcepack inspect-png-alpha <file>",
       "inspect_resourcepack_png_alpha_bounds",
-    ],
-    [
-      "check a resource pack PNG file",
+      "リソースパックのPNGの透過を確認",
+    ),
+    ...checks(
       "resourcepack validate-png <file>",
       "validate_resourcepack_png",
-    ],
-    [
-      "validate resource pack PNG references",
-      "resourcepack validate-project 1.21.11 <directory>",
-      "validate_resourcepack_project",
-    ],
-    [
-      "check a resource-pack for missing PNG files on my server",
-      "resourcepack validate-project 1.21.11 <directory>",
-      "validate_resourcepack_project",
-    ],
-    [
-      "check a resourcepack PNG.mcmeta file",
-      "resourcepack validate-project 1.21.11 <directory>",
-      "validate_resourcepack_project",
-    ],
-    [
+      "check a resource pack PNG file",
+    ),
+    ...checks(
+      "plugin paper validate-jar <file.jar>",
+      "validate_paper_plugin_jar",
       "PaperプラグインのJARを検査",
-      "plugin paper validate-jar <file.jar>",
-      "validate_paper_plugin_jar",
-    ],
-    [
       "verify Paper plugin JAR",
-      "plugin paper validate-jar <file.jar>",
-      "validate_paper_plugin_jar",
-    ],
-    [
       "paper-plugin.yml の検証",
-      "plugin paper validate-jar <file.jar>",
-      "validate_paper_plugin_jar",
-    ],
-    [
-      "Velocity plugin JAR validation",
-      "plugin velocity validate-jar <file.jar>",
-      "validate_velocity_plugin_jar",
-    ],
-    [
-      "verify a Velocity plugin",
-      "plugin velocity validate-jar <file.jar>",
-      "validate_velocity_plugin_jar",
-    ],
-    [
-      "velocity-plugin.json をチェック",
-      "plugin velocity validate-jar <file.jar>",
-      "validate_velocity_plugin_jar",
-    ],
-    ["FabricのMod JARを静的検査", "fabric validate-mod <file.jar>", "validate_fabric_mod"],
-    ["validate fabric.mod.json", "fabric validate-mod <file.jar>", "validate_fabric_mod"],
-    [
-      "check Mixin config",
-      "minecraft validate-mixin-config <config.json>",
-      "validate_mixin_config",
-    ],
-    [
-      "MyMod.client.mixins.json の検証",
-      "minecraft validate-mixin-config <config.json>",
-      "validate_mixin_config",
-    ],
-    [
-      "server.properties 設定の検証",
-      "server validate-properties server.properties --version 1.21.11",
-      "validate_server_properties",
-    ],
-    [
-      "check resource-pack-sha1 in server.properties",
-      "server validate-properties server.properties --version 1.21.11",
-      "validate_server_properties",
-    ],
-    [
-      "サーバーのresource-packを確認",
-      "server validate-properties server.properties --version 1.21.11",
-      "validate_server_properties",
-    ],
-    [
-      "review server properties",
-      "server validate-properties server.properties --version 1.21.11",
-      "validate_server_properties",
-    ],
-    [
       "check player velocity in a Paper plugin JAR",
-      "plugin paper validate-jar <file.jar>",
-      "validate_paper_plugin_jar",
-    ],
-    [
       "check knockback velocity in a Paper plugin JAR",
-      "plugin paper validate-jar <file.jar>",
-      "validate_paper_plugin_jar",
-    ],
-    [
-      "ops.json の検証",
+    ),
+    ...checks(
+      "plugin velocity validate-jar <file.jar>",
+      "validate_velocity_plugin_jar",
+      "Velocity plugin JAR validation",
+      "verify a Velocity plugin",
+      "velocity-plugin.json をチェック",
+    ),
+    ...checks(
+      "fabric validate-mod <file.jar>",
+      "validate_fabric_mod",
+      "FabricのMod JARを静的検査",
+      "validate fabric.mod.json",
+    ),
+    ...checks(
+      "minecraft validate-mixin-config <config.json>",
+      "validate_mixin_config",
+      "check Mixin config",
+      "MyMod.client.mixins.json の検証",
+    ),
+    ...checks(
+      "server validate-properties server.properties --version 1.21.11",
+      "validate_server_properties",
+      "server.properties 設定の検証",
+      "check resource-pack-sha1 in server.properties",
+      "サーバーのresource-packを確認",
+      "review server properties",
+    ),
+    ...checks(
       "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
       "validate_server_access_list",
-    ],
-  ])("suggests a direct check without broad authoring payloads for %s", (task, cli, mcp) => {
+      "ops.json の検証",
+    ),
+  ])("suggests a direct check without broad authoring payloads for $task", ({ task, cli, mcp }) => {
     const result = suggestMinecraftLookups({ version, task, limit: 2 });
     expect(result.task).toBe(task);
     expect(result.version).toBe(version);

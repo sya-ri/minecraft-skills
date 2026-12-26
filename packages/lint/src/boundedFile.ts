@@ -8,7 +8,7 @@ import {
   readSync,
 } from "node:fs";
 
-type BoundedArchiveFileIo = {
+type BoundedFileIo = {
   close: (handle: number) => void;
   fstat: (handle: number) => BigIntStats;
   lstat: (path: string) => BigIntStats | undefined;
@@ -22,23 +22,28 @@ type BoundedArchiveFileIo = {
   ) => number;
 };
 
-type BoundedArchiveOpenFlags = {
+type BoundedOpenFlags = {
   readonly: number;
   noFollow: number | undefined;
   nonBlock: number | undefined;
 };
 
-export type BoundedArchiveFileDescription = {
-  command: string;
-  extension: string;
+type FileReadErrors = {
+  notRegular: string;
+  tooLarge: string;
+  openFailed: string;
+  changedBefore: string;
+  changedDuring: string;
+  invalidLength: string;
 };
 
-/** Test-only filesystem seams; production callers should leave this argument omitted. */
-export type BoundedArchiveFileIoOverrides = Partial<BoundedArchiveFileIo> & {
-  openFlags?: BoundedArchiveOpenFlags;
+export type BoundedFileIoOverrides = Partial<BoundedFileIo> & {
+  /** Bind a directory scan's byte accounting to the file we actually open. */
+  expectedPathSnapshot?: BigIntStats;
+  openFlags?: BoundedOpenFlags;
 };
 
-const defaultIo: BoundedArchiveFileIo = {
+const defaultIo: BoundedFileIo = {
   close: closeSync,
   fstat: (handle) => fstatSync(handle, { bigint: true }),
   lstat: (path) => lstatSync(path, { bigint: true, throwIfNoEntry: false }),
@@ -46,7 +51,7 @@ const defaultIo: BoundedArchiveFileIo = {
   read: readSync,
 };
 
-const defaultOpenFlags: BoundedArchiveOpenFlags = {
+const defaultOpenFlags: BoundedOpenFlags = {
   readonly: constants.O_RDONLY,
   noFollow: typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : undefined,
   nonBlock: typeof constants.O_NONBLOCK === "number" ? constants.O_NONBLOCK : undefined,
@@ -64,11 +69,7 @@ function sameFileSnapshot(left: BigIntStats, right: BigIntStats): boolean {
   );
 }
 
-function pathMatchesSnapshot(
-  filePath: string,
-  snapshot: BigIntStats,
-  io: BoundedArchiveFileIo,
-): boolean {
+function pathMatchesSnapshot(filePath: string, snapshot: BigIntStats, io: BoundedFileIo): boolean {
   try {
     const status = io.lstat(filePath);
     return Boolean(
@@ -79,20 +80,19 @@ function pathMatchesSnapshot(
   }
 }
 
-function safeOpenFlags(flags: BoundedArchiveOpenFlags): number {
+function safeOpenFlags(flags: BoundedOpenFlags): number {
   return flags.readonly | (flags.noFollow ?? 0) | (flags.nonBlock ?? 0);
 }
 
-/** Reads one stable, bounded regular archive while refusing links and special files. */
-export function readBoundedArchiveFile(
+/** Read one stable regular file. Reject links and special files before opening them. */
+export function readBoundedFile(
   filePath: string,
   maxBytes: number,
-  description: BoundedArchiveFileDescription,
-  overrides: BoundedArchiveFileIoOverrides = {},
+  errors: FileReadErrors,
+  overrides: BoundedFileIoOverrides = {},
 ): Buffer {
-  const { openFlags = defaultOpenFlags, ...ioOverrides } = overrides;
+  const { expectedPathSnapshot, openFlags = defaultOpenFlags, ...ioOverrides } = overrides;
   const io = { ...defaultIo, ...ioOverrides };
-  const { command, extension } = description;
 
   let pathBefore: BigIntStats | undefined;
   try {
@@ -101,17 +101,20 @@ export function readBoundedArchiveFile(
     pathBefore = undefined;
   }
   if (!pathBefore?.isFile() || pathBefore.isSymbolicLink()) {
-    throw new Error(`${command} requires a regular local ${extension} file`);
+    throw new Error(errors.notRegular);
+  }
+  if (expectedPathSnapshot && !sameFileSnapshot(expectedPathSnapshot, pathBefore)) {
+    throw new Error(errors.changedBefore);
   }
   if (BigInt(maxBytes) < pathBefore.size) {
-    throw new Error(`${command} refuses archives larger than ${maxBytes} bytes`);
+    throw new Error(errors.tooLarge);
   }
 
   let file: number;
   try {
     file = io.open(filePath, safeOpenFlags(openFlags));
   } catch {
-    throw new Error(`${command} could not open the requested ${extension} file`);
+    throw new Error(errors.openFailed);
   }
   try {
     const descriptorBefore = io.fstat(file);
@@ -120,10 +123,10 @@ export function readBoundedArchiveFile(
       !sameFileSnapshot(pathBefore, descriptorBefore) ||
       !pathMatchesSnapshot(filePath, pathBefore, io)
     ) {
-      throw new Error(`${command} archive changed before it could be read safely`);
+      throw new Error(errors.changedBefore);
     }
     if (BigInt(maxBytes) < descriptorBefore.size) {
-      throw new Error(`${command} refuses archives larger than ${maxBytes} bytes`);
+      throw new Error(errors.tooLarge);
     }
 
     const contents = Buffer.allocUnsafe(Number(descriptorBefore.size));
@@ -132,7 +135,7 @@ export function readBoundedArchiveFile(
       const remaining = contents.byteLength - offset;
       const bytesRead = io.read(file, contents, offset, remaining, offset);
       if (!Number.isSafeInteger(bytesRead) || bytesRead < 0 || remaining < bytesRead) {
-        throw new Error(`${command} received an invalid local file read length`);
+        throw new Error(errors.invalidLength);
       }
       if (bytesRead === 0) break;
       offset += bytesRead;
@@ -145,10 +148,31 @@ export function readBoundedArchiveFile(
       !sameFileSnapshot(descriptorBefore, descriptorAfter) ||
       !pathMatchesSnapshot(filePath, pathBefore, io)
     ) {
-      throw new Error(`${command} archive changed while it was being read`);
+      throw new Error(errors.changedDuring);
     }
     return contents;
   } finally {
     io.close(file);
   }
+}
+
+export function readBoundedArchiveFile(
+  filePath: string,
+  maxBytes: number,
+  { command, extension }: { command: string; extension: string },
+  overrides?: BoundedFileIoOverrides,
+): Buffer {
+  return readBoundedFile(
+    filePath,
+    maxBytes,
+    {
+      notRegular: `${command} requires a regular local ${extension} file`,
+      tooLarge: `${command} refuses archives larger than ${maxBytes} bytes`,
+      openFailed: `${command} could not open the requested ${extension} file`,
+      changedBefore: `${command} archive changed before it could be read safely`,
+      changedDuring: `${command} archive changed while it was being read`,
+      invalidLength: `${command} received an invalid local file read length`,
+    },
+    overrides,
+  );
 }
