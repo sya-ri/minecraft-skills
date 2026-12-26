@@ -58,6 +58,7 @@ import {
   getCacheDataRoot,
   getCacheRoot,
   getClaimPolicy,
+  getCliCommand,
   getCommandDetails,
   getCommunityDataset,
   getCoverageSummary,
@@ -108,6 +109,7 @@ import {
   listAuthoringScenarios,
   listCachedDataFiles,
   listClaimPolicies,
+  listCliCommands,
   listCommunityDatasets,
   listDomains,
   listFactSurfaces,
@@ -178,30 +180,32 @@ import {
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
+  readBoundedArchiveFile,
+  readBoundedPngFile,
+  readBoundedServerProperties,
+  readDatapackProjectFiles,
+  readMixinConfigCliFiles,
+  readResourcepackProjectFiles,
+} from "@minecraft-skills/lint/files";
+import {
   createRconConfig,
   getRconConfigStatus,
   type RconPermissionPreset,
   runRconCommand,
 } from "@minecraft-skills/rcon";
 import { readBlockbenchProjectFile } from "./blockbenchProjectFile.js";
-import { readBoundedArchiveFile } from "./boundedArchiveFile.js";
-import { readDatapackProjectFiles } from "./datapackProjectFiles.js";
 import { runEvaluationCli } from "./evaluationCli.js";
 import { diffFabricModDirectories, inventoryFabricModsDirectory } from "./fabricModDirectory.js";
 import { readFabricModJarFile } from "./fabricModJarFile.js";
-import { readBoundedPngFile } from "./filePrefix.js";
 import { inventoryJarDirectory } from "./jarDirectory.js";
 import { readBoundedMinecraftLog } from "./minecraftLogFile.js";
 import { readMinecraftPerformanceFile } from "./minecraftPerformanceFile.js";
-import { readMixinConfigCliFiles } from "./mixinConfigFiles.js";
 import {
   validateNewPlayerTexturePngPath,
   writeNewPlayerTexturePng,
 } from "./playerTextureOutput.js";
-import { readResourcepackProjectFiles } from "./resourcepackProjectFiles.js";
 import { readResourcepackTranslationFiles } from "./resourcepackTranslationFiles.js";
 import { readServerAccessListFile } from "./serverAccessListFile.js";
-import { readBoundedServerProperties } from "./serverPropertiesFile.js";
 import { readStableWaveAudioFile } from "./waveAudioFile.js";
 
 type Output = {
@@ -916,311 +920,18 @@ function packRelativePath(filePath: string, packRoot: string): string {
   return relative(resolve(packRoot), resolve(filePath)).replaceAll("\\", "/");
 }
 
-function withDefaultDomain(args: string[], domain: "datapack" | "resourcepack"): string[] {
-  return args.includes("--domain") ? args : [...args, "--domain", domain];
-}
-
-function withAuthoringDomain(args: string[], domain: "datapack" | "resourcepack" | "paper-plugin") {
-  return args.includes("--domain") ? args : [...args, "--domain", domain];
-}
-
-function normalizeDomainAuthoringSubcommand(
-  domain: "datapack" | "resourcepack" | "paper-plugin",
-  subcommand: string,
-  rest: string[],
-): string[] | undefined {
-  const aliases: Record<string, string> = {
-    checklists: "authoring-checklists",
-    checklist: "authoring-checklist",
-    recipes: "authoring-recipes",
-    recipe: "authoring-recipe",
-    "search-scenarios": "authoring-scenario-search",
-    "scenario-search": "authoring-scenario-search",
-    scenarios: "authoring-scenarios",
-    scenario: "authoring-scenario",
-    plan: "authoring-plan",
-    guardrails: "authoring-guardrails",
-    guardrail: "authoring-guardrail",
-    diagnostics: "authoring-diagnostics",
-    diagnostic: "authoring-diagnostic",
-    intents: "intent-lookups",
-    intent: "intent-lookup",
-    "fact-surfaces": "fact-surfaces",
-    "fact-surface": "fact-surface",
-    "claim-policies": "claim-policies",
-    "claim-policy": "claim-policy",
-    "output-requirements": "output-requirements",
-    "output-requirement": "output-requirement",
-    "response-patterns": "response-patterns",
-    "response-pattern": "response-pattern",
-  };
-
-  if (subcommand === "context") {
-    return ["authoring-context", domain, ...rest];
-  }
-  if (subcommand === "preflight") {
-    return ["preflight", domain, ...rest];
-  }
-  if (subcommand === "evidence") {
-    return ["evidence", domain, ...rest];
-  }
-  if (subcommand === "search") {
-    return ["catalog-search", ...withAuthoringDomain(rest, domain)];
-  }
-  if (subcommand === "checklist") {
-    return ["authoring-checklist", domain, ...rest];
-  }
-
-  const command = aliases[subcommand];
-  if (!command) {
-    return undefined;
-  }
-  if (
-    subcommand.endsWith("s") ||
-    subcommand === "search-scenarios" ||
-    subcommand === "scenario-search"
-  ) {
-    return [command, ...withAuthoringDomain(rest, domain)];
-  }
-  return [command, ...rest];
-}
-
 function normalizeSubcommands(argv: string[]): string[] {
-  const [group, subcommand, ...rest] = argv;
-  if (!group || !subcommand || subcommand.startsWith("-")) {
-    return argv;
-  }
-
-  const groupedCommand = `${group} ${subcommand}`;
-  if (group === "minecraft" && subcommand === "jars") {
-    const [jarSubcommand, ...jarRest] = rest;
-    if (jarSubcommand === "inventory" || jarSubcommand === "diff")
-      return [`jars-${jarSubcommand}`, ...jarRest];
-    return argv;
-  }
-  if (group === "fabric" && subcommand === "api") {
-    const [apiSubcommand, ...apiRest] = rest;
-    if (
-      apiSubcommand === "types" ||
-      apiSubcommand === "members" ||
-      apiSubcommand === "member-details"
-    ) {
-      return [`fabric-api-${apiSubcommand}`, ...apiRest];
-    }
-    return argv;
-  }
-  if (group === "fabric" && subcommand === "mods") {
-    const [modsSubcommand, ...modsRest] = rest;
-    if (modsSubcommand === "inventory") {
-      return ["fabric-mods-inventory", ...modsRest];
-    }
-    if (modsSubcommand === "diff") {
-      return ["fabric-mods-diff", ...modsRest];
-    }
-    return argv;
-  }
-  const aliases: Record<string, string> = {
-    "data manifest": "data-manifest",
-    "data fetch": "fetch-data",
-    "data cache-dir": "cache-dir",
-    "data cache-list": "cache-list",
-    "data cache-clean": "cache-clean",
-    "data coverage": "coverage",
-    "minecraft latest": "latest",
-    "minecraft list": "versions",
-    "minecraft versions": "versions",
-    "minecraft show": "show-version",
-    "minecraft compare": "compare-versions",
-    "minecraft support": "version-support",
-    "minecraft support-matrix": "support-matrix",
-    "minecraft pack-formats": "pack-formats",
-    "minecraft pack-format": "pack-format",
-    "minecraft versions-for-pack-format": "versions-for-pack-format",
-    "minecraft vanilla-inventory": "vanilla-inventory",
-    "minecraft sources": "source-report",
-    "minecraft search": "catalog-search",
-    "minecraft search-all": "search-all",
-    "minecraft registry-entries": "registry-entries",
-    "minecraft command-details": "command-details",
-    "minecraft block-state": "block-state",
-    "minecraft entity-metadata": "entity-metadata",
-    "minecraft compare-registry-entries": "compare-registry-entries",
-    "minecraft analyze-performance": "analyze-minecraft-performance",
-    "minecraft explain-path": "explain-path",
-    "minecraft suggest-lookups": "suggest-lookups",
-    "minecraft analyze-log": "analyze-minecraft-log",
-    "minecraft inspect-java-targets": "inspect-java-targets",
-    "minecraft validate-access-list": "validate-server-access-list",
-    "minecraft validate-mixin-config": "validate-mixin-config",
-    "fabric toolchain": "fabric-toolchain",
-    "velocity toolchain": "velocity-toolchain",
-    "fabric validate-mod": "fabric-validate-mod",
-    "fabric validate-set": "fabric-validate-set",
-    "blockbench inspect-project": "blockbench-inspect-project",
-    "modrinth search": "modrinth-search",
-    "modrinth versions": "modrinth-versions",
-    "modrinth compatibility": "modrinth-compatibility",
-    "modrinth get": "modrinth-get",
-    "modrinth validate-pack": "modrinth-validate-pack",
-    "server validate-properties": "server-validate-properties",
-    "datapack server-reports": "server-reports",
-    "datapack schema": "datapack-schema",
-    "datapack search-schema": "search-datapack-schema",
-    "datapack compare-schema": "compare-datapack-schema",
-    "datapack classify-files": "classify-files",
-    "datapack file-schema": "file-schema",
-    "datapack validate-files": "validate-files",
-    "datapack validate-project": "validate-datapack-project",
-    "datapack resolve-tag": "resolve-datapack-tag",
-    "datapack migration-plan": "migration-plan",
-    "datapack find": "datapack-find",
-    "datapack commands": "commands",
-    "datapack compare-commands": "compare-commands",
-    "resourcepack models": "resourcepack-models",
-    "resourcepack classify-files": "classify-files",
-    "resourcepack file-schema": "file-schema",
-    "resourcepack validate-files": "validate-files",
-    "resourcepack inspect-png-alpha": "inspect-resourcepack-png-alpha",
-    "resourcepack validate-png": "validate-resourcepack-png",
-    "resourcepack validate-project": "validate-resourcepack-project",
-    "resourcepack validate-translations": "validate-resourcepack-translations",
-    "resourcepack migration-plan": "migration-plan",
-    "resourcepack search-models": "search-models",
-    "player-skin validate-layout": "validate-player-skin-layout",
-    "player-texture download": "download-player-texture",
-    "skill list": "skills",
-    "skill show": "skill",
-    "skill write": "write-skill",
-    "reference list": "references",
-    "domain list": "domains",
-    "domain show": "domain",
-    "source policy": "source-policy",
-    "source report": "source-report",
-    "source tiers": "source-tiers",
-    "source tier": "source-tier",
-    "source datasets": "community-datasets",
-    "source dataset": "community-dataset",
-    "source search": "catalog-search",
-    "rcon status": "rcon-status",
-    "rcon init": "rcon-init",
-    "rcon run": "rcon-run",
-    "player-profile lookup-name": "player-profile-lookup-name",
-    "player-profile textures": "player-profile-textures",
-  };
-
-  if (groupedCommand === "datapack vanilla-paths") {
-    return ["vanilla-paths", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (groupedCommand === "datapack compare-vanilla-paths") {
-    return ["compare-vanilla-paths", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (groupedCommand === "datapack classify-files") {
-    return ["classify-files", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (groupedCommand === "datapack file-schema") {
-    return ["file-schema", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (groupedCommand === "datapack validate-files") {
-    return ["validate-files", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (groupedCommand === "datapack migration-plan") {
-    return ["migration-plan", ...withDefaultDomain(rest, "datapack")];
-  }
-  if (group === "datapack" && subcommand === "vanilla-json") {
-    const [jsonSubcommand, ...jsonRest] = rest;
-    const jsonAliases: Record<string, string> = {
-      status: "vanilla-datapack-json-status",
-      fetch: "vanilla-datapack-json-fetch",
-      clean: "vanilla-datapack-json-clean",
-      files: "vanilla-datapack-json-files",
-      get: "vanilla-datapack-json-get",
-      search: "vanilla-datapack-json-search",
-    };
-    const command = jsonAliases[jsonSubcommand ?? ""];
-    return command ? [command, ...jsonRest] : argv;
-  }
-  if (group === "datapack") {
-    const command = normalizeDomainAuthoringSubcommand("datapack", subcommand, rest);
-    if (command) {
-      return command;
-    }
-  }
-  if (groupedCommand === "resourcepack vanilla-paths") {
-    return ["vanilla-paths", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (groupedCommand === "resourcepack compare-vanilla-paths") {
-    return ["compare-vanilla-paths", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (groupedCommand === "resourcepack classify-files") {
-    return ["classify-files", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (groupedCommand === "resourcepack file-schema") {
-    return ["file-schema", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (groupedCommand === "resourcepack validate-files") {
-    return ["validate-files", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (groupedCommand === "resourcepack migration-plan") {
-    return ["migration-plan", ...withDefaultDomain(rest, "resourcepack")];
-  }
-  if (group === "resourcepack" && subcommand === "sound") {
-    const [soundSubcommand, ...soundRest] = rest;
-    return soundSubcommand === "inspect" ? ["inspect-wave-audio", ...soundRest] : argv;
-  }
-  if (group === "resourcepack" && subcommand === "assets") {
-    const [assetSubcommand, ...assetRest] = rest;
-    const assetAliases: Record<string, string> = {
-      status: "resourcepack-assets-status",
-      fetch: "resourcepack-assets-fetch",
-      search: "resourcepack-assets-search",
-      find: "resourcepack-assets-find",
-      related: "resourcepack-assets-related",
-      get: "resourcepack-assets-get",
-    };
-    const command = assetAliases[assetSubcommand ?? ""];
-    return command ? [command, ...assetRest] : argv;
-  }
-  if (group === "resourcepack") {
-    const command = normalizeDomainAuthoringSubcommand("resourcepack", subcommand, rest);
-    if (command) {
-      return command;
-    }
-  }
-  if (group === "plugin" && subcommand === "paper") {
-    const [paperSubcommand, ...paperRest] = rest;
-    if (!paperSubcommand) {
-      return ["paper"];
-    }
-    const paperAliases: Record<string, string> = {
-      api: "paper-api",
-      "api-index": "paper-api-index",
-      "compare-api": "compare-paper-api",
-      "api-surface": "paper-api-surface",
-      types: "paper-types",
-      members: "paper-members",
-      "member-details": "paper-member-details",
-      "compare-api-surface": "compare-paper-api-surface",
-      events: "paper-events",
-      info: "paper",
-      "validate-jar": "paper-validate-jar",
-    };
-    const command = normalizeDomainAuthoringSubcommand("paper-plugin", paperSubcommand, paperRest);
-    if (command) {
-      return command;
-    }
-    const paperCommand = paperAliases[paperSubcommand];
-    if (paperCommand) {
-      return [paperCommand, ...paperRest];
-    }
-  }
-  if (group === "plugin" && subcommand === "velocity") {
-    const [velocitySubcommand, ...velocityRest] = rest;
-    if (velocitySubcommand === "validate-jar") {
-      return ["velocity-validate-jar", ...velocityRest];
-    }
-  }
-  const command = aliases[groupedCommand];
-  return command ? [command, ...rest] : argv;
+  const [group, subcommand, third] = argv;
+  if (!group || !subcommand || subcommand.startsWith("-")) return argv;
+  if (group === "plugin" && subcommand === "paper" && !third) return ["paper"];
+  const pair = `${group} ${subcommand}`;
+  const twoWord = getCliCommand(pair);
+  const route = twoWord ?? (third ? getCliCommand(`${pair} ${third}`) : undefined);
+  if (!route) return argv;
+  const rest = argv.slice(twoWord ? 2 : 3);
+  if (route.domain && route.positionalDomain) return [route.action, route.domain, ...rest];
+  if (route.domain && !rest.includes("--domain")) rest.push("--domain", route.domain);
+  return [route.action, ...rest];
 }
 
 const flatCommandSuggestions: Record<string, string> = {
@@ -1355,25 +1066,11 @@ const flatCommandSuggestions: Record<string, string> = {
   "player-profile-textures": "player-profile textures",
 };
 
-const commandGroups = new Set([
-  "data",
-  "minecraft",
-  "datapack",
-  "resourcepack",
-  "player-skin",
-  "player-texture",
-  "plugin",
-  "fabric",
-  "velocity",
-  "server",
-  "blockbench",
-  "rcon",
-  "player-profile",
-  "skill",
-  "reference",
-  "domain",
-  "source",
-]);
+const commandGroups = new Set(
+  listCliCommands()
+    .filter((path) => path.includes(" "))
+    .map((path) => path.split(" ")[0]),
+);
 
 const pluginPaperSuggestions: Record<string, string> = {
   context: "plugin paper context",
@@ -1413,8 +1110,8 @@ const pluginPaperSuggestions: Record<string, string> = {
   events: "plugin paper events",
 };
 
-function printHelp(output: Output): void {
-  output.write(`minecraft-skills
+function printHelp(output: Output, command: string[] = []): void {
+  const help = `minecraft-skills
 
 Version-aware Minecraft authoring facts for AI agents and pack/plugin authors.
 All fact commands print JSON unless noted. Treat missing, unknown, or not-extracted fields as gaps,
@@ -1614,7 +1311,7 @@ Grouped commands:
   minecraft-skills resourcepack validate-png <file> [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n] [--max-diagnostics n]
   minecraft-skills player-skin validate-layout <file> [--base-rect x,y,width,height] [--hat-rect x,y,width,height] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n] [--max-diagnostics n]
   minecraft-skills player-texture download <64-lowercase-hex> --kind skin|cape|elytra --output <new.png>
-  minecraft-skills resourcepack validate-project <version> <directory> [--limit 100] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n]
+  minecraft-skills resourcepack validate-project <version> <directory> [--embedded-assets] [--limit 100] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n]
   minecraft-skills resourcepack validate-translations <version> <file...> --pack-root dir [--reference-locale en_us] [--required-locale locale]... [--limit 100]
   minecraft-skills resourcepack sound inspect <file.wav>
   minecraft-skills compare-migration-snapshots <before.json> <after.json>
@@ -1783,7 +1480,19 @@ RCON:
   presets.
 
 More:
-  docs/USAGE.md has full CLI, MCP, package API, cache, and skill usage.`);
+  docs/USAGE.md has full CLI, MCP, package API, cache, and skill usage.`;
+  if (command.length > 0) {
+    const usage = help.split("\n").filter((line) => {
+      if (!line.startsWith("  minecraft-skills ")) return false;
+      const parts = line.trim().split(/\s+/).slice(1);
+      return command.every((word, i) => parts[i]?.split("|").includes(word));
+    });
+    if (usage.length) {
+      output.write(usage.join("\n"));
+      return;
+    }
+  }
+  output.write(help);
 }
 
 function printJson(output: Output, value: unknown): void {
@@ -1845,6 +1554,13 @@ function readRconPreset(args: string[], fallback: RconPermissionPreset): RconPer
 export async function runCli(argv: string[], output: Output = defaultOutput): Promise<number> {
   if (argv[0] === "evaluation") {
     return runEvaluationCli(argv.slice(1), output);
+  }
+  if (
+    (argv.at(-1) === "--help" || argv.at(-1) === "-h") &&
+    getCliCommand(argv.slice(0, -1).join(" "))
+  ) {
+    printHelp(output, argv.slice(0, -1));
+    return 0;
   }
   const flatSuggestion = flatCommandSuggestions[argv[0] ?? ""];
   const hasSubcommand = Boolean(argv[1] && !argv[1].startsWith("-"));
@@ -2627,7 +2343,9 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "validate-files") {
-      const [version, ...filePaths] = positionalArgs(args);
+      const [version, ...filePaths] = positionalArgsWithOptions(args, {
+        values: ["--domain", "--pack-root"],
+      });
       if (!version || filePaths.length === 0) {
         throw new Error("validate-files command requires <version> and at least one <file>");
       }
@@ -2636,19 +2354,17 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
         throw new Error("validate-files --domain must be datapack or resourcepack");
       }
       const packRoot = readOption(args, "--pack-root", "");
-      printJson(
-        output,
-        validatePackFilesContent({
-          edition,
-          version,
-          domain: domainText,
-          files: filePaths.map((filePath) => ({
-            path: packRelativePath(filePath, packRoot),
-            content: readFileSync(filePath, "utf8"),
-          })),
-        }),
-      );
-      return 0;
+      const result = validatePackFilesContent({
+        edition,
+        version,
+        domain: domainText,
+        files: filePaths.map((filePath) => ({
+          path: packRelativePath(filePath, packRoot),
+          content: readFileSync(filePath, "utf8"),
+        })),
+      });
+      printJson(output, result);
+      return result.invalidFiles === 0 ? 0 : 1;
     }
 
     if (command === "validate-resourcepack-png") {
@@ -2760,9 +2476,15 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "validate-resourcepack-project") {
-      const [version, directory] = positionalArgs(args);
-      if (!version || !directory) {
-        throw new Error("resourcepack validate-project requires <version> and <directory>");
+      const embeddedAssets = args.includes("--embedded-assets");
+      const [version, directory, ...extra] = positionalArgsWithOptions(args, {
+        flags: ["--embedded-assets"],
+        values: ["--limit", ...resourcepackPngValueOptions],
+      });
+      if (!version || !directory || extra.length > 0) {
+        throw new Error(
+          "resourcepack validate-project requires <version> and exactly one <directory>",
+        );
       }
       if (args.includes("--max-diagnostics")) {
         throw new Error(
@@ -2773,10 +2495,12 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       const result = validateResourcepackProject({
         edition,
         version,
+        embeddedAssets,
         files: readResourcepackProjectFiles(
           directory,
           defaultResourcepackProjectValidationLimits,
           pngLimits,
+          embeddedAssets ? ["assets"] : undefined,
         ),
         limit: Number(readOption(args, "--limit", "100")),
         pngLimits,
@@ -2833,12 +2557,12 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "validate-datapack-project") {
-      const [version, directory] = positionalArgsWithOptions(args, {
+      const [version, directory, ...extra] = positionalArgsWithOptions(args, {
         flags: ["--allow-merged-namespace-dependencies"],
         values: ["--limit"],
       });
-      if (!version || !directory) {
-        throw new Error("datapack validate-project requires <version> and <directory>");
+      if (!version || !directory || extra.length > 0) {
+        throw new Error("datapack validate-project requires <version> and exactly one <directory>");
       }
       const result = validateDatapackProject({
         edition,

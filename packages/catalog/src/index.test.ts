@@ -4241,6 +4241,7 @@ describe("catalog", () => {
     const binary = validateFabricModJar(archive);
     expect(binary.valid).toBe(true);
     expect(binary.validationStrength).toBe("binary");
+    expect(binary.coverage.binaryChecksComplete).toBe(true);
     expect(binary.coverage.checked).toContain("bounded ZIP archive structure");
     expect(binary.coverage.checked).toContain(
       "bounded archive-entry paths, duplicate paths, and file/directory layout",
@@ -4309,6 +4310,7 @@ describe("catalog", () => {
 
     const malformedArchive = validateFabricModJar(Buffer.from("not a zip"));
     expect(malformedArchive.valid).toBe(false);
+    expect(malformedArchive.coverage.binaryChecksComplete).toBe(false);
     expect(malformedArchive.diagnostics).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: "archive.eocd-invalid" })]),
     );

@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@minecraft-skills/catalog": "workspace:0.1.14",
+    "@minecraft-skills/lint": "workspace:0.1.14",
     "@minecraft-skills/rcon": "workspace:0.1.14"
   },
   "devDependencies": {

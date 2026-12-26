@@ -79,6 +79,7 @@ export type FabricModValidationResult = {
   validationStrength: FabricModValidationStrength;
   coverage: {
     schema: "fabric.mod.json-v1-structural";
+    binaryChecksComplete: boolean;
     checked: string[];
     notChecked: string[];
   };
@@ -1240,6 +1241,7 @@ function finishResult(options: {
     validationStrength: options.strength,
     coverage: {
       schema: "fabric.mod.json-v1-structural",
+      binaryChecksComplete: options.binaryStructureChecked && options.referenceChecksPerformed,
       checked: [
         "bounded JSON structure and documented field shapes",
         "mod identifiers, environments, and safe referenced paths",

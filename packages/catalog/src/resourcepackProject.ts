@@ -1,3 +1,4 @@
+import { types as nodeTypes } from "node:util";
 import { compareCodeUnits } from "./compareCodeUnits.js";
 import {
   defaultResourcepackPngValidationLimits,
@@ -5,6 +6,7 @@ import {
   type ResourcepackPngValidationLimits,
 } from "./resourcepackPng.js";
 import { validateResourcepackSounds, vorbisIdentificationPageBytes } from "./resourcepackSound.js";
+import { validateTextureMetadata } from "./textureMetadata.js";
 
 export type ResourcepackProjectFile = {
   path: string;
@@ -14,6 +16,8 @@ export type ResourcepackProjectFile = {
 export type ResourcepackProjectDiagnosticSeverity = "error" | "warning";
 
 export type ResourcepackProjectValidationIncompleteReason =
+  | "external-reference"
+  | "no-recognized-pack-content"
   | "pack-metadata-unavailable"
   | "content-unavailable"
   | "file-schema-unavailable"
@@ -82,6 +86,8 @@ export const defaultResourcepackProjectValidationLimits: Readonly<ResourcepackPr
   });
 
 export type ResourcepackProjectValidationOptions = {
+  /** Embedded mod assets may omit pack metadata and depend on other namespaces. */
+  embeddedAssets?: boolean;
   files: ResourcepackProjectFile[];
   edition?: string;
   version?: string;
@@ -133,6 +139,7 @@ export type ResourcepackProjectValidationResult = {
 };
 
 type ResolvedValidationOptions = {
+  embeddedAssets: boolean;
   files: ResourcepackProjectFile[];
   version: string;
   vanillaPaths: readonly string[];
@@ -150,9 +157,11 @@ type ProjectFile = ResourcepackProjectFile & {
   normalizedPath: string;
   validPath: boolean;
   validAssetPath: boolean;
+  parsedJson: ProjectJson | undefined;
 };
 
 type JsonObject = Record<string, unknown>;
+type ProjectJson = { json: JsonObject } | { error: string } | { unavailable: true };
 
 type ParsedModel = {
   id: string;
@@ -172,7 +181,14 @@ type ModelTextureUsage = {
 
 const resourceLocationPattern = /^([a-z0-9_.-]+):([a-z0-9/._-]+)$/;
 const builtInModelReferences = new Set(["builtin/entity", "builtin/generated"]);
-const graphAssetCategories = new Set(["blockstates", "items", "models", "sounds", "textures"]);
+const graphAssetCategories = new Set([
+  "blockstates",
+  "items",
+  "lang",
+  "models",
+  "sounds",
+  "textures",
+]);
 const unsupportedAssetGraphKinds: Readonly<Record<string, string>> = {
   atlases: "atlas",
   font: "font",
@@ -385,6 +401,7 @@ function createDiagnosticCollector(options: {
 function inspectRequestLimits(
   files: readonly ResourcepackProjectFile[],
   limits: ResourcepackProjectValidationLimits,
+  parsedJson: WeakMap<ResourcepackProjectFile, ProjectJson>,
 ): ResourcepackProjectValidationLimitName[] {
   const exceeded = new Set<ResourcepackProjectValidationLimitName>();
   if (files.length > limits.maxFiles) {
@@ -395,8 +412,12 @@ function inspectRequestLimits(
   let textCharacters = 0;
   let contentNodes = 0;
   let binaryBytes = 0;
-  const visitedObjects = new WeakSet<object>();
-  const inspectContent = (content: unknown, countText: boolean): void => {
+  const inspectContent = (
+    content: unknown,
+    countText: boolean,
+    metadata?: ResourcepackProjectFile,
+  ): void => {
+    const visitedObjects = new WeakSet<object>();
     const stack: Array<{ depth: number; value: unknown }> = [{ depth: 1, value: content }];
     while (stack.length > 0) {
       const current = stack.pop();
@@ -422,7 +443,14 @@ function inspectRequestLimits(
         }
         continue;
       }
+      // Only pass data properties already covered by this traversal to checkers
+      // that read values directly, including nested frame arrays and language keys.
+      if (metadata && nodeTypes.isProxy(current.value)) {
+        parsedJson.set(metadata, { unavailable: true });
+        continue;
+      }
       if (current.value instanceof Uint8Array) {
+        if (metadata) parsedJson.set(metadata, { unavailable: true });
         binaryBytes += current.value.byteLength;
         if (binaryBytes > limits.maxBinaryContentBytes) {
           exceeded.add("maxBinaryContentBytes");
@@ -445,6 +473,9 @@ function inspectRequestLimits(
             return;
           }
           const descriptor = Object.getOwnPropertyDescriptor(current.value, index);
+          if (metadata && (!descriptor || !("value" in descriptor))) {
+            parsedJson.set(metadata, { unavailable: true });
+          }
           stack.push({
             depth: current.depth + 1,
             value: descriptor && "value" in descriptor ? descriptor.value : undefined,
@@ -452,10 +483,16 @@ function inspectRequestLimits(
         }
         continue;
       }
+      if (metadata && !isJsonObject(current.value)) {
+        parsedJson.set(metadata, { unavailable: true });
+        continue;
+      }
+      let ownKeys = 0;
       for (const key in current.value) {
         if (!Object.hasOwn(current.value, key)) {
           continue;
         }
+        ownKeys += 1;
         if (countText) {
           textCharacters += key.length;
           if (textCharacters > limits.maxTextContentCharacters) {
@@ -465,6 +502,7 @@ function inspectRequestLimits(
         }
         const descriptor = Object.getOwnPropertyDescriptor(current.value, key);
         if (!descriptor || !("value" in descriptor)) {
+          if (metadata) parsedJson.set(metadata, { unavailable: true });
           continue;
         }
         if (contentNodes + stack.length >= limits.maxContentNodes) {
@@ -472,6 +510,9 @@ function inspectRequestLimits(
           return;
         }
         stack.push({ depth: current.depth + 1, value: descriptor.value });
+      }
+      if (metadata && Object.getOwnPropertyNames(current.value).length !== ownKeys) {
+        parsedJson.set(metadata, { unavailable: true });
       }
     }
   };
@@ -488,15 +529,29 @@ function inspectRequestLimits(
       exceeded.add("maxSoundHeaderBytes");
     }
     if (file.content !== undefined) {
-      inspectContent(file.content, true);
+      const metadata =
+        typeof file.content === "object" &&
+        (file.path.endsWith(".png.mcmeta") ||
+          /^assets\/[^/]+\/lang\/.+\.json$/.test(normalizeProjectPath(file.path)));
+      inspectContent(file.content, true, metadata ? file : undefined);
       if (exceeded.size > 0) return [...exceeded].sort(compareCodeUnits);
       if (typeof file.content === "string" && /\.(json|mcmeta)$/i.test(file.path)) {
+        let value: unknown;
         try {
-          inspectContent(JSON.parse(file.content) as unknown, false);
-        } catch {
-          // Invalid JSON is reported by the normal project validator; only successfully parsed
-          // structures need the additional iterative node/depth budget check.
+          value = JSON.parse(file.content) as unknown;
+        } catch (error) {
+          // Parser exceptions may quote user content. Report only for recognized assets below.
+          const location =
+            error instanceof SyntaxError
+              ? /\(line \d+ column \d+\)$/.exec(error.message)?.[0]
+              : undefined;
+          parsedJson.set(file, {
+            error: location ? `Invalid JSON syntax ${location}.` : "Invalid JSON syntax.",
+          });
+          continue;
         }
+        inspectContent(value, false);
+        parsedJson.set(file, projectJson(value));
       }
     }
   }
@@ -507,10 +562,11 @@ function resourcepackValidationNotes(version: string): string[] {
   return [
     "Supplied root pack.mcmeta was checked with the target-version file schema; omitted metadata remains an explicit completeness gap, allowing partial project inputs.",
     "Blockstate variants and multipart apply model references were checked against local and bundled vanilla paths. Block-state property names, conditions, rotations, weights, coverage, and in-game rendering were not validated.",
-    "Known unsupported asset graphs and pack overlays remain explicit completeness gaps; their absence from diagnostics does not establish rendering validity.",
+    "Language files, other recognized JSON assets and texture metadata are checked for JSON object structure. Translation parity, unsupported asset graphs and pack overlays require separate checks.",
     `Processed vanilla model and texture references were checked against the bundled Java ${version} resource-pack path index; sounds.json event and file references outside the submitted project are not bundled and remain unverified.`,
     "PNG files with complete byte content were checked by the bounded structural and CRC validator; missing PNG content is reported as incomplete validation. OGG files were inspected only through their bounded 58-byte Ogg/Vorbis identification page.",
-    "PNG IDAT payloads were not decompressed; rendered pixels, APNG ancillary-chunk semantics, and animation .mcmeta semantics were not validated.",
+    "Common .png.mcmeta fields, frame dimensions and indices are checked against a unique, structurally valid local texture PNG. Missing dimensions and unsupported fields leave metadata coverage incomplete. The common profile reports up to 100 errors per metadata file before the project limit applies.",
+    "PNG IDAT payloads were not decompressed. Rendered pixels, APNG behavior and version-specific animation behavior remain unverified.",
     "Full audio decoding, duration, loudness, and Vorbis comment, setup, and audio packet validation are outside this validation surface.",
     "Stereo audio is accepted with a positional-attenuation warning; channel counts above two are rejected because Minecraft's OpenAL upload path supports only mono and stereo buffers.",
     "Texture variables inherited only from a vanilla parent produce warnings because vanilla model contents are not bundled in this validation surface.",
@@ -621,25 +677,11 @@ function pngAssetPath(path: string): boolean {
   return path.toLowerCase().endsWith(".png");
 }
 
-function parseProjectJson(
-  file: ProjectFile,
-): { json: JsonObject } | { error: string } | { unavailable: true } {
-  if (typeof file.content === "string") {
-    try {
-      const parsed = JSON.parse(file.content) as unknown;
-      return isJsonObject(parsed)
-        ? { json: parsed }
-        : { error: "Resource-pack JSON must contain an object at the document root." };
-    } catch (error) {
-      return {
-        error: `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      };
-    }
-  }
-  if (isJsonObject(file.content)) {
-    return { json: file.content };
-  }
-  return { unavailable: true };
+function projectJson(value: unknown): ProjectJson {
+  if (value === undefined) return { unavailable: true };
+  return isJsonObject(value)
+    ? { json: value }
+    : { error: "Resource-pack JSON must contain an object at the document root." };
 }
 
 function collectItemModelReferences(
@@ -915,7 +957,8 @@ export function validateResourcepackReferenceGraph(
     resourceLocationValidityCache.set(reference, valid);
     return valid;
   };
-  const requestExceededLimits = inspectRequestLimits(options.files, options.limits);
+  const parsedJson = new WeakMap<ResourcepackProjectFile, ProjectJson>();
+  const requestExceededLimits = inspectRequestLimits(options.files, options.limits, parsedJson);
   if (requestExceededLimits.length > 0) {
     for (const name of requestExceededLimits) {
       addDiagnostic({
@@ -978,6 +1021,7 @@ export function validateResourcepackReferenceGraph(
       return {
         ...file,
         normalizedPath,
+        parsedJson: parsedJson.get(file),
         validPath: validProjectPath(file.path),
         validAssetPath: validGraphAssetPath(normalizedPath),
       };
@@ -1025,6 +1069,7 @@ export function validateResourcepackReferenceGraph(
   };
 
   let inspectedPngFiles = 0;
+  const textureDimensions = new Map<string, { width: number; height: number }>();
   let pngValidationComplete = true;
   const pngValidationIncompleteReasons = new Set<ResourcepackPngValidationIncompleteReason>();
   const pngExceededLimits = new Set<ResourcepackProjectPngValidationLimitName>();
@@ -1065,6 +1110,14 @@ export function validateResourcepackReferenceGraph(
         });
       },
     });
+    if (
+      result.valid &&
+      result.width !== null &&
+      result.height !== null &&
+      localPaths.has(`${file.normalizedPath}.mcmeta`)
+    ) {
+      textureDimensions.set(file.normalizedPath, { width: result.width, height: result.height });
+    }
     pngValidationComplete &&= result.validationComplete;
     for (const name of result.exceededLimits) {
       if (name !== "maxDiagnostics") {
@@ -1105,7 +1158,7 @@ export function validateResourcepackReferenceGraph(
         path: file.normalizedPath,
         reference: file.path,
         message:
-          "Resource-pack blockstate, item, model, sound, and texture asset paths must use lowercase resource-location-safe namespaces and path segments.",
+          "Resource-pack blockstate, item, language, model, sound, and texture asset paths must use lowercase resource-location-safe namespaces and path segments.",
       });
     }
   }
@@ -1133,7 +1186,7 @@ export function validateResourcepackReferenceGraph(
   const packMetadata = projectFiles.filter(
     (file) => file.validPath && file.normalizedPath === "pack.mcmeta",
   );
-  if (packMetadata.length === 0) {
+  if (!options.embeddedAssets && packMetadata.length === 0) {
     incompleteReasons.add("pack-metadata-unavailable");
     validationComplete = false;
   }
@@ -1158,7 +1211,7 @@ export function validateResourcepackReferenceGraph(
         message: issue.message,
       });
     }
-    const parsed = parseProjectJson(file);
+    const parsed = file.parsedJson ?? projectJson(file.content);
     if ("json" in parsed) {
       parsedJsonFiles += 1;
       if (!Object.hasOwn(parsed.json, "pack")) {
@@ -1184,6 +1237,31 @@ export function validateResourcepackReferenceGraph(
       }
     }
   }
+  const checkTextureMetadata = (path: string, metadata: JsonObject): void => {
+    const texturePath = path.slice(0, -".mcmeta".length);
+    const dimensions = textureDimensions.get(texturePath);
+    if (!dimensions || duplicatePaths.has(path) || duplicatePaths.has(texturePath)) {
+      markUnsupported("asset-metadata");
+      return;
+    }
+    const result = validateTextureMetadata(metadata, dimensions.width, dimensions.height);
+    if (!result.validationComplete) markUnsupported("asset-metadata");
+    for (const diagnostic of result.diagnostics) {
+      addDiagnostic({
+        severity: "error",
+        code: "invalid-texture-metadata",
+        path,
+        reference: texturePath,
+        source: diagnostic.path,
+        message: diagnostic.message,
+      });
+    }
+  };
+
+  const modelsByPath = new Map<string, ParsedModel>();
+  const itemDefinitions: Array<{ file: ProjectFile; json: JsonObject }> = [];
+  const blockstates: Array<{ file: ProjectFile; json: JsonObject }> = [];
+  let blockstateFiles = 0;
   for (const file of projectFiles) {
     if (!file.validPath) continue;
     const category = /^assets\/[^/]+\/([^/]+)\//.exec(file.normalizedPath)?.[1];
@@ -1192,26 +1270,22 @@ export function validateResourcepackReferenceGraph(
         ? unsupportedAssetGraphKinds[category]
         : undefined;
     if (unsupported) markUnsupported(unsupported);
-    if (/^assets\/.+\.mcmeta$/.test(file.normalizedPath)) {
-      markUnsupported("asset-metadata");
-    }
-  }
+    const isMetadata = /^assets\/.+\.mcmeta$/.test(file.normalizedPath);
+    const isTextureMetadata = category === "textures" && isMetadata && file.validAssetPath;
+    if (isMetadata && !isTextureMetadata) markUnsupported("asset-metadata");
+    if (!file.validAssetPath) continue;
 
-  const modelsByPath = new Map<string, ParsedModel>();
-  const itemDefinitions: Array<{ file: ProjectFile; json: JsonObject }> = [];
-  const blockstates: Array<{ file: ProjectFile; json: JsonObject }> = [];
-  let blockstateFiles = 0;
-  for (const file of projectFiles) {
-    if (!file.validPath || !file.validAssetPath) {
-      continue;
-    }
+    const auxiliaryJson =
+      isTextureMetadata ||
+      ((category === "lang" || unsupported !== undefined) && file.normalizedPath.endsWith(".json"));
     const modelId = modelIdFromPath(file.normalizedPath);
     const isBlockstate = blockstatePath(file.normalizedPath);
     if (isBlockstate) blockstateFiles += 1;
-    if (!modelId && !itemDefinitionPath(file.normalizedPath) && !isBlockstate) {
+    if (!auxiliaryJson && !modelId && !itemDefinitionPath(file.normalizedPath) && !isBlockstate) {
       continue;
     }
-    const parsed = parseProjectJson(file);
+    const parsed = file.parsedJson ?? projectJson(file.content);
+    if (isTextureMetadata && !("json" in parsed)) markUnsupported("asset-metadata");
     if ("error" in parsed) {
       addDiagnostic({
         severity: "error",
@@ -1225,6 +1299,7 @@ export function validateResourcepackReferenceGraph(
     if ("unavailable" in parsed) {
       validationComplete = false;
       incompleteReasons.add("content-unavailable");
+      if (auxiliaryJson) continue;
       addDiagnostic({
         severity: "error",
         code: "json-content-unavailable",
@@ -1235,6 +1310,21 @@ export function validateResourcepackReferenceGraph(
       continue;
     }
     parsedJsonFiles += 1;
+    if (isTextureMetadata) checkTextureMetadata(file.normalizedPath, parsed.json);
+    if (
+      category === "lang" &&
+      Object.values(parsed.json).some((value) => value === null || typeof value === "object")
+    ) {
+      addDiagnostic({
+        severity: "error",
+        code: "invalid-translation-value",
+        path: file.normalizedPath,
+        reference: null,
+        message:
+          "Language entries must be primitive values. Nested objects, arrays and null are invalid.",
+      });
+    }
+    if (auxiliaryJson) continue;
     if (modelId) {
       modelsByPath.set(file.normalizedPath, {
         id: modelId,
@@ -1250,6 +1340,37 @@ export function validateResourcepackReferenceGraph(
   }
 
   const assetExists = (path: string): boolean => localPaths.has(path) || vanillaPaths.has(path);
+  const localNamespaces = new Set<string>(["minecraft"]);
+  if (options.embeddedAssets) {
+    for (const path of localPaths) {
+      const namespace = /^assets\/([^/]+)\//.exec(path)?.[1];
+      if (namespace) localNamespaces.add(namespace);
+    }
+    if (![...localPaths].some((path) => path.startsWith("assets/"))) {
+      addDiagnostic({
+        severity: "error",
+        code: "no-pack-content",
+        path: "assets/",
+        reference: null,
+        message: "No embedded files were supplied under assets/.",
+      });
+    }
+  }
+  const missingAsset = (path: string, issue: ResourcepackProjectDiagnostic): void => {
+    const namespace = path.split("/", 2)[1];
+    if (!options.embeddedAssets || !namespace || localNamespaces.has(namespace)) {
+      addDiagnostic(issue);
+      return;
+    }
+    validationComplete = false;
+    incompleteReasons.add("external-reference");
+    addDiagnostic({
+      ...issue,
+      severity: "warning",
+      code: "external-reference-unverified",
+      message: `${issue.message} Verify the namespace and any mod providing this asset.`,
+    });
+  };
   const explicitModelRoots = new Set<string>();
 
   for (const { file, json } of blockstates) {
@@ -1285,7 +1406,7 @@ export function validateResourcepackReferenceGraph(
           reference,
         );
       } else if (!assetExists(path)) {
-        addDiagnostic({
+        missingAsset(path, {
           severity: "error",
           code: "missing-blockstate-model",
           path: file.normalizedPath,
@@ -1357,7 +1478,7 @@ export function validateResourcepackReferenceGraph(
         });
       } else if (!assetExists(path)) {
         const displayedReference = diagnosticValue(reference);
-        addDiagnostic({
+        missingAsset(path, {
           severity: "error",
           code: "missing-item-model",
           path: itemDefinition.file.normalizedPath,
@@ -1389,7 +1510,7 @@ export function validateResourcepackReferenceGraph(
         });
       } else if (!builtIn && parentPath && !assetExists(parentPath)) {
         const displayedParent = diagnosticValue(model.parent);
-        addDiagnostic({
+        missingAsset(parentPath, {
           severity: "error",
           code: "missing-model-parent",
           path: model.file.normalizedPath,
@@ -1415,7 +1536,7 @@ export function validateResourcepackReferenceGraph(
         });
       } else if (!assetExists(path)) {
         const displayedReference = diagnosticValue(reference);
-        addDiagnostic({
+        missingAsset(path, {
           severity: "error",
           code: "missing-model-override",
           path: model.file.normalizedPath,
@@ -1547,7 +1668,7 @@ export function validateResourcepackReferenceGraph(
       if (resolved.status === "resolved") {
         const texturePath = cachedTextureAssetPath(resolved.reference);
         if (texturePath && !assetExists(texturePath)) {
-          addDiagnostic({
+          missingAsset(texturePath, {
             severity: "error",
             code: "missing-texture",
             path: contextRoot.file.normalizedPath,
@@ -1671,6 +1792,24 @@ export function validateResourcepackReferenceGraph(
     ...new Set([...processingExceededLimits, ...soundValidation.exceededLimits]),
   ].sort(compareCodeUnits);
   if (exceededLimits.length > 0) incompleteReasons.add("limit-exceeded");
+  if (
+    validationComplete &&
+    parsedJsonFiles <= packMetadata.length &&
+    !pngFiles.some((file) => file.normalizedPath.startsWith("assets/")) &&
+    soundValidation.inspectedSoundFiles === 0 &&
+    projectFiles.some((file) => file.normalizedPath.startsWith("assets/")) &&
+    collector.finish().errorCount === 0
+  ) {
+    validationComplete = false;
+    incompleteReasons.add("no-recognized-pack-content");
+    addDiagnostic({
+      severity: "warning",
+      code: "no-recognized-pack-content",
+      path: "assets/",
+      reference: null,
+      message: "No supported assets were inspected. Check directory names and file extensions.",
+    });
+  }
   const summary = collector.finish();
 
   return {

@@ -17,6 +17,9 @@ import {
   defaultDatapackProjectValidationLimits,
 } from "@minecraft-skills/catalog";
 
+// Messages contain only fixed text and numeric bounds, so the CLI can print them safely.
+export class ProjectScanLimitError extends Error {}
+
 type ProjectScanLimits = Pick<
   DatapackProjectValidationLimits,
   "maxContentDepth" | "maxFiles" | "maxPathLength" | "maxTextContentCharacters"
@@ -50,7 +53,7 @@ type DirectoryIdentity = FileIdentity & {
   readonly path: string;
 };
 
-type DatapackProjectFileIo = {
+type ProjectFileIo = {
   close: (handle: number) => void;
   fstat: (handle: number) => BigIntStats;
   lstat: (path: string) => BigIntStats | undefined;
@@ -66,18 +69,19 @@ type DatapackProjectFileIo = {
 };
 
 /** Test-only I/O seams; production callers should leave this argument omitted. */
-export type DatapackProjectFileIoOverrides = Partial<DatapackProjectFileIo>;
+export type ProjectFileIoOverrides = Partial<ProjectFileIo>;
 
-const defaultDatapackProjectFileIo: DatapackProjectFileIo = {
+const defaultProjectFileIo: ProjectFileIo = {
   close: closeSync,
   fstat: (handle) => fstatSync(handle, { bigint: true }),
   lstat: (path) => lstatSync(path, { bigint: true, throwIfNoEntry: false }),
-  open: (path) => openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW),
+  open: (path) =>
+    openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)),
   opendir: opendirSync,
   read: readSync,
 };
 
-export function classifyDatapackProjectEntry(
+export function classifyProjectEntry(
   entry: DirectoryEntry,
   fullPath: string,
   readStatus: (path: string) => FileStatus = lstatSync,
@@ -133,7 +137,7 @@ function sameSnapshot(status: BigIntStats, snapshot: FileSnapshot): boolean {
   );
 }
 
-function captureDirectoryChain(directory: string, io: DatapackProjectFileIo): DirectoryIdentity[] {
+function captureDirectoryChain(directory: string, io: ProjectFileIo): DirectoryIdentity[] {
   const root = parse(directory).root;
   const segments = relative(root, directory)
     .split(/[\\/]+/u)
@@ -143,7 +147,7 @@ function captureDirectoryChain(directory: string, io: DatapackProjectFileIo): Di
   const rootStatus = io.lstat(current);
   if (!rootStatus || rootStatus.isSymbolicLink() || !rootStatus.isDirectory()) {
     throw new Error(
-      "datapack validate-project refuses symbolic links or non-directory components in its root path",
+      "Project scan refuses symbolic links or non-directory components in its root path",
     );
   }
   chain.push({ path: current, ...identityOf(rootStatus) });
@@ -152,7 +156,7 @@ function captureDirectoryChain(directory: string, io: DatapackProjectFileIo): Di
     const status = io.lstat(current);
     if (!status || status.isSymbolicLink() || !status.isDirectory()) {
       throw new Error(
-        "datapack validate-project refuses symbolic links or non-directory components in its root path",
+        "Project scan refuses symbolic links or non-directory components in its root path",
       );
     }
     chain.push({ path: current, ...identityOf(status) });
@@ -162,7 +166,7 @@ function captureDirectoryChain(directory: string, io: DatapackProjectFileIo): Di
 
 function ensureDirectoryChainUnchanged(
   chain: readonly DirectoryIdentity[],
-  io: DatapackProjectFileIo,
+  io: ProjectFileIo,
 ): void {
   for (const identity of chain) {
     const status = io.lstat(identity.path);
@@ -172,7 +176,7 @@ function ensureDirectoryChainUnchanged(
       !status.isDirectory() ||
       !sameIdentity(status, identity)
     ) {
-      throw new Error("datapack validate-project directory identity changed during traversal");
+      throw new Error("Project scan directory identity changed during traversal");
     }
   }
 }
@@ -181,13 +185,13 @@ function readBoundedUtf8File(
   filePath: string,
   maxBytes: number,
   expected: FileSnapshot,
-  io: DatapackProjectFileIo,
+  io: ProjectFileIo,
 ): {
   content: string;
   bytes: number;
 } {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
-    throw new Error("datapack validate-project received an invalid remaining text budget");
+    throw new Error("Project scan received an invalid remaining text budget");
   }
   const pathBeforeOpen = io.lstat(filePath);
   if (
@@ -196,13 +200,13 @@ function readBoundedUtf8File(
     !pathBeforeOpen.isFile() ||
     !sameSnapshot(pathBeforeOpen, expected)
   ) {
-    throw new Error("datapack validate-project input identity changed before it was read");
+    throw new Error("Project scan input identity changed before it was read");
   }
   let file: number;
   try {
     file = io.open(filePath);
   } catch {
-    throw new Error("datapack validate-project could not safely open a regular local text file");
+    throw new Error("Project scan could not safely open a regular local text file");
   }
   try {
     const before = io.fstat(file);
@@ -215,11 +219,11 @@ function readBoundedUtf8File(
       !linkedAfterOpen.isFile() ||
       !sameSnapshot(linkedAfterOpen, expected)
     ) {
-      throw new Error("datapack validate-project input identity changed before it was read");
+      throw new Error("Project scan input identity changed before it was read");
     }
     if (before.size > BigInt(maxBytes)) {
-      throw new Error(
-        `datapack validate-project refuses text content larger than the remaining ${maxBytes}-byte project budget`,
+      throw new ProjectScanLimitError(
+        `Project scan refuses text content larger than the remaining ${maxBytes}-byte project budget`,
       );
     }
     const contents = Buffer.allocUnsafe(Number(before.size));
@@ -228,7 +232,7 @@ function readBoundedUtf8File(
       const remaining = contents.byteLength - offset;
       const bytesRead = io.read(file, contents, offset, remaining, offset);
       if (!Number.isSafeInteger(bytesRead) || bytesRead < 0 || bytesRead > remaining) {
-        throw new Error("datapack validate-project received an invalid local file read length");
+        throw new Error("Project scan received an invalid local file read length");
       }
       if (bytesRead === 0) {
         break;
@@ -245,13 +249,13 @@ function readBoundedUtf8File(
       !linkedAfterRead.isFile() ||
       !sameSnapshot(linkedAfterRead, expected)
     ) {
-      throw new Error("datapack validate-project input changed while it was being read");
+      throw new Error("Project scan input changed while it was being read");
     }
     let content: string;
     try {
       content = new TextDecoder("utf-8", { fatal: true }).decode(contents);
     } catch {
-      throw new Error("datapack validate-project requires valid UTF-8 JSON and mcfunction text");
+      throw new Error("Project scan requires valid UTF-8 text");
     }
     return { content, bytes: contents.byteLength };
   } finally {
@@ -262,13 +266,30 @@ function readBoundedUtf8File(
 export function readDatapackProjectFiles(
   root: string,
   limits: ProjectScanLimits = defaultDatapackProjectValidationLimits,
-  overrides: DatapackProjectFileIoOverrides = {},
+  overrides: ProjectFileIoOverrides = {},
+  rootEntries?: readonly string[],
 ): Array<{ path: string; content?: string }> {
-  const io = { ...defaultDatapackProjectFileIo, ...overrides };
+  return readProjectFiles<never>(root, limits, /\.(?:json|mcmeta|mcfunction)$/i, {
+    overrides,
+    rootEntries,
+  });
+}
+
+export function readProjectFiles<T extends Uint8Array = never>(
+  root: string,
+  limits: ProjectScanLimits,
+  textFile: RegExp,
+  options: {
+    overrides?: ProjectFileIoOverrides;
+    rootEntries?: readonly string[] | undefined;
+    readBinary?: (path: string, fullPath: string) => T | undefined;
+  },
+): Array<{ path: string; content?: string | T }> {
+  const io = { ...defaultProjectFileIo, ...options.overrides };
   const resolvedRoot = resolve(root);
   const rootChain = captureDirectoryChain(resolvedRoot, io);
 
-  const files: Array<{ path: string; content?: string }> = [];
+  const files: Array<{ path: string; content?: string | T }> = [];
   const pendingDirectories: Array<{
     chain: readonly DirectoryIdentity[];
     depth: number;
@@ -284,8 +305,8 @@ export function readDatapackProjectFiles(
       continue;
     }
     if (directory.depth > limits.maxContentDepth) {
-      throw new Error(
-        `datapack validate-project refuses directory depth above ${limits.maxContentDepth}`,
+      throw new ProjectScanLimitError(
+        `Project scan refuses directory depth above ${limits.maxContentDepth}`,
       );
     }
 
@@ -298,8 +319,8 @@ export function readDatapackProjectFiles(
       while (entry) {
         entryCount += 1;
         if (entryCount > limits.maxFiles * 2) {
-          throw new Error(
-            `datapack validate-project refuses projects with more than ${limits.maxFiles * 2} directory entries`,
+          throw new ProjectScanLimitError(
+            `Project scan refuses projects with more than ${limits.maxFiles * 2} directory entries`,
           );
         }
         entries.push(entry);
@@ -317,17 +338,24 @@ export function readDatapackProjectFiles(
       path: string;
     }> = [];
     for (const entry of entries) {
+      if (
+        directory.depth === 0 &&
+        options.rootEntries &&
+        !options.rootEntries.includes(entry.name)
+      ) {
+        continue;
+      }
       const fullPath = join(directory.path, entry.name);
       const path = relative(resolvedRoot, fullPath).replaceAll("\\", "/");
       if (path.length > limits.maxPathLength) {
-        throw new Error(
-          `datapack validate-project refuses paths longer than ${limits.maxPathLength} characters`,
+        throw new ProjectScanLimitError(
+          `Project scan refuses paths longer than ${limits.maxPathLength} characters`,
         );
       }
-      const entryKind = classifyDatapackProjectEntry(entry, fullPath);
+      const entryKind = classifyProjectEntry(entry, fullPath);
       if (entryKind === "unsupported") {
         throw new Error(
-          `datapack validate-project refuses symbolic links, devices, sockets, and other special entries: ${path}`,
+          `Project scan refuses symbolic links, devices, sockets, and other special entries: ${path}`,
         );
       }
       const status = io.lstat(fullPath);
@@ -336,15 +364,13 @@ export function readDatapackProjectFiles(
         status.isSymbolicLink() ||
         (entryKind === "directory" ? !status.isDirectory() : !status.isFile())
       ) {
-        throw new Error(
-          `datapack validate-project input identity changed during traversal: ${path}`,
-        );
+        throw new Error(`Project scan input identity changed during traversal: ${path}`);
       }
       if (entryKind === "directory") {
         directoryCount += 1;
         if (directoryCount > limits.maxFiles) {
-          throw new Error(
-            `datapack validate-project refuses projects with more than ${limits.maxFiles} directories`,
+          throw new ProjectScanLimitError(
+            `Project scan refuses projects with more than ${limits.maxFiles} directories`,
           );
         }
         childDirectories.push({
@@ -355,13 +381,13 @@ export function readDatapackProjectFiles(
         continue;
       }
       if (files.length >= limits.maxFiles) {
-        throw new Error(
-          `datapack validate-project refuses projects with more than ${limits.maxFiles} files`,
+        throw new ProjectScanLimitError(
+          `Project scan refuses projects with more than ${limits.maxFiles} files`,
         );
       }
 
-      let content: string | undefined;
-      if (/\.(?:json|mcmeta|mcfunction)$/i.test(path)) {
+      let content: string | T | undefined;
+      if (textFile.test(path)) {
         const read = readBoundedUtf8File(
           fullPath,
           limits.maxTextContentCharacters - textBytes,
@@ -370,6 +396,14 @@ export function readDatapackProjectFiles(
         );
         textBytes += read.bytes;
         content = read.content;
+      } else if (options.readBinary) {
+        content = options.readBinary(path, fullPath);
+        if (content !== undefined) {
+          const after = io.lstat(fullPath);
+          if (!after?.isFile() || !sameSnapshot(after, snapshotOf(status))) {
+            throw new Error("Project scan binary file changed during traversal");
+          }
+        }
       }
       files.push({ path, ...(content === undefined ? {} : { content }) });
     }
