@@ -26,18 +26,18 @@ import {
   getVersionDetail,
   getVersionIndex,
 } from "@minecraft-skills/catalog";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { readBoundedArchiveFile } from "./boundedArchiveFile.js";
-import { runCli } from "./cli.js";
-import { classifyDatapackProjectEntry, readDatapackProjectFiles } from "./datapackProjectFiles.js";
-import { readFabricModJarFile } from "./fabricModJarFile.js";
-import { readFilePrefix } from "./filePrefix.js";
-import { readBoundedMinecraftLog } from "./minecraftLogFile.js";
 import {
-  classifyResourcepackProjectEntry,
+  classifyProjectEntry,
+  readBoundedArchiveFile,
+  readBoundedServerProperties,
+  readDatapackProjectFiles,
+  readFilePrefix,
   readResourcepackProjectFiles,
-} from "./resourcepackProjectFiles.js";
-import { readBoundedServerProperties } from "./serverPropertiesFile.js";
+} from "@minecraft-skills/lint/files";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "./cli.js";
+import { readFabricModJarFile } from "./fabricModJarFile.js";
+import { readBoundedMinecraftLog } from "./minecraftLogFile.js";
 
 type FakeFileKind = "file" | "symlink" | "fifo" | "device";
 
@@ -3605,6 +3605,27 @@ describe("minecraft-skills CLI", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it.each([
+    "datapack",
+    "resourcepack",
+  ])("fails CI on invalid %s files and extra project roots", async (domain) => {
+    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-invalid-pack-"));
+    try {
+      const file = join(root, "pack.mcmeta");
+      writeFileSync(file, "{");
+      const result = await capture([domain, "validate-files", "1.21", file, "--pack-root", root]);
+      expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({ invalidFiles: 1 });
+      expect(result.code).toBe(1);
+      const extra = await capture([domain, "validate-project", "1.21", root, root]);
+      expect(extra.code).toBe(1);
+      expect(extra.stderr.join("\n")).toContain("exactly one");
+      const typo = await capture([domain, "validate-project", "1.21", root, "--limt", "2"]);
+      expect(typo.stderr.join("\n")).toContain("Unknown option");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("validates a complete datapack directory and its reference graph", async () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-datapack-"));
     const functionDirectory = join(root, "data", "example", "function");
@@ -3712,7 +3733,7 @@ describe("minecraft-skills CLI", () => {
       isSocket: () => false,
       isSymbolicLink: () => true,
     };
-    expect(classifyDatapackProjectEntry(specialEntry, "link")).toBe("unsupported");
+    expect(classifyProjectEntry(specialEntry, "link")).toBe("unsupported");
   });
 
   it("rejects a text handle whose identity differs from the classified project file", () => {
@@ -3848,6 +3869,15 @@ describe("minecraft-skills CLI", () => {
       const partial = await capture(["resourcepack", "validate-project", "1.21", root]);
       expect(partial.code).toBe(0);
       expect(partial.stdout.join("\n")).toContain('"pack-metadata-unavailable"');
+      const embedded = await capture([
+        "resourcepack",
+        "validate-project",
+        "1.21",
+        root,
+        "--embedded-assets",
+      ]);
+      expect(embedded.code).toBe(0);
+      expect(embedded.stdout.join("\n")).not.toContain('"pack-metadata-unavailable"');
       writeFileSync(
         join(blockstateDirectory, "test.json"),
         JSON.stringify({
@@ -4358,13 +4388,9 @@ describe("minecraft-skills CLI", () => {
       isSymbolicLink: () => kind === "link",
     });
 
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("directory"))).toBe(
-      "directory",
-    );
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("file"))).toBe("file");
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("link"))).toBe(
-      "unsupported",
-    );
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("directory"))).toBe("directory");
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("file"))).toBe("file");
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("link"))).toBe("unsupported");
   });
 
   it("returns a failing status for an unsupported resource-pack sound codec", async () => {
@@ -5434,6 +5460,17 @@ describe("minecraft-skills CLI", () => {
       expect(output).toMatch(/"domains": \[\s+"resourcepack"\s+\]/);
       expect(output).toContain(marker);
     }
+  });
+
+  it("shows focused help for registered commands before trying to open files", async () => {
+    const result = await capture(["resourcepack", "validate-translations", "--help"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout.join("\n")).toContain("--required-locale");
+    expect(result.stdout.join("\n")).not.toContain("validate-files");
+    const nested = await capture(["plugin", "paper", "validate-jar", "-h"]);
+    expect(nested.code).toBe(0);
+    expect(nested.stdout.join("\n")).toContain("--max-archive-bytes");
+    expect((await capture(["resourcepack", "validate-typo", "--help"])).code).toBe(1);
   });
 
   it("prints practical help with workflows and safety notes", async () => {

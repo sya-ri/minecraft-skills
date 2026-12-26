@@ -18,6 +18,7 @@ export type PackageSmokeResult = {
 const publishablePackages = [
   ["@minecraft-skills/data", "packages/data"],
   ["@minecraft-skills/catalog", "packages/catalog"],
+  ["@minecraft-skills/lint", "packages/lint"],
   ["@minecraft-skills/rcon", "packages/rcon"],
   ["minecraft-skills", "packages/cli"],
   ["@minecraft-skills/mcp", "packages/mcp"],
@@ -134,6 +135,51 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
     };
 
     commands.push(runCommand("pnpm", ["install", "--prefer-offline"], consumerDir));
+    const functions = join(consumerDir, "fixture/data/demo/function");
+    mkdirSync(functions, { recursive: true });
+    writeFileSync(
+      join(consumerDir, "fixture/pack.mcmeta"),
+      '{"pack":{"pack_format":48,"description":"test"}}',
+    );
+    writeFileSync(join(functions, "start.mcfunction"), "function demo:missing");
+    commands.push(
+      runCommand(
+        "node",
+        [
+          "--input-type=module",
+          "--eval",
+          [
+            'import { lint, lintExitCode } from "@minecraft-skills/lint";',
+            'const report = lint({kind:"datapack",path:"fixture",version:"1.21"});',
+            'if (lintExitCode(report) !== 1 || !report.diagnostics.some(d => d.reference === "demo:missing")) throw new Error("Packaged lint missed a local reference");',
+          ].join(" "),
+        ],
+        consumerDir,
+        smokeEnv,
+      ),
+    );
+    writeFileSync(join(functions, "missing.mcfunction"), "say ok");
+    commands.push(
+      runCommand(
+        "pnpm",
+        [
+          "exec",
+          "minecraft-skills-lint",
+          "datapack",
+          "fixture",
+          "--version",
+          "1.21",
+          "--require-complete",
+          "--format",
+          "json",
+        ],
+        consumerDir,
+        smokeEnv,
+      ),
+    );
+    if (!JSON.parse(commands.at(-1)?.stdout ?? "").valid) {
+      throw new Error("Packaged lint did not accept the repaired fixture");
+    }
     commands.push(
       runCommand(
         "node",
@@ -508,6 +554,21 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
     if (!existsSync(join(consumerDir, "generated-skills/minecraft-paper-plugins/SKILL.md"))) {
       throw new Error("write-skill did not materialize minecraft-paper-plugins/SKILL.md");
     }
+    commands.push(
+      runCommand(
+        "pnpm",
+        [
+          "exec",
+          "minecraft-skills-lint",
+          "skill",
+          "generated-skills/minecraft-paper-plugins",
+          "--format",
+          "github",
+        ],
+        consumerDir,
+        smokeEnv,
+      ),
+    );
     commands.push(
       runCommand("pnpm", ["exec", "minecraft-skills", "evaluation", "status"], consumerDir),
     );

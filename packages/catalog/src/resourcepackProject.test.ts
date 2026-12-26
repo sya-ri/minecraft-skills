@@ -14,6 +14,48 @@ const packMetadata = {
 const blockstate = "assets/example/blockstates/widget.json";
 
 describe("resourcepack metadata and blockstate coverage", () => {
+  it("distinguishes dependencies of embedded models from local and vanilla errors", () => {
+    const files = [
+      { path: blockstate, content: { variants: { "": { model: "another_mod:block/panel" } } } },
+    ];
+    expect(validateResourcepackProject({ version, files })).toMatchObject({
+      valid: false,
+      diagnostics: [{ code: "missing-blockstate-model" }],
+    });
+    expect(validateResourcepackProject({ version, files, embeddedAssets: true })).toMatchObject({
+      valid: true,
+      validationComplete: false,
+      validationIncompleteReasons: ["external-reference"],
+      diagnostics: [
+        {
+          code: "external-reference-unverified",
+          severity: "warning",
+          reference: "another_mod:block/panel",
+        },
+      ],
+    });
+    const local = validateResourcepackProject({
+      version,
+      embeddedAssets: true,
+      files: [
+        ...files,
+        { path: "assets/another_mod/lang/en_us.json", content: {} },
+        {
+          path: "assets/example/models/item/vanilla.json",
+          content: { parent: "block/invalid_vanilla_parent_fixture" },
+        },
+      ],
+    });
+    expect(local.errorCount).toBe(2);
+    expect(local.warningCount).toBe(0);
+    expect(validateResourcepackProject({ version, embeddedAssets: true, files: [] })).toMatchObject(
+      {
+        valid: false,
+        diagnostics: [{ code: "no-pack-content" }],
+      },
+    );
+  });
+
   it("validates metadata with the existing target-version schema for object and text input", () => {
     for (const content of [packMetadata.content, JSON.stringify(packMetadata.content)]) {
       expect(
@@ -217,6 +259,112 @@ describe("resourcepack metadata and blockstate coverage", () => {
     ).toEqual([]);
   });
 
+  it("rejects malformed JSON in known assets without reporting the source text", () => {
+    const paths = [
+      "lang/en_us.json",
+      "font/default.json",
+      "fonts/default.json",
+      "atlases/blocks.json",
+      "particles/widget.json",
+      "equipment/widget.json",
+      "shaders/core/widget.json",
+      "post_effect/widget.json",
+      "textures/item/widget.png.mcmeta",
+    ].map((path) => `assets/example/${path}`);
+    const result = validateResourcepackProject({
+      version,
+      files: [packMetadata, ...paths.map((path) => ({ path, content: "private-text" }))],
+    });
+    expect(result).toMatchObject({
+      valid: false,
+      errorCount: paths.length,
+      parsedJsonFiles: 1,
+      validationIncompleteReasons: ["unsupported-reference-kind"],
+    });
+    expect(result.diagnostics.map((entry) => entry.path).sort()).toEqual(paths.sort());
+    for (const diagnostic of result.diagnostics) {
+      expect(diagnostic.code).toBe("invalid-json");
+      expect(diagnostic.message).not.toContain("private-text");
+    }
+  });
+
+  it("counts known JSON objects once and leaves custom formats and non-JSON assets alone", () => {
+    const result = validateResourcepackProject({
+      version,
+      files: [
+        packMetadata,
+        { path: "assets/example/lang/ja_jp.json", content: '{"key":"値"}' },
+        { path: "assets/example/font/default.json", content: { providers: [] } },
+        { path: "assets/example/textures/item/widget.png.mcmeta", content: "{}" },
+        { path: "assets/example/font/widget.ttf", content: "binary" },
+        { path: "assets/example/shaders/core/widget.vsh", content: "void main() {}" },
+        { path: "assets/example/custom/widget.json", content: "{" },
+        { path: "assets/example/constructor/widget.json", content: "{" },
+        { path: "assets/example/sounds.json", content: "{}" },
+      ],
+    });
+    expect(result).toMatchObject({
+      valid: true,
+      parsedJsonFiles: 5,
+      checkedReferences: 0,
+      validationComplete: false,
+      unsupportedReferenceKinds: ["asset-metadata", "font", "shader"],
+      diagnostics: [],
+    });
+  });
+
+  it("reports omitted auxiliary JSON as incomplete without rejecting partial projects", () => {
+    const result = validateResourcepackProject({
+      version,
+      files: [
+        packMetadata,
+        { path: "assets/example/lang/en_us.json" },
+        { path: "assets/example/font/default.json" },
+        { path: "assets/example/textures/item/widget.png.mcmeta" },
+      ],
+    });
+    expect(result).toMatchObject({
+      valid: true,
+      parsedJsonFiles: 1,
+      validationComplete: false,
+      validationIncompleteReasons: ["content-unavailable", "unsupported-reference-kind"],
+      diagnostics: [],
+    });
+  });
+
+  it("applies the shared limits before reporting auxiliary JSON errors", () => {
+    const result = validateResourcepackProject({
+      version,
+      limits: { maxContentDepth: 3 },
+      files: [
+        { path: "assets/example/lang/en_us.json", content: "{" },
+        { path: "assets/example/font/default.json", content: '{"providers":[{"type":"space"}]}' },
+      ],
+    });
+    expect(result).toMatchObject({
+      valid: false,
+      processedFiles: 0,
+      parsedJsonFiles: 0,
+      exceededLimits: ["maxContentDepth"],
+      diagnostics: [{ code: "resourcepack-validation-limit-exceeded" }],
+    });
+  });
+
+  it("checks the same object root for supplied JSON text and parsed contents", () => {
+    for (const content of ["[]", [], "null", null]) {
+      expect(
+        validateResourcepackProject({
+          version,
+          files: [packMetadata, { path: "assets/example/lang/en_us.json", content }],
+        }),
+      ).toMatchObject({
+        valid: false,
+        parsedJsonFiles: 1,
+        diagnostics: [{ code: "invalid-json" }],
+      });
+    }
+  });
+
   it("keeps missing content and unsupported blockstate formats explicit", () => {
     expect(
       validateResourcepackProject({ version, files: [packMetadata, { path: blockstate }] }),
@@ -334,5 +482,177 @@ describe("resourcepack metadata and blockstate coverage", () => {
         "duplicate-file-path",
       ]),
     );
+  });
+});
+
+describe("resourcepack texture metadata", () => {
+  const texture = {
+    path: "assets/example/textures/item/widget.png",
+    // Transparent 16-by-32 RGBA image with two square animation frames.
+    content: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAAAGElEQVR4nGNgGAWjYBSMglEwCkbBKEAFAAggAAGm0bC9AAAAAElFTkSuQmCC",
+      "base64",
+    ),
+  };
+  const metadataPath = `${texture.path}.mcmeta`;
+  const invalid = { path: metadataPath, content: '{"animation":{"frames":[0,2]}}' };
+
+  it("checks the paired PNG dimensions regardless of file order", () => {
+    const valid = { path: metadataPath, content: { animation: { frames: [0, 1] } } };
+    for (const files of [[texture], [valid, texture], [texture, valid]]) {
+      expect(
+        validateResourcepackProject({ version, files: [packMetadata, ...files] }),
+      ).toMatchObject({
+        valid: true,
+        validationComplete: true,
+        parsedJsonFiles: files.length,
+        inspectedPngFiles: 1,
+        unsupportedReferenceKinds: [],
+        diagnostics: [],
+      });
+    }
+    for (const files of [
+      [texture, invalid],
+      [invalid, texture],
+    ]) {
+      const result = validateResourcepackProject({ version, files: [packMetadata, ...files] });
+      expect(result).toMatchObject({
+        valid: false,
+        errorCount: 1,
+        parsedJsonFiles: 2,
+        diagnostics: [
+          {
+            severity: "error",
+            code: "invalid-texture-metadata",
+            path: metadataPath,
+            reference: texture.path,
+            source: "/animation/frames/1",
+          },
+        ],
+      });
+    }
+  });
+
+  it("does not infer dimensions from another path, namespace, or missing bytes", () => {
+    for (const files of [
+      [],
+      [{ ...texture, path: texture.path.replace("example", "elsewhere") }],
+      [{ ...texture, path: texture.path.replace("/item/", "/block/") }],
+      [{ path: texture.path }],
+    ]) {
+      expect(
+        validateResourcepackProject({ version, files: [packMetadata, invalid, ...files] }),
+      ).toMatchObject({
+        valid: true,
+        validationComplete: false,
+        unsupportedReferenceKinds: ["asset-metadata"],
+      });
+    }
+  });
+
+  it("preserves duplicate and invalid PNG diagnostics without inferring metadata errors", () => {
+    const corrupted = Buffer.from(texture.content);
+    corrupted[42] = 0;
+    const parsed = { path: metadataPath, content: { animation: { frames: [2] } } };
+    for (const { files, code } of [
+      { files: [texture, texture, invalid], code: "duplicate-file-path" },
+      { files: [texture, parsed, parsed], code: "duplicate-file-path" },
+      { files: [{ ...texture, content: corrupted }, invalid], code: "png.crc-mismatch" },
+    ]) {
+      const result = validateResourcepackProject({ version, files: [packMetadata, ...files] });
+      expect(result).toMatchObject({
+        valid: false,
+        validationComplete: false,
+        unsupportedReferenceKinds: ["asset-metadata"],
+      });
+      expect(result.diagnostics.map((entry) => entry.code)).toEqual([code]);
+    }
+  });
+
+  it("leaves future fields and oversized frame lists incomplete", () => {
+    for (const animation of [{ future: true }, { frames: Array(100_001).fill(2) }]) {
+      const result = validateResourcepackProject({
+        version,
+        files: [packMetadata, texture, { path: metadataPath, content: { animation } }],
+      });
+      expect(result).toMatchObject({
+        valid: true,
+        validationComplete: false,
+        unsupportedReferenceKinds: ["asset-metadata"],
+        diagnostics: [],
+      });
+    }
+  });
+
+  it("does not read accessors or proxies in caller-provided language files", () => {
+    const fail = (): never => {
+      throw new Error("Unexpected language access");
+    };
+    for (const content of [
+      Object.defineProperty({}, "title", { get: fail, enumerable: true }),
+      new Proxy({}, { ownKeys: fail }),
+    ]) {
+      const report = validateResourcepackProject({
+        version,
+        files: [packMetadata, { path: "assets\\demo\\lang\\en_us.json", content }],
+      });
+      expect(report.validationIncompleteReasons).toContain("content-unavailable");
+    }
+  });
+
+  it("does not read accessors or proxies in caller-provided texture metadata", () => {
+    const fail = (): never => {
+      throw new Error("Unexpected metadata access");
+    };
+    for (const animation of [
+      Object.defineProperty({}, "frames", { get: fail }),
+      Object.defineProperty({}, "frames", { get: fail, enumerable: true }),
+      { frames: Object.defineProperty([], 0, { get: fail }) },
+      new Proxy({}, { ownKeys: fail }),
+    ]) {
+      const result = validateResourcepackProject({
+        version,
+        files: [packMetadata, texture, { path: metadataPath, content: { animation } }],
+      });
+      expect(result).toMatchObject({
+        valid: true,
+        validationComplete: false,
+        validationIncompleteReasons: ["content-unavailable", "unsupported-reference-kind"],
+      });
+    }
+  });
+
+  it("applies shared diagnostic limits to distinct metadata errors", () => {
+    const result = validateResourcepackProject({
+      version,
+      limit: 1,
+      files: [
+        packMetadata,
+        texture,
+        { path: metadataPath, content: { animation: { frames: [2, 3, 4], future: true } } },
+      ],
+    });
+    expect(result).toMatchObject({
+      valid: false,
+      validationComplete: false,
+      errorCount: 3,
+      omittedDiagnosticCount: 2,
+      truncated: true,
+      diagnostics: [{ code: "invalid-texture-metadata", source: "/animation/frames/0" }],
+    });
+    const capped = validateResourcepackProject({
+      version,
+      limit: 2,
+      files: [
+        packMetadata,
+        texture,
+        { path: metadataPath, content: { animation: { frames: Array(101).fill(2) } } },
+      ],
+    });
+    expect(capped).toMatchObject({
+      errorCount: 100,
+      retainedDiagnosticCount: 2,
+      omittedDiagnosticCount: 98,
+    });
   });
 });

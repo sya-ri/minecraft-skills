@@ -2,9 +2,9 @@ import { type BigIntStats, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mixinConfigValidationLimits } from "@minecraft-skills/catalog";
+import { readMixinConfigCliFiles } from "@minecraft-skills/lint/files";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "./cli.js";
-import { readMixinConfigCliFiles } from "./mixinConfigFiles.js";
 
 const temporaryRoots: string[] = [];
 

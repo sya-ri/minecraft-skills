@@ -13,6 +13,7 @@ coverage gaps, not permission to guess.
 | Interface | Use it for |
 | --- | --- |
 | [CLI](#cli) | Local files, cache management, optional evaluation history, shell workflows, and direct JSON output. |
+| [Offline lint](../packages/lint/README.md) | Running static checks on a local target with text, JSON or GitHub Actions annotations and configurable exit policy. |
 | [MCP](#mcp) | Giving an AI agent structured Minecraft lookup, validation, and authoring tools. |
 | [Package APIs](#package-apis) | Calling the same catalog, validation, data, or RCON capabilities from TypeScript. |
 | [Agent Skills](#agent-skills) | Teaching compatible agents the lookup order, evidence rules, and authoring workflow for a domain. |
@@ -27,7 +28,12 @@ minecraft-skills <group> <subcommand> [arguments] [options]
 
 In this guide, `minecraft-skills` denotes the CLI executable. When using the published package as
 described in the [installation instructions](../README.md#cli), run it as `npx minecraft-skills`.
-For example, run `npx minecraft-skills help` for complete argument and option syntax.
+Run `npx minecraft-skills help` for complete syntax or append `--help` to a registered command
+such as `resourcepack validate-translations` to see its arguments.
+
+For data packs and resource packs, `validate-files` exits with status 1 on invalid files.
+Unavailable optional schema data can leave coverage incomplete. Check the report before
+claiming a file was fully validated. The linter offers `--require-complete` for stricter CI.
 
 The sections below mirror the public command tree; each heading supplies the prefix for the
 subcommands in its table.
@@ -153,7 +159,7 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `classify-files <path...>` | Classify paths by version-independent data pack file kind. |
 | `file-schema [version] <path>` | Get the best available non-normative schema for a path. |
 | `validate-files <version> <file...>` | Validate caller-selected files against available pack schemas. |
-| `validate-project <version> <directory>` | Scan and validate a bounded local project, paths, contents, and supported reference graphs. |
+| `validate-project <version> <directory>` | Check a bounded local project, including function command names and supported references. Unrecognized command names leave coverage incomplete. Arguments still need verification. |
 | `resolve-tag <version> <registry> <tag> --pack-root <directory>` | Resolve an ordered pack stack's tag membership with provenance; repeat `--pack-root` from lowest to highest priority. See [tag resolution](DATAPACK_TAG_RESOLUTION.md). |
 | `migration-plan <from> <to> [path...]` | Build a version-aware migration checklist for selected paths. |
 | `find <query>` | Search data pack entries from task wording. |
@@ -190,12 +196,14 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-files <version> <file...>` | Validate caller-selected files against available pack schemas. |
 | `inspect-png-alpha <file>` | Inspect bounded static PNG alpha content, bounds, margins, and optional policies. |
 | `validate-png <file>` | Validate complete PNG container structure, methods, ordering, and CRCs. |
-| `validate-project <version> <directory>` | Validate a bounded project including models, textures, sounds, and local reference graphs. |
+| `validate-project <version> <directory> [--embedded-assets]` | Check recognized JSON, models, textures, sounds and local references. Embedded mode selects the mod root’s `assets/` and warns about missing models or textures from absent non-vanilla namespaces. |
 | `validate-translations <version> <file...> --pack-root <dir>` | Compare locale keys, duplicate-key evidence, and placeholders for selected locales. |
 | `migration-plan <from> <to> [path...]` | Build a version-aware migration checklist for selected paths. |
 
-Texture `.mcmeta` sidecars expose only a JSON object container schema. Metadata fields,
-animation, and atlas sampling behavior are not validated by that schema.
+The standalone texture metadata schema covers the JSON container. Project validation also
+checks common animation fields and frame bounds when the matching PNG can be inspected.
+Verify sampling and rendering in the client. For translation comparisons, include both
+`--reference-locale en_us` and a different `--required-locale ja_jp` using the intended locales.
 
 #### `minecraft-skills resourcepack assets`
 
@@ -442,7 +450,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `get_cache_status`, `fetch_data`, `clean_cache` | Inspect or manage heavy generated data. |
 | `get_pack_migration_plan` | Build a version-aware data pack or resource pack migration checklist. |
 | `search_all` | Search across the major version-aware fact surfaces. |
-| `explain_pack_path`, `suggest_minecraft_lookups` | Interpret a path or plan a minimal lookup sequence. |
+| `explain_pack_path`, `suggest_minecraft_lookups` | Interpret a path or plan a minimal lookup sequence. Set `compact: true` to get ranked candidates without full records. Explicit validation requests can return `suggestedMcpTools` alongside CLI suggestions. |
 
 ### Data Packs
 
@@ -470,7 +478,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `search_vanilla_paths`, `compare_vanilla_paths` | Search or compare extracted vanilla asset paths. |
 | `classify_pack_files`, `get_pack_file_schema`, `validate_pack_files` | Classify paths and validate caller-supplied files against available schemas. |
 | `inspect_resourcepack_png_alpha_bounds`, `validate_resourcepack_png`, `validate_player_skin_layout` | Inspect PNG structure, alpha bounds, or Java skin layout. |
-| `validate_resourcepack_project` | Validate supported model, texture, sound, and reference relationships. |
+| `validate_resourcepack_project` | Check known asset JSON, paired texture metadata, sounds and supported references. Set `embeddedAssets` for resources supplied by a mod. |
 | `validate_resourcepack_translations` | Compare selected locale keys and placeholders without returning values. |
 
 ### Plugins, Platforms, and Diagnostics
@@ -523,6 +531,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | Package | Purpose |
 | --- | --- |
 | [`@minecraft-skills/catalog`](../packages/catalog) | Typed, validated read, search, comparison, analysis, and validation APIs. |
+| [`@minecraft-skills/lint`](../packages/lint) | Offline target checks with `lint`, `lintExitCode`, and `lintSkill`. |
 | [`@minecraft-skills/data`](../packages/data) | Direct access to bundled JSON, text, and Agent Skill payloads. |
 | [`@minecraft-skills/rcon`](../packages/rcon) | RCON configuration, permission, and execution utilities. |
 

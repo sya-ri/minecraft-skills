@@ -2738,6 +2738,83 @@ describe("MCP tools", () => {
     expect(sparseJson.content[0]?.text).toContain('"maxContentNodes"');
   });
 
+  it.each([
+    ["データパックの参照切れを検査", "validate_datapack_project"],
+    ["check resourcepack references", "validate_resourcepack_project"],
+    ["リソースパックの翻訳漏れをチェック", "validate_resourcepack_translations"],
+    ["Check resource pack PNG transparency", "inspect_resourcepack_png_alpha_bounds"],
+    ["Check a resourcepack PNG file", "validate_resourcepack_png"],
+    ["verify Paper plugin jar", "validate_paper_plugin_jar"],
+    ["Velocity plugin JAR validation", "validate_velocity_plugin_jar"],
+    ["validate Fabric mod JAR", "validate_fabric_mod"],
+    ["check Mixin config", "validate_mixin_config"],
+    ["check server.properties", "validate_server_properties"],
+    ["check whitelist.json", "validate_server_access_list"],
+  ])("suggests a registered validator for %s", async (task, validator) => {
+    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
+      task,
+      version: "1.21.11",
+    });
+    const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
+    expect(suggestion.suggestedMcpTools).toEqual([validator]);
+    expect(tools.some((tool) => tool.name === validator)).toBe(true);
+    expect(suggestion.suggestedTools).toHaveLength(1);
+  });
+
+  it("keeps the same ranked lookup IDs with compact output", async () => {
+    const input = { task: "inventory GUI shift-click drag", version: "1.21.11", limit: 3 };
+    const full = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
+    const compact = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
+      ...input,
+      compact: true,
+    });
+    const detail = JSON.parse(full.content[0]?.text ?? "{}");
+    const brief = JSON.parse(compact.content[0]?.text ?? "{}");
+    expect(brief.compact).toBe(true);
+    expect(detail).toMatchObject({
+      suggestedTools: brief.suggestedTools,
+      catalog: brief.catalog,
+      scenarios: brief.scenarios,
+    });
+    expect(brief.scenarios.results[0].scenario.id).toBe("paper-inventory-gui-interaction-review");
+    expect(brief.catalog.results[0]).not.toHaveProperty("item");
+    expect(brief.scenarios.results[0]).not.toHaveProperty("matches");
+    expect(detail.catalog.results[0]).toHaveProperty("item");
+    expect(JSON.stringify(brief).length).toBeLessThan(JSON.stringify(detail).length / 2);
+  });
+
+  it("detects broken language files during a project check", async () => {
+    const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      version: "1.21",
+      files: [
+        { path: "pack.mcmeta", content: { pack: { pack_format: 34, description: "fixture" } } },
+        { path: "assets/demo/lang/ja_jp.json", content: "{" },
+      ],
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      valid: false,
+      diagnostics: [{ code: "invalid-json", path: "assets/demo/lang/ja_jp.json" }],
+    });
+  });
+
+  it("allows metadata-free embedded assets only when selected", async () => {
+    const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      version: "1.21",
+      embeddedAssets: true,
+      files: [{ path: "assets/demo/lang/ja_jp.json", content: { title: "例" } }],
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      valid: true,
+      validationComplete: true,
+      validationIncompleteReasons: [],
+    });
+    const typo = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      files: [],
+      embeddedAssets: "false",
+    });
+    expect(typo.isError).toBe(true);
+  });
+
   it("calls validate_resourcepack_project", async () => {
     const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
       version: "26.2",

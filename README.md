@@ -30,6 +30,13 @@ npx minecraft-skills minecraft latest
 Use the same `npx minecraft-skills` prefix for the commands in the
 [usage guide](docs/USAGE.md).
 
+### Offline checks and GitHub Actions
+
+Use [`@minecraft-skills/lint`](packages/lint/README.md) for local packs, mod assets, plugin
+JARs, server properties and distributed skills. It reports errors, warnings and incomplete
+coverage separately. The package guide includes a source checkout command, a Node.js example
+and a GitHub Actions workflow.
+
 ### MCP
 
 For AI clients that support stdio MCP servers, add this entry to the client's MCP configuration:
@@ -77,11 +84,12 @@ Clients that support external skills can use the bundled skill folders:
 - [WAVE Audio Inspection](docs/WAVE_AUDIO_INSPECTION.md): parser and signal-metric boundaries.
 - [Changelog](CHANGELOG.md): release history.
 
-## Published Packages
+## Packages
 
 - [`minecraft-skills`](packages/cli): command-line interface.
 - [`@minecraft-skills/mcp`](packages/mcp): MCP server for AI clients.
 - [`@minecraft-skills/catalog`](packages/catalog): validated read APIs.
+- [`@minecraft-skills/lint`](packages/lint) provides offline checks and GitHub annotations.
 - [`@minecraft-skills/data`](packages/data): versioned data and Agent Skills.
 - [`@minecraft-skills/rcon`](packages/rcon): RCON configuration and execution utilities.
 

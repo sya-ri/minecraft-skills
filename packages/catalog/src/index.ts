@@ -245,8 +245,10 @@ import {
   type VersionIndexData,
   type VersionSummaryData,
 } from "./schemas.js";
+import { mentionsDatapack, mentionsResourcepack, validationLookups } from "./validationLookups.js";
 
 export * from "./blockbenchProject.js";
+export { getCliCommand, listCliCommands } from "./cliCommands.js";
 export type {
   DatapackTagDefinition,
   DatapackTagDiagnostic,
@@ -772,6 +774,8 @@ export type LookupSuggestionResult = {
     tool: string;
     reason: string;
   }>;
+  /** Direct validators for supplied data. Use CLI suggestions for local files and binary JARs. */
+  suggestedMcpTools?: string[];
   catalog: CatalogSearchResults;
   scenarios: AuthoringScenarioSearchResults;
 };
@@ -2085,60 +2089,6 @@ function isFabricApiDiscoveryQuery(query: string): boolean {
   );
 }
 
-function isServerPropertiesValidationQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  if (
-    /\bserver properties\b/.test(normalized) &&
-    /\b(check|lint|parse|review|validat(?:e|es|ed|ing|ion|or))\b/.test(normalized)
-  ) {
-    return true;
-  }
-  if (/\bserver[.]properties\b/i.test(query)) return true;
-  const hasPropertyKey =
-    /\b(enable-rcon|online-mode|query[.]port|rcon[.](?:password|port)|resource-pack-sha1|server-port)\b/i.test(
-      query,
-    );
-  return hasPropertyKey && /\b(config|configuration|properties|server)\b/.test(normalized);
-}
-
-function isFabricModValidationDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasFabricArtifact =
-    /\bfabric mod json\b/.test(normalized) ||
-    (/\bfabric\b/.test(normalized) && /\b(mod (?:artifact|jar|metadata)|jar)\b/.test(normalized));
-  const hasValidationIntent =
-    /\b(validat(?:e|es|ed|ing|ion)?|verif(?:y|ies|ied|ication)|check|inspect|lint)\b/.test(
-      normalized,
-    );
-  return hasFabricArtifact && hasValidationIntent;
-}
-
-function isVelocityPluginJarValidationDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  if (!/\bvelocity\b/u.test(normalized)) return false;
-  const hasArtifactContext =
-    /\b(?:artifact|classfile|descriptor|entrypoint|jar|jdk|metadata|plugin)\b/u.test(normalized) ||
-    /\b(?:java target|velocity plugin json)\b/u.test(normalized);
-  const hasValidationIntent =
-    /\b(?:check|inspect|lint|validat(?:e|es|ed|ing|ion)?|verif(?:y|ies|ied|ication))\b/u.test(
-      normalized,
-    );
-  return hasArtifactContext && hasValidationIntent;
-}
-
-function isServerAccessListValidationQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  if (/\b(whitelist json|ops json|banned players json|banned ips json)\b/.test(normalized)) {
-    return true;
-  }
-  const hasValidationIntent = /\b(validate|check|inspect|lint|verify|diagnose)\b/.test(normalized);
-  const hasAccessListSubject =
-    /\b(server access list|server allowlist|server whitelist|server operator list|minecraft operator list|player ban list|ip ban list|whitelist file|server ban list file)\b/.test(
-      normalized,
-    );
-  return hasValidationIntent && hasAccessListSubject;
-}
-
 function isMinecraftPerformanceAnalysisQuery(query: string): boolean {
   const normalized = normalizeSearchText(query);
   const hasAnalysisIntent =
@@ -2493,7 +2443,11 @@ function scoreScenarioSearchText(
   };
 }
 
-function collectScenarioSearchTexts(scenario: AuthoringScenarioData): Array<{
+function collectScenarioSearchTexts(
+  scenario: AuthoringScenarioData,
+  recipes: ReadonlyMap<string, AuthoringRecipeData>,
+  intents: ReadonlyMap<string, IntentLookupData>,
+): Array<{
   source: AuthoringScenarioSearchMatch["source"];
   id: string;
   field: string;
@@ -2539,7 +2493,8 @@ function collectScenarioSearchTexts(scenario: AuthoringScenarioData): Array<{
       weight: 1,
     },
     ...scenario.requiredLookups.recipes.flatMap((id) => {
-      const recipe = getAuthoringRecipe(id);
+      const recipe = recipes.get(id);
+      if (!recipe) throw new Error(`Unknown authoring recipe: ${id}`);
       return [
         { source: "recipe" as const, id, field: "id", text: recipe.id, weight: 4 },
         { source: "recipe" as const, id, field: "title", text: recipe.title, weight: 4 },
@@ -2553,7 +2508,8 @@ function collectScenarioSearchTexts(scenario: AuthoringScenarioData): Array<{
       ];
     }),
     ...scenario.requiredLookups.intents.flatMap((id) => {
-      const intent = getIntentLookup(id);
+      const intent = intents.get(id);
+      if (!intent) throw new Error(`Unknown intent lookup: ${id}`);
       return [
         { source: "intent" as const, id, field: "id", text: intent.id, weight: 3 },
         { source: "intent" as const, id, field: "title", text: intent.title, weight: 3 },
@@ -2600,6 +2556,8 @@ export function searchAuthoringScenarios(
   const paperItemIdentityOrPresentationQuery =
     isPaperItemIdentityOrPresentationDiscoveryQuery(query);
   const scenarios = listAuthoringScenarios(domain ? { domain } : {});
+  const recipes = new Map(listAuthoringRecipes().map((recipe) => [recipe.id, recipe]));
+  const intents = new Map(listIntentLookups().map((intent) => [intent.id, intent]));
   const scored = scenarios
     .map((scenario) => {
       if (
@@ -2631,7 +2589,7 @@ export function searchAuthoringScenarios(
           ? 1_000
           : 0;
       const matches: AuthoringScenarioSearchMatch[] = [];
-      for (const text of collectScenarioSearchTexts(scenario)) {
+      for (const text of collectScenarioSearchTexts(scenario, recipes, intents)) {
         const result = scoreScenarioSearchText(text, tokens);
         score += result.score;
         if (result.match) {
@@ -3309,12 +3267,6 @@ export function getAuthoringPreflight(options: AuthoringPreflightOptions): Autho
   };
 }
 
-function manifestHasDownloadable(kind: string, version: string): boolean {
-  return getDataManifest().downloadable.some(
-    (entry) => entry.kind === kind && entry.version === version,
-  );
-}
-
 function unavailableDataFileMessage(options: {
   label: string;
   kind: string;
@@ -3346,6 +3298,21 @@ export function listVersionSupport(query: VersionSupportQuery = {}): VersionSupp
   const edition = Edition.assert(query.edition ?? "java");
   const domain = query.domain ? DomainId.assert(query.domain) : undefined;
   const paper = getPaperPluginData();
+  // Snapshot this manifest once per request. Cache availability can change between calls.
+  const manifest = getDataManifest();
+  const downloadable = new Set(
+    manifest.downloadable.map(({ kind, version }) => `${kind}/${version}`),
+  );
+  const surface = (path: string, kind: string, version: string) => {
+    const bundled = hasBundledDataFile(path);
+    const cached = hasCachedDataFile(path, manifest.dataVersion);
+    return {
+      bundled,
+      cached,
+      downloadable: downloadable.has(`${kind}/${version}`),
+      available: bundled || cached,
+    };
+  };
 
   return listVersions(edition)
     .map((summary) => {
@@ -3369,24 +3336,13 @@ export function listVersionSupport(query: VersionSupportQuery = {}): VersionSupp
           buildCount: paperBuild?.buildCount ?? null,
         },
         surfaces: {
-          datapackSchemaSurface: {
-            bundled: hasBundledDataFile(datapackSchemaPath),
-            cached: hasCachedDataFile(datapackSchemaPath),
-            downloadable: manifestHasDownloadable("datapack-schema-surface", summary.id),
-            available: hasDataFile(datapackSchemaPath),
-          },
-          paperApiSurface: {
-            bundled: hasBundledDataFile(paperApiSurfacePath),
-            cached: hasCachedDataFile(paperApiSurfacePath),
-            downloadable: manifestHasDownloadable("paper-api-surface", summary.id),
-            available: hasDataFile(paperApiSurfacePath),
-          },
-          resourcepackModels: {
-            bundled: hasBundledDataFile(resourcepackModelsPath),
-            cached: hasCachedDataFile(resourcepackModelsPath),
-            downloadable: manifestHasDownloadable("resourcepack-model-summary", summary.id),
-            available: hasDataFile(resourcepackModelsPath),
-          },
+          datapackSchemaSurface: surface(datapackSchemaPath, "datapack-schema-surface", summary.id),
+          paperApiSurface: surface(paperApiSurfacePath, "paper-api-surface", summary.id),
+          resourcepackModels: surface(
+            resourcepackModelsPath,
+            "resourcepack-model-summary",
+            summary.id,
+          ),
         },
       };
     })
@@ -3583,8 +3539,15 @@ export function getVersionIndex(edition = "java"): VersionIndexData {
   return VersionIndex.assert(readDataJson(`${editionId}/versions.json`));
 }
 
+// A project can resolve the same bundled release several times per file.
+// Keep only verified IDs. Aliases and misses still consult the current index.
+const verifiedVersionIds = new Map<string, ReadonlySet<string>>();
+
 export function resolveVersion(edition = "java", requested = "latest"): string {
+  if (verifiedVersionIds.get(edition)?.has(requested)) return requested;
   const index = getVersionIndex(edition);
+  const ids = new Set(index.versions.map(({ id }) => id));
+  verifiedVersionIds.set(edition, ids);
   if (requested === "latest" || requested === "latest-release") {
     return index.latest.release;
   }
@@ -3594,11 +3557,10 @@ export function resolveVersion(edition = "java", requested = "latest"): string {
     }
     return index.latest.snapshot;
   }
-  const found = index.versions.find((version) => version.id === requested);
-  if (!found) {
+  if (!ids.has(requested)) {
     throw new Error(`Unsupported ${edition} version: ${requested}`);
   }
-  return found.id;
+  return requested;
 }
 
 export function listVersions(edition = "java"): VersionSummaryData[] {
@@ -4589,6 +4551,10 @@ export function getVanillaInventory(edition = "java", requested = "latest"): Van
   return VanillaInventory.assert(readDataJson(inventoryPath));
 }
 
+// Only missing optional files may downgrade project validation to partial coverage.
+// Corrupt data, unsupported versions and other read failures must still surface.
+class MissingPackSurfaceError extends Error {}
+
 const datapackSchemaSurfaceCache = new Map<string, ObservedDatapackSchemaSurfaceData>();
 
 export function getDatapackSchemaSurface(
@@ -4604,7 +4570,7 @@ export function getDatapackSchemaSurface(
   }
   const surfacePath = `${editionId}/datapack-schema-surfaces/${version}.json`;
   if (!hasDataFile(surfacePath)) {
-    throw new Error(
+    throw new MissingPackSurfaceError(
       unavailableDataFileMessage({
         label: "observed datapack schema surface",
         kind: "datapack-schema-surface",
@@ -4758,7 +4724,7 @@ export function getResourcepackModelSummary(
   }
   const modelsPath = `${editionId}/resourcepack-models/${version}.json`;
   if (!hasDataFile(modelsPath)) {
-    throw new Error(
+    throw new MissingPackSurfaceError(
       unavailableDataFileMessage({
         label: "resourcepack model summary",
         kind: "resourcepack-model-summary",
@@ -5729,17 +5695,27 @@ export function getPackFileSchema(options: PackFileSchemaOptions): PackFileSchem
     });
   }
 
-  if (file.kind === "pack-metadata" || file.kind === "asset-root-marker") {
+  if (
+    file.kind === "pack-metadata" ||
+    file.kind === "asset-root-marker" ||
+    (file.domain === "datapack" && (file.kind === "function" || file.kind === "structure"))
+  ) {
     return staticPackFileSchema({ edition: editionId, version, file, detail, packFormat });
   }
 
   if (file.domain === "datapack") {
-    const surface = getDatapackSchemaSurface(editionId, version);
-    const kind = surface.kinds.find((entry) => entry.kind === file.schemaKind);
-    if (!kind) {
-      if (file.kind === "function" || file.kind === "structure") {
+    let surface: ObservedDatapackSchemaSurfaceData;
+    try {
+      surface = getDatapackSchemaSurface(editionId, version);
+    } catch (error) {
+      if (!(error instanceof MissingPackSurfaceError)) throw error;
+      if (file.kind === "tag" || file.kind.startsWith("tag/")) {
         return staticPackFileSchema({ edition: editionId, version, file, detail, packFormat });
       }
+      return unavailable([error.message]);
+    }
+    const kind = surface.kinds.find((entry) => entry.kind === file.schemaKind);
+    if (!kind) {
       if (file.json && isEmbeddedDatapackPath(file.path)) {
         return staticPackFileSchema({ edition: editionId, version, file, detail, packFormat });
       }
@@ -5780,7 +5756,13 @@ export function getPackFileSchema(options: PackFileSchemaOptions): PackFileSchem
     if (file.schemaKind !== "model" && file.schemaKind !== "item-definition") {
       return staticPackFileSchema({ edition: editionId, version, file, detail, packFormat });
     }
-    const summary = getResourcepackModelSummary(editionId, version);
+    let summary: ResourcepackModelSummaryData;
+    try {
+      summary = getResourcepackModelSummary(editionId, version);
+    } catch (error) {
+      if (!(error instanceof MissingPackSurfaceError)) throw error;
+      return unavailable([error.message]);
+    }
     const observedFields =
       file.schemaKind === "item-definition"
         ? resourcepackObservedFields(summary.itemDefinitionJson.fieldPaths)
@@ -5921,6 +5903,18 @@ export function validatePackFileContent(
     schemaAvailable: schema.available,
   };
 
+  // A missing observed shape does not prevent a syntax check on known JSON files.
+  const parsed = parseValidationContent({ content: options.content, file: schema.file });
+  if (parsed.issue) {
+    return {
+      ...base,
+      validated: false,
+      valid: false,
+      contentKind: parsed.contentKind,
+      notes,
+      issues: [parsed.issue],
+    };
+  }
   if (!schema.available || !schema.jsonSchema) {
     const versionMismatch = unavailableSchemaIsVersionMismatch(schema);
     return {
@@ -5943,21 +5937,6 @@ export function validatePackFileContent(
             }),
           ]
         : [],
-    };
-  }
-
-  const parsed = parseValidationContent({
-    content: options.content,
-    file: schema.file,
-  });
-  if (parsed.issue) {
-    return {
-      ...base,
-      validated: false,
-      valid: false,
-      contentKind: parsed.contentKind,
-      notes,
-      issues: [parsed.issue],
     };
   }
 
@@ -6050,9 +6029,8 @@ export function validateDatapackProject(
     version,
     directoryLayout: (detail.packFormats.data ?? 0) >= 48 ? "singular" : "legacy-plural",
     assumeLocalNamespacesComplete: options.assumeLocalNamespacesComplete ?? true,
-    commandRoots: new Set(
-      readCommandPathList(edition, version).map((path) => path.split(" ", 1)[0] ?? ""),
-    ),
+    commandRoots: new Set(reports.commands.rootLiterals),
+    supportsFunctionContinuations: (detail.packFormats.data ?? 0) >= 18,
     vanillaPaths: readVanillaPathList(edition, version, "datapack"),
     registryEntries,
     registryEntryIndexAvailable,
@@ -6089,6 +6067,7 @@ export function validateResourcepackProject(
   const limit = normalizeLimit(options.limit, 100, 1_000);
   return validateResourcepackReferenceGraph({
     files: options.files,
+    embeddedAssets: options.embeddedAssets ?? false,
     version,
     vanillaPaths: readVanillaPathList(edition, version, "resourcepack"),
     validateContent(file) {
@@ -6190,6 +6169,7 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
   const limit = normalizeLimit(options.limit, 8, 50);
   const lower = task.toLowerCase();
   const normalizedTask = normalizeSearchText(task);
+  const validators = validationLookups(task, normalizedTask, version, options.domain);
   const paperItemDeliveryTask = isPaperItemDeliveryDiscoveryQuery(task);
   const paperInventoryGuiTask = isPaperInventoryGuiDiscoveryQuery(task);
   const paperDisplayInteractionContractTask = isPaperDisplayInteractionContractDiscoveryQuery(
@@ -6210,12 +6190,13 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
     /\b(data ?pack|mcfunction|advancement|loot table|predicate|worldgen)\b/.test(normalizedTask);
   const explicitResourcepackTask =
     /\b(resource ?pack|asset|blockstate|font|model|texture|translation)\b/.test(normalizedTask);
-  const hasDatapackContext = /\b(?:data[-_\s]*pack|datapack)\b/.test(lower);
-  const hasResourcepackContext = /\b(?:resource[-_\s]*pack|resourcepack)\b/.test(lower);
+  const hasDatapackContext = mentionsDatapack(normalizedTask);
+  const hasResourcepackContext = mentionsResourcepack(normalizedTask);
   const hasExplicitPaperContext =
     /\b(?:paper[-_\s]+plugin|bukkit|spigot|offlineplayer|playerprofile|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
       lower,
     ) ||
+    /\bpaper\s*(?:の)?プラグイン/.test(lower) ||
     /\bplugin chunk tickets?\b/.test(lower) ||
     (/\bpaper\b/.test(lower) && !hasDatapackContext && !hasResourcepackContext) ||
     paperDisplayInteractionContractTask ||
@@ -6239,15 +6220,18 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
     }
   };
 
-  add(
-    `minecraft search-all ${JSON.stringify(task)} --version ${version}`,
-    "Start with a cross-domain search.",
-  );
-  if (/\b(block ?state|blockdata|block propert(?:y|ies))\b/.test(normalizedTask)) {
+  for (const validator of validators) add(validator.lookup, validator.reason);
+  if (validators.length === 0) {
     add(
-      `minecraft block-state ${version} <block-id>`,
-      "Read official block properties, allowed values, and default states; use registry search to select the block ID.",
+      `minecraft search-all ${JSON.stringify(task)} --version ${version}`,
+      "Start with a cross-domain search.",
     );
+    if (/\b(block ?state|blockdata|block propert(?:y|ies))\b/.test(normalizedTask)) {
+      add(
+        `minecraft block-state ${version} <block-id>`,
+        "Read official block properties, allowed values, and default states; use registry search to select the block ID.",
+      );
+    }
   }
   if (
     /\b(unsupportedclassversionerror|class[ -]?file versions?|bytecode targets?|java targets?|multi-release jar)\b/.test(
@@ -6287,30 +6271,49 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "Extract bounded events, explicit exception branches and class-loading failure evidence, crash metadata, and referenced artifacts before diagnosing the log.",
     );
   }
-  if (!options.domain && isServerAccessListValidationQuery(task)) {
-    add(
-      "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
-      "Validate a vanilla server access-list JSON file offline without returning identities or ban text.",
-    );
-  }
   if (!options.domain && isMinecraftPerformanceAnalysisQuery(task)) {
     add(
       "minecraft analyze-performance <file>",
       "Analyze a bounded normalized Minecraft performance time series without inferring a root cause.",
     );
   }
-  if (!searchDomain || searchDomain === "datapack") {
-    const datapackProjectValidationTask =
-      /(validat|verif|check|audit|lint|diagnos|broken|missing|reference|cycle)/.test(lower) &&
-      /(data[-_\s]*pack|pack\.mcmeta|function[-_\s]+tag|advancement[-_\s]+parent|mcfunction)/.test(
-        lower,
-      );
-    if (datapackProjectValidationTask) {
-      add(
-        `datapack validate-project ${version} <directory>`,
-        "Validate a complete datapack directory, including local and vanilla references.",
-      );
+  const migrationTask =
+    /\b(migrat(?:e|es|ed|ing|ion)?|upgrad(?:e|es|ed|ing)|port(?:s|ed|ing)?|version|pack format)\b/.test(
+      normalizedTask,
+    ) ||
+    /移行|アップグレード|バージョン/.test(lower) ||
+    (/\bfrom\b/.test(lower) && /\bto\b/.test(lower));
+  if (
+    migrationTask &&
+    !paperInventoryGuiTask &&
+    !paperPersistentDataContractTask &&
+    (!paperItemStackSemanticIdentityTask || hasDatapackContext || hasResourcepackContext)
+  ) {
+    if (searchDomain === "datapack" || (!searchDomain && hasDatapackContext)) {
+      add(`minecraft pack-format ${version} datapack`, "Check target data pack format.");
     }
+    if (searchDomain === "resourcepack" || (!searchDomain && hasResourcepackContext)) {
+      add(`minecraft pack-format ${version} resourcepack`, "Check target resource pack format.");
+    }
+  }
+  if (validators.length > 0) {
+    // A direct validator already resolves the task. Do not expand unrelated authoring scenarios.
+    const domain = validators.length === 1 ? validators[0]?.domain : undefined;
+    const scope = domain && domain !== "minecraft" ? { domain } : {};
+    const section = { query: task, ...scope, limit, truncated: false };
+    return {
+      schemaVersion: 1,
+      task,
+      edition,
+      version,
+      ...scope,
+      suggestedTools,
+      suggestedMcpTools: validators.map(({ mcpTool }) => mcpTool),
+      catalog: { ...section, results: [] },
+      scenarios: { ...section, results: [] },
+    };
+  }
+  if (!searchDomain || searchDomain === "datapack") {
     if (
       /(command|execute|function|advancement|loot|recipe|predicate|tag|datapack|data pack)/.test(
         lower,
@@ -6446,38 +6449,6 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "velocity toolchain",
       "Resolve the current official velocity-api coordinate, repository, documentation, and applicable Java requirement.",
     );
-  }
-  if (!searchDomain && isServerPropertiesValidationQuery(task)) {
-    add(
-      `server validate-properties server.properties --version ${version}`,
-      "Validate bounded Java Properties syntax, duplicate effective values, stable value types, and file-local server property correlations without returning values.",
-    );
-  }
-  if (!searchDomain && isFabricModValidationDiscoveryQuery(task)) {
-    add(
-      "fabric validate-mod <file.jar>",
-      "Validate bounded Fabric Loader v1 metadata, JAR structure, and referenced-file presence offline.",
-    );
-  }
-  if (!searchDomain && isVelocityPluginJarValidationDiscoveryQuery(task)) {
-    add(
-      "plugin velocity validate-jar <file.jar>",
-      "Validate bounded Velocity descriptor, entrypoint class, annotation, and Java-target evidence offline.",
-    );
-  }
-  const migrationTask =
-    /\b(migrat(?:e|es|ed|ing|ion)?|upgrad(?:e|es|ed|ing)|port(?:s|ed|ing)?|version)\b/.test(
-      lower,
-    ) ||
-    (/\bfrom\b/.test(lower) && /\bto\b/.test(lower));
-  if (
-    migrationTask &&
-    !paperInventoryGuiTask &&
-    !paperPersistentDataContractTask &&
-    (!paperItemStackSemanticIdentityTask || hasDatapackContext || hasResourcepackContext)
-  ) {
-    add(`minecraft pack-format ${version} datapack`, "Check target data pack format.");
-    add(`minecraft pack-format ${version} resourcepack`, "Check target resource pack format.");
   }
   if (!options.domain && isModrinthCompatibilityTask(task)) {
     add(
@@ -7111,21 +7082,13 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     return false;
   };
 
-  if (!options.domain && isServerAccessListValidationQuery(query)) {
-    addCrossResult(results, {
-      surface: "server-access-list-tools",
-      domain: "minecraft",
-      kind: "offline-validator",
-      title: "Validate vanilla server access-list JSON",
-      score: dedicatedToolRouteScore,
-      matches: [
-        "whitelist.json and ops.json",
-        "banned-players.json and banned-ips.json",
-        "privacy-preserving offline validation",
-      ],
-      lookup:
-        "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
-    });
+  for (const { mcpTool: _tool, reason: _reason, ...entry } of validationLookups(
+    query,
+    normalizeSearchText(query),
+    version,
+    options.domain,
+  )) {
+    addCrossResult(results, { ...entry, score: dedicatedToolRouteScore });
   }
 
   if (!options.domain && isMinecraftPerformanceAnalysisQuery(query)) {
@@ -7153,22 +7116,6 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
       score: dedicatedToolRouteScore,
       matches: ["Modrinth project compatibility", "common game-version and loader pairs"],
       lookup: "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
-    });
-  }
-
-  if (!options.domain && isServerPropertiesValidationQuery(query)) {
-    addCrossResult(results, {
-      surface: "server-properties-tools",
-      domain: "minecraft",
-      kind: "bounded-validator",
-      title: "Validate a Java Edition server.properties file",
-      score: dedicatedToolRouteScore,
-      matches: [
-        "Java Properties syntax",
-        "duplicate last-wins evidence",
-        "RCON and resource-pack correlations",
-      ],
-      lookup: `server validate-properties server.properties --version ${version}`,
     });
   }
 
@@ -7228,35 +7175,6 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
       score: dedicatedToolRouteScore,
       matches: ["velocity-api", "PaperMC Maven", "Velocity development docs", "Java requirement"],
       lookup: "velocity toolchain",
-    });
-  }
-
-  if (!options.domain && isFabricModValidationDiscoveryQuery(query)) {
-    addCrossResult(results, {
-      surface: "fabric-mod-validation",
-      domain: "minecraft",
-      kind: "offline-artifact-validation",
-      title: "Fabric mod metadata and JAR validation",
-      score: dedicatedToolRouteScore,
-      matches: ["fabric.mod.json schemaVersion 1", "JAR paths", "referenced files"],
-      lookup: "fabric validate-mod <file.jar>",
-    });
-  }
-
-  if (!options.domain && isVelocityPluginJarValidationDiscoveryQuery(query)) {
-    addCrossResult(results, {
-      surface: "velocity-plugin-validator",
-      domain: "minecraft",
-      kind: "offline-jar-validator",
-      title: "Validate a Velocity plugin JAR",
-      score: dedicatedToolRouteScore,
-      matches: [
-        "velocity-plugin.json",
-        "entrypoint class",
-        "runtime-visible @Plugin metadata",
-        "Java classfile target",
-      ],
-      lookup: "plugin velocity validate-jar <file.jar>",
     });
   }
 

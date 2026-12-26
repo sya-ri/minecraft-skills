@@ -30,6 +30,15 @@ jobs:
       - name: Check
         run: CI=true mise exec -- pnpm run check
 
+      - name: Annotate skill errors
+        if: failure() && hashFiles('packages/lint/dist/cli.mjs') != ''
+        run: |
+          status=0
+          for skill in packages/data/data/skills/*/; do
+            mise exec -- node packages/lint/dist/cli.mjs skill "$skill" --format github || status=1
+          done
+          exit "$status"
+
       - name: Pack dry run
         run: mise exec -- pnpm run pack:dry-run
 

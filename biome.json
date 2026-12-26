@@ -9,6 +9,7 @@
     "ignoreUnknown": false,
     "includes": [
       "**",
+      "!!.worktrees",
       "!pnpm-lock.yaml",
       "!packages/*/dist",
       "!packages/data/data/java/datapack-schema-surfaces",

@@ -46,11 +46,16 @@ const queries = [
 describe("explicit Paper member data recovery", () => {
   let cacheDir: string;
 
-  beforeEach(() => {
+  let searchPaperMembers: typeof import("./index.js").searchPaperMembers;
+  let searchPaperMembersWithData: typeof import("./index.js").searchPaperMembersWithData;
+
+  beforeEach(async () => {
     vi.resetModules();
     cacheDir = mkdtempSync(join(tmpdir(), "minecraft-skills-paper-recovery-"));
     vi.stubEnv("MINECRAFT_SKILLS_CACHE_DIR", cacheDir);
     mocks.getDataManifest.mockReturnValue(manifest);
+    // Finish loading a fresh catalog before a test can install its per-case fetch mock.
+    ({ searchPaperMembers, searchPaperMembersWithData } = await import("./index.js"));
   });
 
   afterEach(() => {
@@ -62,7 +67,6 @@ describe("explicit Paper member data recovery", () => {
   it.each(
     queries,
   )("requires opt-in and recovers $type $contains from exactly one surface", async (query) => {
-    const { searchPaperMembers, searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>(async () => new Response(body));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -97,7 +101,6 @@ describe("explicit Paper member data recovery", () => {
     "latest",
     "latest-release",
   ])("resolves %s before choosing the exact manifest entry", async (version) => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const latest = JSON.parse(readDataText("java/paper.json")).latest.minecraftVersion as string;
     const latestPath = `java/paper-api-surfaces/${latest}.json`;
     const latestEntry = manifest.downloadable.find((candidate) => candidate.path === latestPath);
@@ -121,7 +124,6 @@ describe("explicit Paper member data recovery", () => {
     "future-version",
     "26.2/../../other",
   ])("does not fetch or fall back for unsupported input %s", async (version) => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>();
     await expect(
       searchPaperMembersWithData({ version, fetchMissing: true, fetch: fetchMock }),
@@ -131,7 +133,6 @@ describe("explicit Paper member data recovery", () => {
   });
 
   it("requires a unique matching manifest entry and never widens the download", async () => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>();
     for (const downloadable of [[], [...manifest.downloadable, entry]]) {
       mocks.getDataManifest.mockReturnValue({ ...manifest, downloadable });
@@ -143,7 +144,6 @@ describe("explicit Paper member data recovery", () => {
   });
 
   it("returns no facts and leaves no cache after a failed download", async () => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>(async () => new Response("unavailable", { status: 503 }));
     await expect(
       searchPaperMembersWithData({ ...queries[0], fetchMissing: true, fetch: fetchMock }),
@@ -152,7 +152,6 @@ describe("explicit Paper member data recovery", () => {
   });
 
   it("does not overwrite corrupt existing local data or use fetched fallback facts", async () => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const file = getCachedDataPath(path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, '{"unexpected":true}');
@@ -168,7 +167,6 @@ describe("explicit Paper member data recovery", () => {
     const file = getCachedDataPath(path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, body);
-    const { searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>();
     const result = await searchPaperMembersWithData({
       ...queries[0],
@@ -186,7 +184,6 @@ describe("explicit Paper member data recovery", () => {
     1.5,
     Number.NaN,
   ])("rejects limit %s before any opt-in cache write", async (limit) => {
-    const { searchPaperMembersWithData } = await import("./index.js");
     const fetchMock = vi.fn<typeof fetch>();
     await expect(
       searchPaperMembersWithData({ version: "26.2", limit, fetchMissing: true, fetch: fetchMock }),

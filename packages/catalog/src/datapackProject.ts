@@ -35,6 +35,8 @@ export type DatapackProjectValidationIncompleteReason =
   | "file-schema-unavailable"
   | "limit-exceeded"
   | "registry-index-unavailable"
+  | "no-recognized-pack-content"
+  | "unknown-command-root"
   | "unsupported-reference-kind";
 
 export const defaultDatapackProjectValidationLimits: Readonly<DatapackProjectValidationLimits> =
@@ -112,6 +114,7 @@ type ResolvedValidationOptions = {
   files: DatapackProjectFile[];
   version: string;
   directoryLayout: DatapackDirectoryLayout;
+  supportsFunctionContinuations: boolean;
   assumeLocalNamespacesComplete: boolean;
   commandRoots: ReadonlySet<string>;
   vanillaPaths: readonly string[];
@@ -416,10 +419,9 @@ function parseExecuteCommand(
 }
 
 function literalFunctionCommandReferences(
-  command: string,
+  tokens: readonly string[],
   commandRoots: ReadonlySet<string>,
 ): string[] {
-  const tokens = tokenizeCommand(command);
   const references: string[] = [];
   let start = 0;
   while (start < tokens.length) {
@@ -1795,6 +1797,7 @@ export function validateDatapackReferenceGraph(
     }
     inspectedFunctionFiles += 1;
     const lines = element.file.content.split(/\r\n?|\n/);
+    const continued: string[] = [];
     for (let index = 0; index < lines.length; index += 1) {
       functionLines += 1;
       if (functionLines > limits.maxFunctionLines) {
@@ -1810,7 +1813,20 @@ export function validateDatapackReferenceGraph(
         });
         break;
       }
-      const line = lines[index]?.trim() ?? "";
+      const part = lines[index]?.trim() ?? "";
+      if (!continued.length && part.startsWith("#")) continue;
+      // Charge each physical line against the limit and join each command only once.
+      if (
+        options.supportsFunctionContinuations &&
+        part.endsWith("\\") &&
+        index + 1 < lines.length
+      ) {
+        continued.push(part.slice(0, -1));
+        continue;
+      }
+      const source = `line ${index + 1 - continued.length}`;
+      const line = continued.length ? continued.join("") + part : part;
+      continued.length = 0;
       if (!line || line.startsWith("#")) {
         continue;
       }
@@ -1824,15 +1840,33 @@ export function validateDatapackReferenceGraph(
           code: "dynamic-function-reference-unverified",
           path: element.file.path,
           reference: null,
-          source: `line ${index + 1}`,
+          source,
           message: "Macro-expanded function references cannot be resolved statically.",
         });
       }
-      const references = literalFunctionCommandReferences(command, options.commandRoots);
+      const tokens = tokenizeCommand(command);
+      const root = canonicalCommandRoot(tokens[0]);
+      if (
+        root !== null &&
+        !options.commandRoots.has(root) &&
+        !(macroLine && hasDynamicCommandMacro(root))
+      ) {
+        incompleteReasons.add("unknown-command-root");
+        diagnostics.add({
+          severity: "warning",
+          code: "command-root-unverified",
+          path: element.file.path,
+          reference: tokens[0] && /^[\w.:-]+$/.test(tokens[0]) ? tokens[0] : null,
+          source,
+          message: `Command name absent from the vanilla Java ${options.version} report. Check the spelling or required extensions.`,
+        });
+        continue;
+      }
+      const references = literalFunctionCommandReferences(tokens, options.commandRoots);
       for (const reference of references) {
         resolveFileReference({
           source: element,
-          sourceLocation: `line ${index + 1}`,
+          sourceLocation: source,
           value: reference.startsWith("#") ? reference.slice(1) : reference,
           kind: reference.startsWith("#") ? "tag/function" : "function",
           required: true,
@@ -1882,6 +1916,22 @@ export function validateDatapackReferenceGraph(
     },
   });
 
+  if (
+    elements.size === 0 &&
+    incompleteReasons.size === 0 &&
+    projectFiles.some((file) => file.normalizedPath.startsWith("data/")) &&
+    diagnostics.finish().errorCount === 0
+  ) {
+    incompleteReasons.add("no-recognized-pack-content");
+    diagnostics.add({
+      severity: "warning",
+      code: "no-recognized-pack-content",
+      path: "data/",
+      reference: null,
+      message:
+        "No supported data pack resources were inspected. Check directory names and file extensions.",
+    });
+  }
   const finished = diagnostics.finish();
   const omittedDiagnosticCount = Math.max(
     0,
@@ -1934,7 +1984,7 @@ export function validateDatapackReferenceGraph(
         ? "Tag entries with required=false are allowed to be absent; unresolved references in submitted namespaces are errors because assumeLocalNamespacesComplete was enabled."
         : "Tag entries with required=false are allowed to be absent; unresolved references remain warnings because other packs or mods can merge the same namespace.",
       "JSON files without version-compatible schema or supported graph-parser coverage remain valid-but-unverified completeness gaps.",
-      "Function inspection resolves literal function targets in recognized command positions; macro-expanded targets are reported as unverified.",
+      "Function inspection checks top-level command names and resolves literal function targets in recognized positions. Custom commands and macro-expanded targets remain unverified.",
       "Pack overlay format ranges and overlay-root reference graphs are reported as unsupported rather than treated as part of the root datapack.",
       "Only function calls, tag entries, and advancement parents have dedicated graph parsers; every other recognized datapack resource kind is surfaced through unsupportedReferenceKinds until its semantic references are covered.",
       "NBT structure payload semantics and general command behavior are outside this validation surface.",

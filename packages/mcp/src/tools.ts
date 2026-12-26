@@ -1728,12 +1728,18 @@ export const tools: ToolDefinition[] = [
   {
     name: "validate_resourcepack_project",
     description:
-      "Validate supplied target-version pack.mcmeta, blockstate variants/multipart model references, item-definition and legacy override model references, model parents, inherited texture references, local model-parent cycles, sounds.json graphs, bounded Ogg/Vorbis identification headers, and complete PNG bytes across a resource-pack project. Missing root metadata, unsupported asset graphs, overlays, and omitted PNG bytes remain explicit completeness gaps. Blockstate conditions, property values, and rendering are not validated. For OGG files, pass at most the first 58 bytes as contentBase64.",
+      "Check supplied resource-pack files for the target version. Covers pack.mcmeta, known asset JSON syntax, blockstate, item, model, texture and sound references, complete PNG bytes and paired .png.mcmeta frame bounds. Omitted metadata or binary inputs and unsupported graphs can leave coverage incomplete. Rendering and blockstate conditions are outside scope. Pass at most 58 OGG header bytes as contentBase64.",
     inputSchema: {
       type: "object",
       properties: {
         edition: { type: "string", enum: ["java"], default: "java" },
         version: { type: "string", default: "latest" },
+        embeddedAssets: {
+          type: "boolean",
+          default: false,
+          description:
+            "For embedded mod assets, allow missing pack.mcmeta and warn about unverified model or texture references to absent non-vanilla namespaces.",
+        },
         files: {
           type: "array",
           maxItems: defaultResourcepackProjectValidationLimits.maxFiles,
@@ -2762,13 +2768,19 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "suggest_minecraft_lookups",
-    description: `Suggest the next minecraft-skills tools to call for a natural-language Minecraft task. ${semanticSearchGuidance}`,
+    description: `Suggest focused lookups for a Minecraft task. Explicit artifact checks return the relevant CLI commands and suggestedMcpTools. Pass local paths to the CLI and supply the requested contents or metadata to MCP. ${semanticSearchGuidance}`,
     inputSchema: {
       type: "object",
       properties: {
         edition: { type: "string", enum: ["java"], default: "java" },
         version: { type: "string", default: "latest" },
         task: { type: "string", description: semanticSearchGuidance },
+        compact: {
+          type: "boolean",
+          default: false,
+          description:
+            "For initial discovery, keep ranked IDs, titles and suggested commands while omitting full records and match excerpts.",
+        },
         domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
         limit: { type: "number", default: 8 },
       },
@@ -4949,6 +4961,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       return text(
         validateResourcepackProject({
           edition,
+          embeddedAssets: optionalBooleanArg(args, name, "embeddedAssets") ?? false,
           version: typeof args.version === "string" ? args.version : "latest",
           files,
           ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
@@ -5553,15 +5566,36 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
         throw new Error("suggest_minecraft_lookups requires string task");
       }
       const domain = authoringDomainArg(args.domain);
-      return text(
-        suggestMinecraftLookups({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          task: args.task,
-          ...(domain ? { domain } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      const compact = optionalBooleanArg(args, name, "compact");
+      const result = suggestMinecraftLookups({
+        edition,
+        version: typeof args.version === "string" ? args.version : "latest",
+        task: args.task,
+        ...(domain ? { domain } : {}),
+        ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+      });
+      if (!compact) return text(result);
+      return text({
+        ...result,
+        compact: true,
+        catalog: {
+          ...result.catalog,
+          results: result.catalog.results.map(({ kind, id, title, domains, score }) => ({
+            kind,
+            id,
+            title,
+            domains,
+            score,
+          })),
+        },
+        scenarios: {
+          ...result.scenarios,
+          results: result.scenarios.results.map(({ scenario: { id, title, domains }, score }) => ({
+            scenario: { id, title, domains },
+            score,
+          })),
+        },
+      });
     }
     if (name === "search_commands") {
       return text(searchCommands(searchInputs.commands.assert(input === undefined ? {} : input)));

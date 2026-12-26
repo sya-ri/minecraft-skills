@@ -322,11 +322,136 @@ describe("datapack project validation", () => {
     expect(result.missingReferences).toBe(0);
     expect(result.validationComplete).toBe(false);
     expect(result.validationIncompleteReasons).toContain("dynamic-reference");
+    expect(result.validationIncompleteReasons).not.toContain("unknown-command-root");
     expect(
       result.diagnostics.filter(
         (diagnostic) => diagnostic.code === "dynamic-function-reference-unverified",
       ),
     ).toHaveLength(2);
+  });
+
+  it("flags unknown command names as unverified without rejecting custom commands or vanilla aliases", () => {
+    const path = "data/example/function/root.mcfunction";
+    const result = validateDatapackProject({
+      version: "1.21",
+      files: [
+        packMetadata,
+        {
+          path,
+          content: [
+            "# not_a_command",
+            "tp @s ~ ~ ~",
+            "minecraft:xp add @s 1",
+            "w @a hi",
+            "tell @a hi",
+            "tm hi",
+            "ignored_nonexistent_command abc",
+            "addon:custom hello",
+            "minecraft:version",
+          ].join("\r\n"),
+        },
+      ],
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.validationComplete).toBe(false);
+    expect(result.validationIncompleteReasons).toEqual(["unknown-command-root"]);
+    expect(result.warningCount).toBe(3);
+    expect(result.checkedReferences).toBe(0);
+    expect(result.diagnostics).toMatchObject([
+      {
+        path,
+        severity: "warning",
+        code: "command-root-unverified",
+        source: "line 7",
+        reference: "ignored_nonexistent_command",
+      },
+      { source: "line 8", reference: "addon:custom" },
+      { source: "line 9", reference: "minecraft:version" },
+    ]);
+
+    const newer = validateDatapackProject({
+      version: "26.2",
+      files: [
+        {
+          path: "pack.mcmeta",
+          content: { pack: { pack_format: 107, description: "Command fixture" } },
+        },
+        { path, content: "minecraft:version" },
+      ],
+    });
+    expect(newer.validationComplete).toBe(true);
+    expect(newer.diagnostics).toEqual([]);
+  });
+
+  it("bounds unknown command diagnostics and omits arguments", () => {
+    const result = validateDatapackProject({
+      version: "1.21",
+      limit: 1,
+      files: [
+        packMetadata,
+        {
+          path: "data/example/function/root.mcfunction",
+          content: "bad$(root) private\nother argument",
+        },
+      ],
+    });
+    expect(result.warningCount).toBe(2);
+    expect(result.omittedDiagnosticCount).toBe(1);
+    expect(result.diagnostics).toMatchObject([{ source: "line 1", reference: null }]);
+    expect(JSON.stringify(result.diagnostics)).not.toContain("private");
+  });
+
+  it("checks continued commands once at their starting line and limits physical lines", () => {
+    const files = [
+      packMetadata,
+      {
+        path: "data/example/function/root.mcfunction",
+        content: [
+          "say ignored \\  ",
+          "  function example:text",
+          "execu\\",
+          "  te as @s run \\",
+          "   function example:missing",
+        ].join("\n"),
+      },
+    ];
+    const result = validateDatapackProject({ version: "1.21", files });
+    expect(result.checkedReferences).toBe(1);
+    expect(result.diagnostics).toMatchObject([
+      { code: "missing-datapack-reference", source: "line 3", reference: "example:missing" },
+    ]);
+
+    const limited = validateDatapackProject({
+      version: "1.21",
+      files,
+      limits: { maxFunctionLines: 4 },
+    });
+    expect(limited.validationComplete).toBe(false);
+    expect(limited.exceededLimits).toContain("maxFunctionLines");
+    expect(limited.checkedReferences).toBe(0);
+    expect(limited.diagnostics).toMatchObject([
+      { code: "function-line-limit-exceeded", source: "line 5" },
+    ]);
+  });
+
+  it("keeps pre-1.20.2 commands separate after a trailing backslash", () => {
+    const result = validateDatapackProject({
+      version: "1.20.1",
+      files: [
+        {
+          path: "pack.mcmeta",
+          content: { pack: { pack_format: 15, description: "Legacy fixture" } },
+        },
+        {
+          path: "data/example/functions/root.mcfunction",
+          content: "say text \\\nfunction example:missing",
+        },
+      ],
+    });
+    expect(result.diagnostics).toMatchObject([
+      { code: "missing-datapack-reference", source: "line 2", reference: "example:missing" },
+    ]);
   });
 
   it("keeps balanced command arguments together before locating execute redirects", () => {

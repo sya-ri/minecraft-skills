@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Added
+
+- Offline `@minecraft-skills/lint` package and `minecraft-skills-lint` executable with text, JSON
+  and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
+- Direct validation suggestions in English and Japanese. Project checks now cover command
+  names, recognized asset JSON, embedded dependencies and paired texture metadata.
+
+### Changed
+
+- Shortened the three skill workflows and MCP prompts. Skill validation now checks examples
+  against the CLI command registry and verifies the packaged references.
+- Pack `validate-files` commands return exit status 1 for invalid files. Missing optional schema
+  data leaves the supported offline checks available.
+
 ## 0.1.14 - 2026-12-12
 
 ### Added
