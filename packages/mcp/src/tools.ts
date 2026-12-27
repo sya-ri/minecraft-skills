@@ -163,7 +163,6 @@ import {
   searchVanillaDatapackJsonContent,
   searchVanillaDatapackJsonFiles,
   searchVanillaPaths,
-  suggestMinecraftLookups,
   type ValidateJavaTargetMetadataOptions,
   type VanillaPathComparisonOptions,
   type VanillaPathSearchOptions,
@@ -2686,12 +2685,6 @@ export const tools: ToolDefinition[] = [
       required: ["path"],
       additionalProperties: false,
     },
-  },
-  {
-    name: "suggest_minecraft_lookups",
-    description:
-      "Map an explicit validationTarget ID to one CLI command and one MCP tool. Call a known validator directly. Use the CLI for local files and MCP for supplied data. For text search use search_all.",
-    inputSchema: searchInputJsonSchemas.validationLookup,
   },
   {
     name: "search_commands",
@@ -5366,14 +5359,6 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
           ...(domain ? { domain } : {}),
         }),
       );
-    }
-    if (name === "suggest_minecraft_lookups") {
-      if (hasOwnArg(args, "task") || hasOwnArg(args, "query")) {
-        throw new Error(
-          "suggest_minecraft_lookups requires a validationTarget ID. Use search_all for text.",
-        );
-      }
-      return text(suggestMinecraftLookups(searchInputs.validationLookup.assert(input)));
     }
     if (name === "search_commands") {
       return text(searchCommands(searchInputs.commands.assert(input === undefined ? {} : input)));

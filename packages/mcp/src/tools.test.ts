@@ -19,7 +19,6 @@ import {
   getVersionDetail,
   getVersionIndex,
   listDomains,
-  validationTargets,
 } from "@minecraft-skills/catalog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callMinecraftSkillsTool, listMinecraftSkillsTools, tools } from "./tools.js";
@@ -350,7 +349,6 @@ describe("MCP tools", () => {
     expect(tools.map((tool) => tool.name)).toContain("find_datapack_entries");
     expect(tools.map((tool) => tool.name)).toContain("find_resourcepack_assets");
     expect(tools.map((tool) => tool.name)).toContain("explain_pack_path");
-    expect(tools.map((tool) => tool.name)).toContain("suggest_minecraft_lookups");
     expect(tools.map((tool) => tool.name)).toContain("get_resourcepack_model_summary");
     expect(tools.map((tool) => tool.name)).toContain("search_resourcepack_models");
     expect(tools.map((tool) => tool.name)).toContain("get_resourcepack_assets_status");
@@ -2687,87 +2685,13 @@ describe("MCP tools", () => {
     "find_datapack_entries",
     "find_resourcepack_assets",
     "search_community_datasets",
-  ])("rejects validation selectors in %s even outside the MCP transport", async (name) => {
+  ])("rejects undeclared search filters in %s even outside the MCP transport", async (name) => {
     const result = await callMinecraftSkillsTool(name, {
       query: "plugin.yml",
-      validationTarget: "paper-jar",
+      task: "check the descriptor",
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain("validationTarget");
-  });
-
-  it("requires a validation target and advertises only structured lookup arguments", () => {
-    const schema = tools.find(({ name }) => name === "suggest_minecraft_lookups")?.inputSchema;
-    expect(schema?.required).toEqual(["validationTarget"]);
-    expect(schema?.additionalProperties).toBe(false);
-    expect(Object.keys(schema?.properties ?? {}).sort()).toEqual([
-      "domain",
-      "edition",
-      "validationTarget",
-      "version",
-    ]);
-    expect(schema?.properties.validationTarget).toMatchObject({
-      enum: validationTargets.toSorted(),
-    });
-  });
-
-  it.each([
-    ["datapack", "validate_datapack_project"],
-    ["resourcepack", "validate_resourcepack_project"],
-    ["translations", "validate_resourcepack_translations"],
-    ["png-alpha", "inspect_resourcepack_png_alpha_bounds"],
-    ["png", "validate_resourcepack_png"],
-    ["paper-jar", "validate_paper_plugin_jar"],
-    ["velocity-jar", "validate_velocity_plugin_jar"],
-    ["fabric-jar", "validate_fabric_mod"],
-    ["mixin", "validate_mixin_config"],
-    ["server-properties", "validate_server_properties"],
-    ["access-list", "validate_server_access_list"],
-  ])("selects a registered validator for %s", async (validationTarget, validator) => {
-    expect(tools.some((tool) => tool.name === validator)).toBe(true);
-    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", { validationTarget });
-    const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
-    expect(suggestion).toMatchObject({
-      schemaVersion: 2,
-      validationTarget,
-      suggestedMcpTools: [validator],
-    });
-    expect(suggestion.suggestedTools).toHaveLength(1);
-    expect(suggestion).not.toHaveProperty("task");
-    expect(suggestion).not.toHaveProperty("catalog");
-    expect(suggestion).not.toHaveProperty("scenarios");
-  });
-
-  it("selects the requested project check for a pinned version and domain", async () => {
-    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      validationTarget: "resourcepack",
-      domain: "resourcepack",
-      version: "1.21.11",
-    });
-    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
-      domain: "resourcepack",
-      version: "1.21.11",
-      suggestedMcpTools: ["validate_resourcepack_project"],
-      suggestedTools: [{ tool: "resourcepack validate-project 1.21.11 <directory>" }],
-    });
-  });
-
-  it.each([
-    {},
-    { task: "plugin.yml" },
-    { query: "verify a Fabric mod" },
-    { task: "migrate a data pack", validationTarget: "png" },
-    { validationTarget: "png", compact: true },
-    { validationTarget: "png", limit: 2 },
-    { validationTarget: "png", version: 26.2 },
-    { validationTarget: "png", edition: false },
-    { validationTarget: "png", domain: "datapack" },
-    { validationTarget: "png", validationTargt: "png" },
-    { validationTarget: null },
-    { validationTarget: "unknown" },
-  ])("rejects invalid lookup arguments %j", async (input) => {
-    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
-    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain("task");
   });
 
   it.each([
@@ -2777,13 +2701,9 @@ describe("MCP tools", () => {
     "migrate a data pack",
     "Modrinth compatibility",
   ])("keeps %s as search terms without selecting a tool", async (query) => {
-    const lookup = await callMinecraftSkillsTool("suggest_minecraft_lookups", { task: query });
-    expect(lookup.isError).toBe(true);
-    expect(lookup.content[0]?.text).toContain("search_all");
     const search = await callMinecraftSkillsTool("search_all", { query, limit: 3 });
     const results = JSON.parse(search.content[0]?.text ?? "{}");
     expect(results.query).toBe(query);
-    expect(results).not.toHaveProperty("suggestedTools");
     expect(results.results).not.toContainEqual(
       expect.objectContaining({
         lookup: expect.stringMatching(

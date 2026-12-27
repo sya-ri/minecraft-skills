@@ -31,19 +31,17 @@ Node.js 22.12 or newer is required.
 ## Search inputs
 
 Use `searchAll`, `searchCatalog` or `searchAuthoringScenarios` to match indexed fields.
-Choose the operation explicitly. `suggestMinecraftLookups` requires a `validationTarget` and
-returns the corresponding CLI and MCP validator names in a schema version 2 result. For
-migrations, call `getPackMigrationPlan` with `domain`, `from` and `to`. For Modrinth compatibility,
+Call validators directly, for example `validatePaperPluginJar({ archive })` for JAR bytes.
+For migrations, call `getPackMigrationPlan` with `domain`, `from` and `to`. For Modrinth compatibility,
 pass `projects` and any `gameVersion` or `loader` constraints to `resolveModrinthCompatibility`.
 
 CLI filters, MCP schemas and catalog calls share the same ArkType definitions. For example,
-`searchInputs.validationLookup.assert(rawInput)` checks a selector and applies defaults.
-`searchInputJsonSchemas.validationLookup` exposes its JSON Schema. Unknown fields, invalid
-enum values and wrong types are rejected before the lookup.
+`searchInputs.crossSearch.assert(rawInput)` checks the filters for `searchAll` and applies defaults.
+`searchInputJsonSchemas.crossSearch` exposes its JSON Schema. Unknown fields, invalid
+enum values and wrong types are rejected before the search.
 
 | Schema keys | Accepted limit |
 | --- | --- |
-| `validationLookup` | One target per request. No limit argument. |
 | `authoringScenarios` | 1–100 |
 | `catalog`, `communityDatasets`, `crossSearch` | 1–200 |
 | `datapackEntries`, `resourcepackAssetFind`, `paperTypes`, `paperMembers`, `registryEntries`, `commands`, `resourcepackModels` | 1–500 |
@@ -176,7 +174,6 @@ import {
   searchRegistryEntries,
   searchVanillaDatapackJsonContent,
   searchVanillaPaths,
-  suggestMinecraftLookups,
   inspectResourcepackPngAlphaBounds,
   validateDatapackProject,
   validateFabricMod,
@@ -547,9 +544,6 @@ const pathExplanation = explainPackPath({
   path: "assets/example/items/widget.json",
   domain: "resourcepack",
 });
-// Look up a validator only when you need its command or tool name.
-const validator = suggestMinecraftLookups({ validationTarget: "paper-jar" });
-// validator.suggestedMcpTools contains "validate_paper_plugin_jar".
 const migration = getPackMigrationPlan({
   domain: "resourcepack",
   from: "1.21.11",

@@ -245,7 +245,6 @@ import {
   type VersionIndexData,
   type VersionSummaryData,
 } from "./schemas.js";
-import { type ValidationTarget, validationLookup } from "./validationLookups.js";
 
 export * from "./blockbenchProject.js";
 export { getCliCommand, listCliCommands } from "./cliCommands.js";
@@ -358,10 +357,6 @@ export {
 export { vorbisIdentificationPageBytes } from "./resourcepackSound.js";
 export * from "./serverAccessList.js";
 export * from "./serverProperties.js";
-export {
-  type ValidationTarget,
-  validationTargets,
-} from "./validationLookups.js";
 export * from "./velocityMeta.js";
 export * from "./velocityPluginJar.js";
 export * from "./waveAudio.js";
@@ -707,19 +702,6 @@ export type PackPathExplanation = {
   schema: PackFileSchemaResult | null;
   nextLookups: string[];
   notes: string[];
-};
-
-export type LookupSuggestionOptions = typeof searchInputs.validationLookup.inferIn;
-
-export type LookupSuggestionResult = {
-  schemaVersion: 2;
-  validationTarget: ValidationTarget;
-  edition: EditionData;
-  version: string;
-  domain?: DomainIdData;
-  suggestedTools: Array<{ tool: string; reason: string }>;
-  /** Use the CLI for local files and binary JARs. MCP accepts supplied data. */
-  suggestedMcpTools: string[];
 };
 
 export type AuthoringGuardrailQuery = {
@@ -5499,26 +5481,6 @@ export function explainPackPath(options: PackPathExplanationOptions): PackPathEx
       ...(schema?.notes ?? []),
       "Use validate-files only as a conservative preflight; unvalidated gaps are not proof that a custom file is invalid.",
     ],
-  };
-}
-
-export function suggestMinecraftLookups(options: LookupSuggestionOptions): LookupSuggestionResult {
-  const {
-    validationTarget,
-    edition,
-    version: requestedVersion,
-    domain: scope,
-  } = searchInputs.validationLookup.assert(options);
-  const version = resolveVersion(edition, requestedVersion);
-  const { domain, lookup, reason, mcpTool } = validationLookup(validationTarget, version, scope);
-  return {
-    schemaVersion: 2,
-    validationTarget,
-    edition,
-    version,
-    ...(domain === "minecraft" ? {} : { domain }),
-    suggestedTools: [{ tool: lookup, reason }],
-    suggestedMcpTools: [mcpTool],
   };
 }
 

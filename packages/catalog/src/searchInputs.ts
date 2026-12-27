@@ -1,6 +1,5 @@
 import { type } from "arktype";
 import { DomainId, Edition } from "./schemas.js";
-import { validationTargets } from "./validationLookups.js";
 
 const searchFields = {
   version: "string = 'latest'",
@@ -107,12 +106,6 @@ export const searchInputs = {
   }),
   datapackEntries: type(packQuery),
   resourcepackAssetFind: type({ ...packQuery, kind: assetKind.default("any") }),
-  validationLookup: type({
-    "+": "reject",
-    ...versioned,
-    validationTarget: type.enumerated(...validationTargets),
-    "domain?": DomainId,
-  }),
   paperTypes,
   paperMembers,
   paperMembersWithData: paperMemberSearchWithFetchInput.omit("fetch"),
@@ -175,7 +168,6 @@ export const searchInputJsonSchemas = {
   crossSearch: inputJsonSchema(searchInputs.crossSearch),
   datapackEntries: inputJsonSchema(searchInputs.datapackEntries),
   resourcepackAssetFind: inputJsonSchema(searchInputs.resourcepackAssetFind),
-  validationLookup: inputJsonSchema(searchInputs.validationLookup),
   paperTypes: inputJsonSchema(searchInputs.paperTypes),
   paperMembers: inputJsonSchema(searchInputs.paperMembersWithData),
   registryEntries: inputJsonSchema(searchInputs.registryEntries),

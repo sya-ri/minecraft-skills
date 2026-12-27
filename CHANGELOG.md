@@ -13,12 +13,10 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- **Breaking change** — `suggestMinecraftLookups`, `minecraft suggest-lookups` and
-  `suggest_minecraft_lookups` now require a [validation target](docs/USAGE.md#choosing-a-validator).
-  The version 2 response contains the selected validator's CLI and MCP names. Replace task-based
-  calls with [structured operations](docs/USAGE.md#choose-an-operation) for validation,
-  migration or compatibility. Search matches indexed fields without guessing intent.
-- The catalog, CLI and MCP share search filters and limits. Lookup commands reject unknown
+- **Breaking change** — Removed task-based tool suggestions from the catalog, CLI and MCP.
+  [Call the operation directly](docs/USAGE.md#choose-an-operation) for validation, migration
+  or compatibility. Search matches indexed fields without guessing intent.
+- The catalog, CLI and MCP share search filters and limits. Search commands reject unknown
   and repeated options. A domain flag cannot override the CLI command group.
 - The skill linter checks local Markdown paths next to Unicode punctuation and matches whole
   CLI command names.

@@ -35,7 +35,6 @@ for (const [path, action] of Object.entries({
   "minecraft compare-registry-entries": "compare-registry-entries",
   "minecraft analyze-performance": "analyze-minecraft-performance",
   "minecraft explain-path": "explain-path",
-  "minecraft suggest-lookups": "suggest-lookups",
   "minecraft analyze-log": "analyze-minecraft-log",
   "minecraft inspect-java-targets": "inspect-java-targets",
   "minecraft validate-access-list": "validate-server-access-list",

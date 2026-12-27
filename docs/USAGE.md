@@ -20,20 +20,20 @@ coverage gaps, not permission to guess.
 
 ## Choose an operation
 
-The agent chooses the operation and supplies its arguments. Call a known tool directly.
-Use search to look up indexed terms, paths or API names, then choose a matching record by ID.
-Search never selects a validator or infers migration versions or compatible projects.
+Choose the operation from the user's goal and call it directly. Use the CLI for files on disk
+and MCP for supplied data. Both pack types use `pack.mcmeta`. If the project context leaves
+the type unclear, ask whether the user has a data pack or a resource pack.
 
 | Goal | CLI after `minecraft-skills` | MCP tool and arguments |
 | --- | --- | --- |
-| Find the Paper JAR validator | `minecraft suggest-lookups --validation-target paper-jar` | `suggest_minecraft_lookups` with `{"validationTarget":"paper-jar"}` |
+| Check a Paper plugin | `plugin paper validate-jar ./build/libs/example.jar` | `validate_paper_plugin_jar` with `archiveEntries` (each with `path` and `size` in bytes), `archiveEntriesComplete` and the available `pluginYml` or `paperPluginYml` text |
 | Plan a resource pack migration | `resourcepack migration-plan 1.21.11 26.2` | `get_pack_migration_plan` with `{"domain":"resourcepack","from":"1.21.11","to":"26.2"}` |
 | Compare published Modrinth versions | `modrinth compatibility sodium iris --loader fabric` | `resolve_modrinth_compatibility` with `{"projects":["sodium","iris"],"loader":"fabric"}` |
 | Find a resource pack path | `minecraft search-all items/bundle.json --domain resourcepack --version 26.2` | `search_all` with `{"query":"items/bundle.json","domain":"resourcepack","version":"26.2"}` |
 
-The domain IDs for search and validation are `datapack`, `resourcepack` and `paper-plugin`.
+The search domains are `datapack`, `resourcepack` and `paper-plugin`.
 Paper commands use the CLI prefix `plugin paper`. Pack migrations accept only the two pack domains.
-The CLI rejects a conflicting `--domain` and repeated lookup options.
+The CLI rejects a conflicting `--domain` and repeated search options.
 
 Use short indexed terms for search. Whitespace separates terms, and punctuation in IDs,
 paths and API names stays intact. Catalog and scenario matches include the fields that matched.
@@ -108,24 +108,6 @@ Replace `<domain>` below with one of those three prefixes.
 | `<domain> output-requirements` / `<domain> output-requirement <id>` | List generated-output checks or get one requirement. |
 | `<domain> response-patterns` / `<domain> response-pattern <id>` | List answer shapes for verified facts and gaps or get one pattern. |
 
-### Choosing a validator
-
-The [Paper JAR example](#choose-an-operation) returns `plugin paper validate-jar <file.jar>` in
-`suggestedTools` and `validate_paper_plugin_jar` in `suggestedMcpTools`. To perform the check,
-run the CLI validator on a local JAR or supply descriptor and entry data to MCP.
-
-| Input | Target IDs |
-| --- | --- |
-| Pack directory | `datapack`, `resourcepack` |
-| Language files or a PNG | `translations`, `png` (structure), `png-alpha` (transparency) |
-| Plugin or mod JAR | `paper-jar`, `velocity-jar`, `fabric-jar` |
-| Configuration or server files | `mixin`, `server-properties`, `access-list` |
-
-Supply a valid target ID. If you also provide a domain, it must match the target.
-Choose the target from the requested check and available input. For instance, a question
-about a `plugin.yml` field does not require a JAR check. For multiple checks, select each
-target separately.
-
 ### `minecraft-skills minecraft`
 
 | Subcommand | Purpose |
@@ -153,7 +135,6 @@ target separately.
 | `jars inventory <directory>` / `jars diff <left> <right>` | Collect and compare bounded Fabric, Paper/Bukkit and Velocity archive identities and hashes. |
 | `analyze-performance <file>` | Summarize a normalized performance time series and observed threshold violations. |
 | `explain-path [version] <path>` | Explain a data pack or resource pack path in version context. |
-| `suggest-lookups --validation-target <id> [--version <version>] [--domain <domain>]` | [Find a validator](#choosing-a-validator) by target ID. |
 | `validate-access-list <file>` | Validate canonical whitelist, operator, and ban-list JSON without returning private values. |
 | `validate-mixin-config <file>` | Preflight a bounded Mixin configuration and optional archive-entry metadata. |
 
@@ -487,7 +468,6 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `get_pack_migration_plan` | Pass `domain`, `from`, `to` and optional `paths` for a pack migration checklist. |
 | `search_all` | Search across the major version-aware fact surfaces. |
 | `explain_pack_path` | Interpret a pack path for the requested version. |
-| `suggest_minecraft_lookups` | Look up the CLI command and MCP validator name by [`validationTarget`](#choosing-a-validator). |
 
 ### Data Packs
 

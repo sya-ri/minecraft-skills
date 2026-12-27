@@ -36,17 +36,15 @@ describe("MCP prompts", () => {
     }
   });
 
-  it("guides callers to use exact targets and preserve technical inputs", () => {
+  it("guides callers to use direct operations and preserve technical inputs", () => {
     for (const prompt of prompts) {
       const text = textFromPrompt(prompt.name);
-      expect(text).toContain("Call a known tool directly");
-      expect(text).toContain("suggest_minecraft_lookups with the validationTarget ID");
+      expect(text).toContain("call the matching tool directly with the supplied data");
       expect(text).toContain("get_pack_migration_plan with domain, from and to");
       expect(text).toContain(
         "projects and any gameVersion or loader constraints to resolve_modrinth_compatibility",
       );
       expect(text).toContain("namespace IDs, paths, project titles and content literals");
-      expect(text).not.toContain("compact=true");
       expect(text).toContain("the user's requested language");
     }
   });
@@ -63,7 +61,6 @@ describe("MCP prompts", () => {
     const names = new Set(listMinecraftSkillsTools().map((tool) => tool.name));
     const references = text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
     expect(references).toContain(validator);
-    expect(references).toContain("suggest_minecraft_lookups");
     expect(references.filter((tool) => !names.has(tool))).toEqual([]);
     expect(references.some((tool) => tool.startsWith("list_"))).toBe(false);
     expect(text).toContain("1.21.11");

@@ -4,7 +4,7 @@ export const searchGuidance =
   "Use literal search terms. Preserve namespace IDs, paths, project titles and content literals in any language.";
 
 export const operationGuidance =
-  "Call a known tool directly. To identify a validator, use suggest_minecraft_lookups with the validationTarget ID. Use get_pack_migration_plan with domain, from and to for pack migrations. For Modrinth compatibility, pass projects and any gameVersion or loader constraints to resolve_modrinth_compatibility. Use search_all for text searches.";
+  "For validation, call the matching tool directly with the supplied data or use the CLI for files on disk. Use get_pack_migration_plan with domain, from and to for pack migrations. For Modrinth compatibility, pass projects and any gameVersion or loader constraints to resolve_modrinth_compatibility. Use search_all for text searches.";
 
 const promptArguments = [
   {
@@ -70,7 +70,7 @@ export function getMinecraftSkillsPrompt(
     args?.target_version && `Target version: ${args.target_version}`,
     args?.task && `Task: ${args.task}`,
     `Skill reference for detailed guidance: minecraft-skills://skills/${definition.skill}/SKILL.md`,
-    "Use the requested version or the project's pinned target. State any assumption. Choose the operation yourself and pass its structured arguments. Avoid repeating it through the CLI.",
+    "Use the requested version or the project's pinned target. State any assumption. Avoid repeating the same check through the CLI.",
     ...definition.checks,
     operationGuidance,
     `Search only when needed. Use search_catalog or search_authoring_scenarios with query, domain and limit=3. ${searchGuidance} Reply in the user's requested language.`,

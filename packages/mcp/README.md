@@ -53,7 +53,7 @@ equivalent agent guidance file:
 Use minecraft-skills MCP tools whenever a task involves Minecraft.
 Do not guess Minecraft facts when a minecraft-skills MCP lookup can verify them.
 Choose the operation from the user's goal and call the tool directly with structured arguments.
-To find a validator by ID, pass validationTarget to suggest_minecraft_lookups.
+For validation, supply the data required by the tool or use the CLI for files on disk.
 For a pack migration, call get_pack_migration_plan with domain, from and to.
 For Modrinth compatibility, call resolve_modrinth_compatibility with projects and any
 gameVersion or loader constraints.
@@ -62,9 +62,9 @@ Reply in the user's requested language. If MCP cannot answer, check local projec
 or approved web sources. Label any remaining assumption and ask the user to confirm it.
 ```
 
-`suggest_minecraft_lookups` requires a target ID from its schema. For example,
-`{"validationTarget":"png-alpha"}` returns `inspect_resourcepack_png_alpha_bounds` in
-`suggestedMcpTools` and the CLI command in `suggestedTools` (schema version 2).
+To measure transparent margins, call `inspect_resourcepack_png_alpha_bounds` with the complete
+PNG encoded as `contentBase64`. Use `validate_resourcepack_png` to check PNG structure and checksums.
+
 For text searches use `search_all`, `search_catalog` or `search_authoring_scenarios` with
 `query` and an optional `domain`. To request a plan, pass the chosen scenario ID to
 `get_authoring_plan` in `scenario`.
@@ -203,7 +203,6 @@ client API surface.
 - `analyze_minecraft_performance`
 - `validate_resourcepack_translations`
 - `explain_pack_path`
-- `suggest_minecraft_lookups`
 - `get_server_reports`
 - `search_registry_entries`
 - `compare_registry_entries`
@@ -493,10 +492,11 @@ and Loader's v1 environment rules are checked offline under lower-only bounds. T
 solve alternative versions or prove runtime compatibility. See the
 [input schema, dependency rules, and bounds](../../docs/FABRIC_MOD_SET.md).
 
-`validate_paper_plugin_jar` accepts bounded `pluginYml` / `paperPluginYml` text and JAR entry
-metadata, not binary uploads. Callers must state whether the entry list is complete. Paper's
-`paper-plugin.yml`-first probing determines the active descriptor; a coexisting `plugin.yml` is
-reported as shadowed and is not treated as runtime configuration. An incomplete listing that only
+`validate_paper_plugin_jar` accepts `pluginYml` or `paperPluginYml` text and an `archiveEntries`
+array. Each entry needs its `path` and uncompressed `size` in bytes, for example
+`{"path":"plugin.yml","size":51}`. Set `archiveEntriesComplete` to `true` for a full JAR listing
+and `false` for a partial one. Paper checks `paper-plugin.yml` first. If both descriptors are
+present, the validator reports `plugin.yml` as shadowed. An incomplete listing that only
 observes `plugin.yml` leaves descriptor selection unknown and skips semantic validation because an
 unobserved `paper-plugin.yml` could shadow it. A missing root descriptor becomes
 an error only for a complete, fully normalized listing. A declared class absent from that listing is

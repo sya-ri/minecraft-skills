@@ -184,7 +184,6 @@ minecraft-skills data manifest
 minecraft-skills data fetch paper-api-surface --version 26.2
 minecraft-skills minecraft list
 minecraft-skills minecraft search-all items/bundle.json --domain resourcepack --version 26.2
-minecraft-skills minecraft suggest-lookups --validation-target paper-jar
 minecraft-skills resourcepack migration-plan 1.21.11 26.2
 minecraft-skills minecraft analyze-log ./logs/latest.log --max-mixin-failures 50
 minecraft-skills minecraft inspect-java-targets ./plugins/example.jar --java 21
@@ -271,10 +270,7 @@ minecraft-skills player-profile lookup-name jeb_
 minecraft-skills player-profile textures 853c80ef-3c37-49fd-aa49-938b674adae6
 ```
 
-Run a known validator directly. To find its command, `minecraft suggest-lookups` requires
-`--validation-target` with a [target ID](https://github.com/sya-ri/minecraft-skills/blob/main/docs/USAGE.md#choosing-a-validator)
-listed in `--help`. The version 2 result includes the CLI command and MCP tool name.
-
+Run the validator for the files you have, such as `plugin paper validate-jar` for a built plugin.
 Use `minecraft search-all` for indexed terms such as a path or API name. Select a pack's
 `migration-plan` command with the source and destination versions, or `modrinth compatibility`
 with the project IDs and optional version and loader filters.

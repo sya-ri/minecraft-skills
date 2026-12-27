@@ -92,7 +92,7 @@ describe("MCP server input and evaluation surface", () => {
   it("guides clients to direct operations even without a skill prompt", async () => {
     const client = await connectClient();
     const instructions = client.getInstructions();
-    expect(instructions).toContain("validationTarget");
+    expect(instructions).toContain("call the matching tool directly with the supplied data");
     expect(instructions).toContain("get_pack_migration_plan");
     expect(instructions).toContain("resolve_modrinth_compatibility");
     expect(instructions).toContain("search_all");
@@ -199,12 +199,7 @@ describe("MCP server input and evaluation surface", () => {
       ["search_fabric_api_types", { gameVersion: "invalid/path" }],
       ["search_paper_members", { kind: "invalid" }],
       ["latest_version", { edition: "invalid" }],
-      ["suggest_minecraft_lookups", {}],
-      ["suggest_minecraft_lookups", { validationTarget: "unknown" }],
-      ["suggest_minecraft_lookups", { task: "plugin.yml" }],
-      ["suggest_minecraft_lookups", { task: "check a data pack", validationTarget: "png" }],
-      ["suggest_minecraft_lookups", { validationTarget: "png", compact: true }],
-      ["suggest_minecraft_lookups", { validationTarget: "png", limit: 1 }],
+      ["validate_paper_plugin_jar", { archiveEntries: [] }],
       ["get_pack_migration_plan", { domain: "datapack", task: "migrate from 1.21 to 26.2" }],
       ["resolve_modrinth_compatibility", { query: "compare sodium and iris" }],
       ["validate_pack_files", { domain: "datapack" }],
@@ -260,10 +255,9 @@ describe("MCP server input and evaluation surface", () => {
     ).not.toBe(true);
     expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith("search_paper_members", filters);
     for (const [name, request] of [
-      ["suggest_minecraft_lookups", { validationTarget: "paper-jar" }],
       [
-        "suggest_minecraft_lookups",
-        { validationTarget: "png", domain: "resourcepack", version: "1.21" },
+        "validate_paper_plugin_jar",
+        { pluginYml: "name: Demo", archiveEntries: [], archiveEntriesComplete: false },
       ],
       ["get_pack_migration_plan", { domain: "datapack", from: "1.20.6", to: "1.21" }],
       [

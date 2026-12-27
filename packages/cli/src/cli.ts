@@ -159,7 +159,6 @@ import {
   searchVanillaDatapackJsonFiles,
   searchVanillaPaths,
   serverAccessListKinds,
-  suggestMinecraftLookups,
   type VanillaPathComparisonOptions,
   type VanillaPathSearchOptions,
   validateDatapackProject,
@@ -177,7 +176,6 @@ import {
   validateServerProperties,
   validateTextureMetadata,
   validateVelocityPluginJar,
-  validationTargets,
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
@@ -1114,9 +1112,9 @@ function printHelp(output: Output, command: string[] = []): void {
 Version-aware Minecraft authoring facts for AI agents and pack/plugin authors.
 All fact commands print JSON unless noted. Treat missing, unknown, or not-extracted fields as gaps,
 not permission to guess.
-Choose the command from the user's goal and supply its arguments directly. To identify a
-validator, use minecraft suggest-lookups --validation-target <id>. Use the pack's migration-plan
-with source and destination versions, or modrinth compatibility with project IDs or slugs.
+Run the validator for your file or project directly. Append --help to see its inputs.
+Use migration-plan with source and destination versions for packs.
+Use modrinth compatibility with project IDs or slugs.
 Use search-all for literal terms. Preserve exact identifiers, paths and content in any language.
 Reply in the user's requested language.
 
@@ -1197,6 +1195,11 @@ Utilities:
   player-texture  Download one fixed-host Java skin, cape, or elytra PNG by texture reference hash.
 
 Common workflows:
+  Validate a local pack or plugin:
+    minecraft-skills datapack validate-project 26.2 ./datapack
+    minecraft-skills resourcepack validate-project 26.2 ./resourcepack
+    minecraft-skills plugin paper validate-jar ./plugin.jar
+
   Pick a safe workflow for a task:
     minecraft-skills plugin paper search-scenarios "Paper event listener"
     minecraft-skills plugin paper plan paper-event-listener-review 1.21.11
@@ -1358,7 +1361,6 @@ Grouped commands:
   minecraft-skills minecraft search <query> [--domain datapack|resourcepack|paper-plugin] [--kind kind] [--limit 10]
   minecraft-skills minecraft search-all <query...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 20]
   minecraft-skills minecraft explain-path [version] <path> [--domain datapack|resourcepack]
-  minecraft-skills minecraft suggest-lookups --validation-target ${validationTargets.join("|")} [--domain datapack|resourcepack|paper-plugin] [--version latest]
   minecraft-skills minecraft analyze-log <file> [--max-input-bytes bytes] [--max-characters chars] [--max-lines count] [--max-line-characters chars] [--max-events count] [--max-exception-chains count] [--max-mixin-failures count] [--max-class-loading-failures count] [--max-exception-depth count] [--max-exception-entries count] [--max-stack-frames count]
   minecraft-skills minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]
     [--max-platforms count] [--max-artifacts count] [--max-components count] [--max-text-characters chars] [--max-retained-text-characters chars]
@@ -3655,23 +3657,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
           ...(domain === "datapack" || domain === "resourcepack" ? { domain } : {}),
         }),
       );
-      return 0;
-    }
-
-    if (command === "suggest-lookups") {
-      const extra = lookupArguments(args, ["--validation-target", "--domain", "--version"]);
-      if (extra.length || !args.includes("--validation-target")) {
-        throw new Error(
-          "suggest-lookups requires --validation-target <id> and accepts no positional arguments. Use minecraft search-all for text.",
-        );
-      }
-      const input = searchInputs.validationLookup.assert({
-        edition,
-        version: readOption(args, "--version", "latest"),
-        validationTarget: readOption(args, "--validation-target", ""),
-        ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
-      });
-      printJson(output, suggestMinecraftLookups(input));
       return 0;
     }
 
