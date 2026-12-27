@@ -110,6 +110,7 @@ import {
   type DatapackProjectValidationLimits,
   type DatapackProjectValidationOptions,
   type DatapackProjectValidationResult,
+  type DatapackRecipeExpectation,
   defaultDatapackProjectValidationLimits,
   resolveDatapackProjectValidationLimits,
   validateDatapackReferenceGraph,
@@ -379,6 +380,7 @@ export type {
   DatapackProjectValidationLimits,
   DatapackProjectValidationOptions,
   DatapackProjectValidationResult,
+  DatapackRecipeExpectation,
   DomainData,
   DomainIdData,
   EditionData,
@@ -5157,6 +5159,10 @@ export function validateDatapackProject(
     version,
     directoryLayout: (detail.packFormats.data ?? 0) >= 48 ? "singular" : "legacy-plural",
     assumeLocalNamespacesComplete: options.assumeLocalNamespacesComplete ?? true,
+    ...(options.expectedRecipeResults !== undefined
+      ? { expectedRecipeResults: options.expectedRecipeResults }
+      : {}),
+    usesItemStackRecipeResults: (detail.packFormats.data ?? 0) >= 41,
     commandRoots: new Set(reports.commands.rootLiterals),
     supportsFunctionContinuations: (detail.packFormats.data ?? 0) >= 18,
     vanillaPaths: readVanillaPathList(edition, version, "datapack"),

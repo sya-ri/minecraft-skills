@@ -180,7 +180,7 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `classify-files <path...>` | Classify paths by version-independent data pack file kind. |
 | `file-schema [version] <path>` | Get the best available non-normative schema for a path. |
 | `validate-files <version> <file...>` | Validate caller-selected files against available pack schemas. |
-| `validate-project <version> <directory>` | Check a bounded local project, including function command names and supported references. Unrecognized command names leave coverage incomplete. Arguments still need verification. |
+| `validate-project <version> <directory> [--expect-recipe <recipe>=<item>,<count>]...` | Check a bounded local project, including function command names and supported references. Unrecognized command names leave coverage incomplete. Arguments still need verification. |
 | `resolve-tag <version> <registry> <tag> --pack-root <directory>` | Resolve an ordered pack stack's tag membership with provenance; repeat `--pack-root` from lowest to highest priority. See [tag resolution](DATAPACK_TAG_RESOLUTION.md). |
 | `migration-plan <from> <to> [path...]` | Compare formats and vanilla paths. Supply paths for file classifications and schema changes. |
 | `find <query>` | Search indexed command paths, schema fields and vanilla paths. |
@@ -188,6 +188,10 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `compare-commands <from> <to>` | Compare command-tree paths between versions. |
 | `vanilla-paths [version]` | Search extracted vanilla data paths. |
 | `compare-vanilla-paths <from> <to>` | Compare vanilla data paths between versions. |
+
+For a requested fixed output, add `--expect-recipe demo:arrows=minecraft:spectral_arrow,4`.
+Repeat once per recipe. A missing recipe or a dynamic output fails that expectation.
+Test ingredient combinations and actual crafting separately.
 
 #### `minecraft-skills datapack vanilla-json`
 
@@ -220,6 +224,10 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-project <version> <directory> [--embedded-assets]` | Check recognized JSON, models, textures, sounds and local references. Embedded mode selects the mod root’s `assets/` and warns about missing models or textures from absent non-vanilla namespaces. |
 | `validate-translations <version> <file...> --pack-root <dir>` | Compare locale keys, duplicate-key evidence, and placeholders for selected locales. |
 | `migration-plan <from> <to> [path...]` | Compare formats and vanilla paths. Supply paths for file classifications and schema changes. |
+
+For local projects you can set `--max-text-bytes`, `--max-content-nodes` and
+`--max-model-graph-operations` independently. See the [project limits](../packages/lint/README.md#project-limits)
+for defaults and a worked example.
 
 The standalone texture metadata schema covers the JSON container. Project validation also
 checks common animation fields and frame bounds when the matching PNG can be inspected.
@@ -478,7 +486,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `search_commands`, `compare_commands` | Inspect command-tree paths and changes. |
 | `search_registry_entries`, `compare_registry_entries` | Inspect official registry indexes and changes. |
 | `get_datapack_schema_surface`, `search_datapack_schema`, `compare_datapack_schema` | Inspect observed versioned JSON shapes. |
-| `validate_datapack_project` | Validate a bounded project and supported reference graphs. |
+| `validate_datapack_project` | Validate a bounded project and supported reference graphs. Supply `expectedRecipeResults` to check fixed items and counts. |
 | `resolve_datapack_tag` | Resolve a selected tag across ordered packs with append/replace, nested/optional entries and bounded evidence. |
 | `find_datapack_entries` | Search indexed data pack commands, schema paths and vanilla paths. |
 | `get_mojang_version_metadata`, `fetch_mojang_server_jar` | Resolve official downloads and cache a verified server JAR. |

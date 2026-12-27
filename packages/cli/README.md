@@ -392,6 +392,12 @@ namespace; unresolved dependencies then make `validationComplete` false. Schema-
 macro-expanded commands, pack overlays, and unsupported graph kinds are likewise reported as
 incomplete rather than guessed.
 
+Use `--expect-recipe demo:arrows=minecraft:spectral_arrow,4` once per requested output.
+The validator compares the declared item and count for shaped and shapeless crafting,
+smelting, blasting, smoking, campfire cooking and stonecutting. Missing or unsupported
+results and unresolved pack overlays fail the expectation. Test ingredients, mirroring and
+actual crafting separately.
+
 `resourcepack validate-project` reads JSON and `.mcmeta` under the shared text budget and checks
 supplied target-version root `pack.mcmeta`, blockstate variant/multipart model references,
 item-definition and legacy override model targets,
@@ -410,6 +416,11 @@ for partial inputs and keeps exit code 0 when no errors are found, but reports
 unverified fonts, atlases, particles, equipment, shaders, post effects, overlays, filters, and
 asset metadata. These gaps also set `validationComplete: false`. Blockstate conditions, property
 names/values, rotations, weights, state coverage, and rendering are outside this check.
+
+For local resource packs, set `--max-text-bytes` (default 16 MiB), `--max-content-nodes`
+(default 250,000) and `--max-model-graph-operations` (default 250,000) independently.
+These positive integer limits apply to the project, including in `--embedded-assets` mode.
+`--max-bytes` continues to apply to each PNG.
 
 PNG validation follows the [W3C PNG specification](https://www.w3.org/TR/png-3/) but does not
 decompress IDAT or prove rendered texture validity. It does not impose square, power-of-two, or a

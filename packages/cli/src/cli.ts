@@ -30,7 +30,6 @@ import {
   defaultModrinthPackValidationLimits,
   defaultResourcepackPngAlphaBoundsLimits,
   defaultResourcepackPngValidationLimits,
-  defaultResourcepackProjectValidationLimits,
   defaultServerAccessListValidationLimits,
   downloadJavaPlayerTexture,
   type FabricApiMemberDetailsOptions,
@@ -130,6 +129,7 @@ import {
   resolveModrinthCompatibility,
   resolveResourcepackPngAlphaBoundsLimits,
   resolveResourcepackPngValidationLimits,
+  resolveResourcepackProjectValidationLimits,
   resolveVelocityToolchain,
   resolveVersion,
   type ServerAccessListKind,
@@ -173,12 +173,15 @@ import {
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
+  parseRecipeExpectation,
+  parseResourcepackProjectLimits,
   readBoundedArchiveFile,
   readBoundedPngFile,
   readBoundedServerProperties,
   readDatapackProjectFiles,
   readMixinConfigCliFiles,
   readResourcepackProjectFiles,
+  resourcepackProjectLimitOptions,
 } from "@minecraft-skills/lint/files";
 import {
   createRconConfig,
@@ -1137,7 +1140,7 @@ Grouped commands:
   minecraft-skills datapack classify-files <path...>
   minecraft-skills datapack file-schema [version] <path>
   minecraft-skills datapack validate-files <version> <file...> [--pack-root dir]
-  minecraft-skills datapack validate-project <version> <directory> [--limit 100] [--allow-merged-namespace-dependencies]
+  minecraft-skills datapack validate-project <version> <directory> [--limit 100] [--allow-merged-namespace-dependencies] [--expect-recipe <recipe>=<item>,<count>]...
   minecraft-skills datapack resolve-tag <version> <registry> <tag> --pack-root <directory> [--pack-root <higher-priority-directory>] [--no-vanilla] [--limit 100]
   minecraft-skills datapack migration-plan <from> <to> [path...] [--limit 50]
   minecraft-skills datapack find <query...> [--version latest] [--limit 25]
@@ -1158,7 +1161,7 @@ Grouped commands:
   minecraft-skills resourcepack validate-png <file> [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n] [--max-diagnostics n]
   minecraft-skills player-skin validate-layout <file> [--base-rect x,y,width,height] [--hat-rect x,y,width,height] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n] [--max-diagnostics n]
   minecraft-skills player-texture download <64-lowercase-hex> --kind skin|cape|elytra --output <new.png>
-  minecraft-skills resourcepack validate-project <version> <directory> [--embedded-assets] [--limit 100] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n]
+  minecraft-skills resourcepack validate-project <version> <directory> [--embedded-assets] [--limit 100] [--max-text-bytes n] [--max-content-nodes n] [--max-model-graph-operations n] [--max-bytes n] [--max-width n] [--max-height n] [--max-pixels n] [--max-chunks n]
   minecraft-skills resourcepack validate-translations <version> <file...> --pack-root dir [--reference-locale en_us] [--required-locale locale]... [--limit 100]
   minecraft-skills resourcepack sound inspect <file.wav>
   minecraft-skills compare-migration-snapshots <before.json> <after.json>
@@ -2195,7 +2198,11 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       const embeddedAssets = args.includes("--embedded-assets");
       const [version, directory, ...extra] = positionalArgsWithOptions(args, {
         flags: ["--embedded-assets"],
-        values: ["--limit", ...resourcepackPngValueOptions],
+        values: [
+          "--limit",
+          ...resourcepackPngValueOptions,
+          ...Object.keys(resourcepackProjectLimitOptions).map((name) => `--${name}`),
+        ],
       });
       if (!version || !directory || extra.length > 0) {
         throw new Error(
@@ -2208,13 +2215,20 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
         );
       }
       const pngLimits = readResourcepackPngLimits(args, "resourcepack validate-project");
+      const limits = parseResourcepackProjectLimits((name) => {
+        const option = `--${name}`;
+        const values = readRepeatedOption(args, option);
+        if (values.length > 1) throw new Error(`Option must not be repeated: ${option}`);
+        return values[0];
+      });
       const result = validateResourcepackProject({
         edition,
         version,
         embeddedAssets,
+        limits,
         files: readResourcepackProjectFiles(
           directory,
-          defaultResourcepackProjectValidationLimits,
+          resolveResourcepackProjectValidationLimits(limits),
           pngLimits,
           embeddedAssets ? ["assets"] : undefined,
         ),
@@ -2275,7 +2289,7 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     if (command === "validate-datapack-project") {
       const [version, directory, ...extra] = positionalArgsWithOptions(args, {
         flags: ["--allow-merged-namespace-dependencies"],
-        values: ["--limit"],
+        values: ["--limit", "--expect-recipe"],
       });
       if (!version || !directory || extra.length > 0) {
         throw new Error("datapack validate-project requires <version> and exactly one <directory>");
@@ -2283,6 +2297,9 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       const result = validateDatapackProject({
         edition,
         version,
+        expectedRecipeResults: readRepeatedOption(args, "--expect-recipe").map(
+          parseRecipeExpectation,
+        ),
         files: readDatapackProjectFiles(directory),
         limit: Number(readOption(args, "--limit", "100")),
         assumeLocalNamespacesComplete: !args.includes("--allow-merged-namespace-dependencies"),

@@ -66,6 +66,41 @@ describe("standalone lint", () => {
     expect(run("datapack", root, "--version", "1.21", "--require-complete").code).toBe(0);
   });
 
+  it("checks each requested recipe and reports mismatches as GitHub annotations", () => {
+    put("pack.mcmeta", JSON.stringify({ pack: { pack_format: 48, description: "test" } }));
+    const recipe = JSON.stringify({
+      type: "minecraft:crafting_shapeless",
+      ingredients: [{ item: "minecraft:oak_log" }],
+      result: { id: "minecraft:oak_planks", count: 4 },
+    });
+    put("data/demo/recipe/planks.json", recipe);
+    put("data/demo/recipe/other.json", recipe);
+    const args = [
+      "datapack",
+      root,
+      "--version",
+      "1.21",
+      "--expect-recipe",
+      "demo:planks=oak_planks,4",
+      "--expect-recipe",
+    ];
+    expect(run(...args, "demo:other=minecraft:oak_planks,4").code).toBe(0);
+    const mismatch = run(...args, "demo:other=minecraft:stick,4", "--format", "github");
+    expect(mismatch.code).toBe(1);
+    expect(mismatch.stdout).toContain("other.json,title=recipe-result-mismatch::");
+    const malformed = run(...args, "PRIVATE_CONTENT");
+    expect(malformed.stderr).toContain("--expect-recipe");
+    expect(malformed.stderr).not.toContain("PRIVATE_CONTENT");
+    for (const invalid of [
+      "demo:other=stone,0",
+      "demo:other=stone,1e2",
+      "demo:other=stone,1,2",
+      "demo:planks=stone,1",
+    ]) {
+      expect(run(...args, invalid).code).toBe(2);
+    }
+  });
+
   it("keeps parser excerpts out of metadata errors without hiding schema locations", () => {
     put("assets/demo/lang/en_us.json", "{}");
     put("pack.mcmeta", "PRIVATE_CONTENT");
@@ -128,6 +163,15 @@ describe("standalone lint", () => {
     expect(broken.stdout).not.toContain("PRIVATE_CONTENT");
     put("assets/demo/lang/en_us.json", '{"menu":{"key":"hidden"}}');
     expect(run("assets", ...args).stdout).toContain("invalid-translation-value");
+  });
+
+  it("applies the larger text budget to both reading and checking local assets", () => {
+    put("assets/demo/lang/en_us.json", "{}" + " ".repeat(16 * 1_024 * 1_024));
+    const args = ["assets", root, "--version", "1.21"];
+    expect(run(...args).code).toBe(2);
+    expect(run(...args, "--max-text-bytes", "1.5").stderr).toContain("--max-text-bytes");
+    expect(run(...args, "--max-text-bytes", "17000000").code).toBe(0);
+    expect(run(...args, "--max-text-bytes", "17000000", "--max-content-nodes", "1").code).toBe(1);
   });
 
   it("distinguishes missing external resources from local typos in an embedded tree", () => {
@@ -324,6 +368,11 @@ describe("standalone lint", () => {
       ["unknown", root],
       ["datapack", root],
       ["datapack", root, "--version", "0.0"],
+      ["datapack", root, "--version", "1.21", "--max-text-bytes", "100"],
+      ["assets", root, "--version", "1.21", "--max-text-bytes", "10", "--max-text-bytes", "20"],
+      ["assets", root, "--version", "1.21", "--max-content-nodes", "0"],
+      ["assets", root, "--version", "1.21", "--max-model-graph-operations", "9007199254740992"],
+      ["resourcepack", root, "--version", "1.21", "--expect-recipe", "demo:a=stone,1"],
       ["assets", root, "--version", "26.2", "--reference-locale", "en_us"],
       ["assets", root, "--version", "26.2", "--required-locale", "en_us"],
       ["datapack", root, "--version", "1.21", root],

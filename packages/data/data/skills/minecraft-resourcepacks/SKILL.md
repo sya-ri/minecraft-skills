@@ -16,6 +16,8 @@ destination separate for migrations.
   definition through the model, parent and texture variable to the exact PNG. Check namespace,
   path case and the adjacent `.png.mcmeta`. For embedded mod assets, append
   `--embedded-assets` and verify external references against the supplying mod.
+  If a local scan hits a limit, adjust only the affected budget with `--max-text-bytes`,
+  `--max-content-nodes` or `--max-model-graph-operations` and rerun the full check.
 - **Invisible or clipped textures** — Use `minecraft-skills resourcepack inspect-png-alpha <png> --require-nonempty`.
   Compare decoded pixels with the requested dimensions, transparency and colors. Check scaling,
   atlas sampling and clipping in the target client when available.

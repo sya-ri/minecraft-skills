@@ -52,8 +52,15 @@ export const defaultDatapackProjectValidationLimits: Readonly<DatapackProjectVal
     maxDiagnosticTextLength: 2_048,
   });
 
+export type DatapackRecipeExpectation = {
+  recipe: string;
+  item: string;
+  count: number;
+};
+
 export type DatapackProjectValidationOptions = {
   files: DatapackProjectFile[];
+  expectedRecipeResults?: DatapackRecipeExpectation[];
   edition?: string;
   version?: string;
   limit?: number;
@@ -113,6 +120,8 @@ export type DatapackProjectContentValidation = {
 
 type ResolvedValidationOptions = {
   files: DatapackProjectFile[];
+  expectedRecipeResults?: DatapackRecipeExpectation[];
+  usesItemStackRecipeResults: boolean;
   version: string;
   directoryLayout: DatapackDirectoryLayout;
   supportsFunctionContinuations: boolean;
@@ -145,7 +154,7 @@ type ParsedElement = DatapackElement & {
   json: JsonObject;
 };
 
-function datapackElementGraphKey(element: DatapackElement): string {
+function datapackElementGraphKey(element: Pick<DatapackElement, "kind" | "id">): string {
   return `${element.kind}\0${element.id}`;
 }
 
@@ -789,6 +798,90 @@ function parseResourceLocation(
   return { namespace: matched[1], path: matched[2], id: `${matched[1]}:${matched[2]}` };
 }
 
+function recipeResourceId(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string" || value.length > maxLength) {
+    return null;
+  }
+  const location = parseResourceLocation(value);
+  if (!location || location.namespace === "." || location.namespace === "..") {
+    return null;
+  }
+  return location.id;
+}
+
+function validRecipeCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function validateRecipeExpectations(
+  values: unknown,
+  limits: DatapackProjectValidationLimits,
+): DatapackRecipeExpectation[] {
+  if (values === undefined) {
+    return [];
+  }
+  if (!Array.isArray(values) || values.length > limits.maxFiles) {
+    throw new Error(
+      `expectedRecipeResults must be an array of at most ${limits.maxFiles} entries.`,
+    );
+  }
+  const seen = new Set<string>();
+  const expectations: DatapackRecipeExpectation[] = [];
+  for (const [index, entry] of values.entries()) {
+    if (!isJsonObject(entry) || Object.keys(entry).length !== 3) {
+      throw new Error(`expectedRecipeResults[${index}] must contain only recipe, item and count.`);
+    }
+    const recipe = recipeResourceId(entry.recipe, limits.maxPathLength);
+    const item = recipeResourceId(entry.item, limits.maxPathLength);
+    const count = entry.count;
+    if (!recipe || !item || !validRecipeCount(count)) {
+      throw new Error(
+        `expectedRecipeResults[${index}] requires valid recipe and item IDs and a positive integer count.`,
+      );
+    }
+    if (seen.has(recipe)) {
+      throw new Error(`expectedRecipeResults[${index}] repeats a recipe ID.`);
+    }
+    seen.add(recipe);
+    expectations.push({ recipe, item, count });
+  }
+  return expectations;
+}
+
+function fixedRecipeResult(json: JsonObject, options: ResolvedValidationOptions) {
+  const maxLength = options.limits.maxPathLength;
+  const type = recipeResourceId(json.type, maxLength);
+  const result = json.result;
+  // Only serializers with a fixed item and count can be checked without crafting inputs.
+  switch (type) {
+    case "minecraft:crafting_shaped":
+    case "minecraft:crafting_shapeless":
+      break;
+    case "minecraft:stonecutting":
+    case "minecraft:smelting":
+    case "minecraft:blasting":
+    case "minecraft:smoking":
+    case "minecraft:campfire_cooking":
+      if (!options.usesItemStackRecipeResults) {
+        const item = recipeResourceId(result, maxLength);
+        const count = type === "minecraft:stonecutting" ? json.count : 1;
+        return item && validRecipeCount(count) ? { item, count } : null;
+      }
+      break;
+    default:
+      return null;
+  }
+  if (!isJsonObject(result)) {
+    return null;
+  }
+  const item = recipeResourceId(
+    options.usesItemStackRecipeResults ? result.id : result.item,
+    maxLength,
+  );
+  const count = result.count === undefined ? 1 : result.count;
+  return item && validRecipeCount(count) ? { item, count } : null;
+}
+
 function referenceCandidatePaths(
   kind: FileReferenceKind,
   id: string,
@@ -1077,6 +1170,7 @@ export function validateDatapackReferenceGraph(
   options: ResolvedValidationOptions,
 ): DatapackProjectValidationResult {
   const limits = options.limits;
+  const expectedRecipeResults = validateRecipeExpectations(options.expectedRecipeResults, limits);
   const diagnostics = createDiagnosticCollector({
     limit: options.limit,
     maxTextLength: limits.maxDiagnosticTextLength,
@@ -1276,7 +1370,7 @@ export function validateDatapackReferenceGraph(
     if (!element) {
       continue;
     }
-    const key = `${element.kind}\0${element.id}`;
+    const key = datapackElementGraphKey(element);
     if (elements.has(key)) {
       diagnostics.add({
         severity: "error",
@@ -1389,7 +1483,8 @@ export function validateDatapackReferenceGraph(
   const packMetadata = parsedJsonByPath.get("pack.mcmeta");
   const overlays =
     packMetadata && isJsonObject(packMetadata.overlays) ? packMetadata.overlays : null;
-  if (overlays && Array.isArray(overlays.entries) && overlays.entries.length > 0) {
+  const hasOverlays = Array.isArray(overlays?.entries) && overlays.entries.length > 0;
+  if (hasOverlays) {
     unsupportedReferenceKinds.add("pack-overlays");
     incompleteReasons.add("unsupported-reference-kind");
     diagnostics.add({
@@ -1426,6 +1521,39 @@ export function validateDatapackReferenceGraph(
 
   if (unsupportedReferenceKinds.size > 0) {
     incompleteReasons.add("unsupported-reference-kind");
+  }
+
+  for (const { recipe, item, count } of expectedRecipeResults) {
+    if (hasOverlays) {
+      diagnostics.add({
+        severity: "error",
+        code: "recipe-result-unverified",
+        path: "pack.mcmeta",
+        reference: recipe,
+        source: "$.overlays.entries",
+        message: `Cannot verify ${item} x${count} because a pack overlay may replace the recipe.`,
+      });
+      continue;
+    }
+    const element = parsedElements.get(datapackElementGraphKey({ kind: "recipe", id: recipe }));
+    const actual = element && fixedRecipeResult(element.json, options);
+    if (actual?.item === item && actual.count === count) {
+      continue;
+    }
+    if (element) {
+      invalidContentPaths.add(element.file.path);
+    }
+    const directory = options.directoryLayout === "singular" ? "recipe" : "recipes";
+    diagnostics.add({
+      severity: "error",
+      code: actual ? "recipe-result-mismatch" : "recipe-result-unverified",
+      path: element?.file.path ?? `data/${recipe.replace(":", `/${directory}/`)}.json`,
+      reference: recipe,
+      source: "$.result",
+      message: actual
+        ? `Expected ${item} x${count}, got ${actual.item} x${actual.count}.`
+        : `Expected ${item} x${count}, but no supported fixed recipe result was available in the submitted files.`,
+    });
   }
 
   const registryEntries = new Set(

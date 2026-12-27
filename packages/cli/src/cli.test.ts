@@ -3690,6 +3690,40 @@ describe("minecraft-skills CLI", () => {
     }
   });
 
+  it("checks the requested recipe output and handles repeated expectations", async () => {
+    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-recipe-"));
+    try {
+      const directory = join(root, "data", "demo", "recipe");
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        join(root, "pack.mcmeta"),
+        JSON.stringify({ pack: { pack_format: 48, description: "test" } }),
+      );
+      writeFileSync(
+        join(directory, "arrows.json"),
+        JSON.stringify({
+          type: "minecraft:crafting_shapeless",
+          ingredients: [{ item: "minecraft:arrow" }],
+          result: { id: "minecraft:spectral_arrow", count: 4 },
+        }),
+      );
+      const args = ["datapack", "validate-project", "1.21", root, "--expect-recipe"];
+      const correct = "demo:arrows=minecraft:spectral_arrow,4";
+      expect((await capture([...args, correct])).code).toBe(0);
+      const mismatch = await capture([...args, "demo:arrows=minecraft:spectral_arrow,3"]);
+      expect(mismatch.code).toBe(1);
+      expect(mismatch.stdout.join("\n")).toContain("recipe-result-mismatch");
+      const missing = await capture([...args, correct, "--expect-recipe", "demo:other=stone,1"]);
+      expect(missing.code).toBe(1);
+      expect(missing.stdout.join("\n")).toContain("recipe-result-unverified");
+      const malformed = await capture([...args, "demo:arrows=minecraft:spectral_arrow"]);
+      expect(malformed.code).toBe(1);
+      expect(malformed.stderr.join("\n")).toContain("--expect-recipe");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("returns a failing status for a missing datapack function reference", async () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-invalid-datapack-"));
     const functionDirectory = join(root, "data", "example", "function");
@@ -3914,9 +3948,35 @@ describe("minecraft-skills CLI", () => {
         "1.21",
         root,
         "--embedded-assets",
+        "--max-text-bytes",
+        "37000000",
+        "--max-content-nodes",
+        "2300000",
+        "--max-model-graph-operations",
+        "4500000",
       ]);
       expect(embedded.code).toBe(0);
       expect(embedded.stdout.join("\n")).not.toContain('"pack-metadata-unavailable"');
+      expect(JSON.parse(embedded.stdout.join("\n")).appliedLimits).toMatchObject({
+        maxTextContentCharacters: 37_000_000,
+        maxContentNodes: 2_300_000,
+        maxModelGraphOperations: 4_500_000,
+      });
+      for (const options of [
+        ["--max-text-bytes", "0"],
+        ["--max-content-nodes", "1.2"],
+        ["--max-model-graph-operations", "2", "--max-model-graph-operations", "3"],
+      ]) {
+        const invalidOption = await capture([
+          "resourcepack",
+          "validate-project",
+          "1.21",
+          root,
+          ...options,
+        ]);
+        expect(invalidOption.code).toBe(1);
+        expect(invalidOption.stderr.join("\n")).toContain(options[0]);
+      }
       writeFileSync(
         join(blockstateDirectory, "test.json"),
         JSON.stringify({

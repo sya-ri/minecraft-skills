@@ -34,11 +34,19 @@ rendering, load order and behavior on a running server need separate verificatio
 `--allow-merged-namespace-dependencies` only when other packs contribute to a local namespace.
 
 ```sh
+npx minecraft-skills-lint datapack packs/example --version 1.21 \
+  --expect-recipe demo:arrows=minecraft:spectral_arrow,4 --format github
 npx minecraft-skills-lint assets src/main/resources --version 26.2 \
   --reference-locale en_us --required-locale ja_jp --fail-on-warning
 npx minecraft-skills-lint paper-jar build/libs/plugin.jar --fail-on-warning
 npx minecraft-skills-lint mixin src/main/resources/example.mixins.json --format json
 ```
+
+Repeat `--expect-recipe` once per recipe ID to compare a fixed result item and count.
+This covers shaped and shapeless crafting, smelting, blasting, smoking, campfire cooking and
+stonecutting. A mismatch, missing recipe or unsupported result fails the check. Declared
+overlays also prevent verification because the active recipe may differ from the base file.
+Test ingredients and crafting behavior separately.
 
 For translation comparison, supply at least one different `--required-locale` and repeat it
 for additional languages. The reference defaults to `en_us`. A missing locale is a warning.
@@ -51,10 +59,26 @@ CLI examples are checked against registered commands. Arguments may use any lang
 The CLI-only check uses the MCP tool names bundled at build time. A path such as
 `./get_version` is a valid CLI argument, while `get_version` on its own names an MCP tool.
 
-The scanner limits total pack text to 16 MiB and refuses unsafe links or special files.
-For a larger project, select a smaller pack or inspect individual files with
-`minecraft-skills resourcepack validate-files` or `minecraft-skills datapack validate-files`.
-A partial selection cannot establish project-wide reference completeness.
+## Project limits
+
+The scanner refuses unsafe links and special files. Pack text defaults to 16 MiB.
+For `resourcepack` and `assets`, set only the budgets you need to change. Each takes
+a positive integer. Higher values can increase memory use or validation time.
+
+| Option | Default | Scope |
+| --- | ---: | --- |
+| `--max-text-bytes` | 16,777,216 | Combined UTF-8 bytes of JSON and metadata |
+| `--max-content-nodes` | 250,000 | Content nodes visited during validation |
+| `--max-model-graph-operations` | 250,000 | Model and blockstate graph work |
+
+```sh
+npx minecraft-skills-lint assets src/main/resources --version 26.2 \
+  --max-text-bytes 33554432 --max-content-nodes 2000000 --max-model-graph-operations 2000000
+```
+
+These settings leave file, path, depth and binary limits in place. Selecting just a few files
+with `minecraft-skills resourcepack validate-files` or `minecraft-skills datapack validate-files`
+cannot establish project-wide reference completeness.
 
 ## Interpret the result
 
@@ -105,6 +129,10 @@ const report = lint({ kind: "datapack", path: "packs/example", version: "1.21" }
 console.log(JSON.stringify(report));
 process.exitCode = lintExitCode(report, { failOnWarning: true });
 ```
+
+For a datapack, pass `expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count: 4 }]`.
+For resource packs or assets, use `limits` with `maxTextContentCharacters`, `maxContentNodes`
+and `maxModelGraphOperations`. The scanner also uses the text limit as a UTF-8 byte budget.
 
 `lint` throws for usage or input failures. Use `lintSkill` to check an in-memory skill,
 including its skill-relative reference map. Supply `cliCommands` and `latestJava` when

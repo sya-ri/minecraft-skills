@@ -5,6 +5,12 @@ import {
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
+  parseRecipeExpectation,
+  parseResourcepackProjectLimits,
+  resourcepackProjectLimitOptions,
+  UsageError,
+} from "./files.js";
+import {
   type LintDiagnostic,
   type LintPolicy,
   type LintReport,
@@ -15,15 +21,18 @@ import {
 import { ProjectScanLimitError } from "./projectFiles.js";
 
 const help = `Usage
-  minecraft-skills-lint datapack <root> --version <java-edition> [--allow-merged-namespace-dependencies]
+  minecraft-skills-lint datapack <root> --version <java-edition> [--allow-merged-namespace-dependencies] [--expect-recipe <recipe>=<item>,<count>]...
   minecraft-skills-lint resourcepack|assets <root> --version <java-edition> [--reference-locale <locale>] [--required-locale <locale>]...
+      [--max-text-bytes n] [--max-content-nodes n] [--max-model-graph-operations n]
   minecraft-skills-lint paper-jar|fabric-jar <file.jar>
   minecraft-skills-lint velocity-jar <file.jar> [--target-java <release>]
   minecraft-skills-lint mixin <config.json>
   minecraft-skills-lint server-properties <file.properties>
   minecraft-skills-lint skill <directory>
 
+Use --expect-recipe for a fixed output, e.g. demo:arrows=minecraft:spectral_arrow,4.
 Use assets for a mod's resource root containing assets/ without pack.mcmeta.
+Project limits set aggregate text, JSON node and model graph budgets independently.
 Locale comparison requires a different --required-locale. The default reference is en_us.
 Use --fail-on-warning to reject missing translations. Server properties cover a stable
 subset and always remain incomplete. Static checks cannot demonstrate runtime behavior.
@@ -35,8 +44,6 @@ Options for all targets
 Exit codes
   0 passed policy    1 findings failed policy    2 usage or input failure`;
 
-class UsageError extends Error {}
-
 function parse(args: string[]) {
   const { values, positionals, tokens } = parseArgs({
     args,
@@ -47,6 +54,8 @@ function parse(args: string[]) {
       version: { type: "string" },
       "reference-locale": { type: "string" },
       "required-locale": { type: "string", multiple: true },
+      ...resourcepackProjectLimitOptions,
+      "expect-recipe": { type: "string", multiple: true },
       "target-java": { type: "string" },
       "allow-merged-namespace-dependencies": { type: "boolean" },
       "fail-on-warning": { type: "boolean" },
@@ -56,7 +65,7 @@ function parse(args: string[]) {
   const seen = new Set<string>();
   for (const token of tokens) {
     if (token.kind !== "option") continue;
-    if (seen.has(token.name) && token.name !== "required-locale")
+    if (seen.has(token.name) && token.name !== "required-locale" && token.name !== "expect-recipe")
       throw new UsageError("Repeated option.");
     seen.add(token.name);
   }
@@ -74,6 +83,12 @@ function parse(args: string[]) {
   }
   if (seen.has("allow-merged-namespace-dependencies") && kind !== "datapack")
     throw new UsageError("--allow-merged-namespace-dependencies requires a datapack.");
+  const expectations = values["expect-recipe"];
+  if (expectations && kind !== "datapack")
+    throw new UsageError("--expect-recipe requires a datapack.");
+  const limits = parseResourcepackProjectLimits((name) => values[name]);
+  if (Object.keys(limits).length && kind !== "resourcepack" && kind !== "assets")
+    throw new UsageError("Resource pack limits require resourcepack or assets.");
   if (seen.has("target-java") && kind !== "velocity-jar")
     throw new UsageError("--target-java requires velocity-jar.");
   if (referenceLocale !== undefined || requiredLocales) {
@@ -101,6 +116,9 @@ function parse(args: string[]) {
               kind,
               path,
               version,
+              ...(expectations
+                ? { expectedRecipeResults: expectations.map(parseRecipeExpectation) }
+                : {}),
               allowMergedNamespaceDependencies:
                 values["allow-merged-namespace-dependencies"] ?? false,
             }
@@ -108,6 +126,7 @@ function parse(args: string[]) {
               kind,
               path,
               version,
+              limits,
               ...(referenceLocale ? { referenceLocale } : {}),
               ...(requiredLocales ? { requiredLocales } : {}),
             };

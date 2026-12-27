@@ -611,13 +611,24 @@ const resourcepackProject = validateResourcepackProject({
     },
   ],
 });
+// Set limits.maxTextContentCharacters, maxContentNodes or maxModelGraphOperations
+// independently to change a resource pack's aggregate budgets.
 // Root pack.mcmeta is optional for partial inputs; its absence keeps validationComplete false.
 // Supplied metadata uses the version-aware file schema. Blockstate variants/multipart targets
 // join the existing model/texture graph; conditions and rendered state coverage are not checked.
 // validationIncompleteReasons and unsupportedReferenceKinds expose remaining coverage gaps.
 const datapackProject = validateDatapackProject({
   version: "26.2",
+  expectedRecipeResults: [{ recipe: "example:arrows", item: "minecraft:spectral_arrow", count: 4 }],
   files: [
+    {
+      path: "data/example/recipe/arrows.json",
+      content: {
+        type: "minecraft:crafting_shapeless",
+        ingredients: ["minecraft:arrow", "minecraft:glowstone_dust"],
+        result: { id: "minecraft:spectral_arrow", count: 4 },
+      },
+    },
     {
       path: "pack.mcmeta",
       content: { pack: { pack_format: 107, description: "Example" } },

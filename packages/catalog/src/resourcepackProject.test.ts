@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getVersionDetail, validateResourcepackProject } from "./index.js";
+import {
+  defaultResourcepackProjectValidationLimits,
+  getVersionDetail,
+  resolveResourcepackProjectValidationLimits,
+  validateResourcepackProject,
+} from "./index.js";
 
 const version = "1.21";
 const packMetadata = {
@@ -396,6 +401,60 @@ describe("resourcepack metadata and blockstate coverage", () => {
         files: [packMetadata, { path: blockstate, content: "{" }],
       }),
     ).toMatchObject({ valid: false, blockstateFiles: 1 });
+  });
+
+  it("uses explicit aggregate budgets without lifting unrelated resource limits", () => {
+    const defaults = defaultResourcepackProjectValidationLimits;
+    expect(resolveResourcepackProjectValidationLimits(undefined)).toEqual(defaults);
+    const limits = {
+      maxTextContentCharacters: 37_000_000,
+      maxContentNodes: 2_300_000,
+      maxModelGraphOperations: 4_500_000,
+    };
+    expect(
+      resolveResourcepackProjectValidationLimits({
+        ...limits,
+        maxBinaryContentBytes: defaults.maxBinaryContentBytes + 1,
+      }),
+    ).toEqual({ ...defaults, ...limits });
+  });
+
+  it("checks references beyond the default text budget and honors lower limits", () => {
+    // Reuse one chunk so this fixture does not allocate a multi-megabyte string.
+    const padding = Array<string>(1_024).fill("x".repeat(16 * 1_024));
+    const files = [
+      packMetadata,
+      {
+        path: blockstate,
+        content: { padding, variants: { "": { model: "example:block/missing" } } },
+      },
+    ];
+    expect(validateResourcepackProject({ version, files })).toMatchObject({
+      processedFiles: 0,
+      exceededLimits: ["maxTextContentCharacters"],
+    });
+    expect(
+      validateResourcepackProject({
+        version,
+        files,
+        limits: { maxTextContentCharacters: 18_000_000 },
+      }),
+    ).toMatchObject({
+      processedFiles: 2,
+      exceededLimits: [],
+      valid: false,
+      diagnostics: [{ code: "missing-blockstate-model" }],
+    });
+    const limits = {
+      maxTextContentCharacters: 256,
+      maxContentNodes: 2_048,
+      maxModelGraphOperations: 32,
+    };
+    expect(validateResourcepackProject({ version, files, limits })).toMatchObject({
+      appliedLimits: limits,
+      processedFiles: 0,
+      exceededLimits: ["maxTextContentCharacters"],
+    });
   });
 
   it("bounds raw mcmeta parsing and graph work before schema or reference processing", () => {

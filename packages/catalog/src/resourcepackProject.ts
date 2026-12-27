@@ -217,24 +217,27 @@ function boundedDiagnosticValue(value: string, maxLength: number): string {
 export function resolveResourcepackProjectValidationLimits(
   limits: Partial<ResourcepackProjectValidationLimits> | undefined,
 ): ResourcepackProjectValidationLimits {
-  const resolve = (name: ResourcepackProjectValidationLimitName): number => {
-    const fallback = defaultResourcepackProjectValidationLimits[name];
+  const resolve = (
+    name: ResourcepackProjectValidationLimitName,
+    maximum = defaultResourcepackProjectValidationLimits[name],
+  ): number => {
     const requested = limits?.[name];
     return typeof requested === "number" && Number.isFinite(requested) && requested >= 1
-      ? Math.min(Math.floor(requested), fallback)
-      : fallback;
+      ? Math.min(Math.floor(requested), maximum)
+      : defaultResourcepackProjectValidationLimits[name];
   };
   return {
     maxFiles: resolve("maxFiles"),
     maxPathLength: resolve("maxPathLength"),
-    maxTextContentCharacters: resolve("maxTextContentCharacters"),
-    maxContentNodes: resolve("maxContentNodes"),
+    // Local callers can set these aggregate budgets to fit the supplied project.
+    maxTextContentCharacters: resolve("maxTextContentCharacters", Number.MAX_SAFE_INTEGER),
+    maxContentNodes: resolve("maxContentNodes", Number.MAX_SAFE_INTEGER),
     maxContentDepth: resolve("maxContentDepth"),
     maxBinaryContentBytes: resolve("maxBinaryContentBytes"),
     maxSoundHeaderBytes: resolve("maxSoundHeaderBytes"),
     maxSoundEvents: resolve("maxSoundEvents"),
     maxSoundEntries: resolve("maxSoundEntries"),
-    maxModelGraphOperations: resolve("maxModelGraphOperations"),
+    maxModelGraphOperations: resolve("maxModelGraphOperations", Number.MAX_SAFE_INTEGER),
     maxDiagnosticTextLength: resolve("maxDiagnosticTextLength"),
   };
 }

@@ -1,8 +1,11 @@
 import { basename, resolve } from "node:path";
 import {
+  type DatapackRecipeExpectation,
   defaultFabricModValidationLimits,
   listCliCommands,
   paperPluginJarValidationLimits,
+  type ResourcepackProjectValidationLimits,
+  resolveResourcepackProjectValidationLimits,
   resolveVersion,
   validateDatapackProject,
   validateFabricModJar,
@@ -27,13 +30,20 @@ import { lintSkill } from "./skill.js";
 export { lintSkill, type SkillDiagnostic, type SkillInput } from "./skill.js";
 
 export type LintTarget =
-  | { kind: "datapack"; path: string; version: string; allowMergedNamespaceDependencies?: boolean }
+  | {
+      kind: "datapack";
+      path: string;
+      version: string;
+      allowMergedNamespaceDependencies?: boolean;
+      expectedRecipeResults?: DatapackRecipeExpectation[];
+    }
   | {
       kind: "resourcepack" | "assets";
       path: string;
       version: string;
       referenceLocale?: string;
       requiredLocales?: string[];
+      limits?: Partial<ResourcepackProjectValidationLimits>;
     }
   | { kind: "velocity-jar"; path: string; targetJava?: number }
   | { kind: "paper-jar" | "fabric-jar" | "mixin" | "server-properties"; path: string }
@@ -128,15 +138,28 @@ function lintPack(target: Extract<LintTarget, { version: string }>): LintReport 
   const files =
     target.kind === "datapack"
       ? readDatapackProjectFiles(target.path, undefined, {}, rootEntries)
-      : readResourcepackProjectFiles(target.path, undefined, undefined, rootEntries);
+      : readResourcepackProjectFiles(
+          target.path,
+          resolveResourcepackProjectValidationLimits(target.limits),
+          undefined,
+          rootEntries,
+        );
   const result =
     target.kind === "datapack"
       ? validateDatapackProject({
           files,
           version,
           assumeLocalNamespacesComplete: !target.allowMergedNamespaceDependencies,
+          ...(target.expectedRecipeResults !== undefined
+            ? { expectedRecipeResults: target.expectedRecipeResults }
+            : {}),
         })
-      : validateResourcepackProject({ files, version, embeddedAssets: embedded });
+      : validateResourcepackProject({
+          files,
+          version,
+          embeddedAssets: embedded,
+          ...(target.limits ? { limits: target.limits } : {}),
+        });
 
   const diagnostics: LintDiagnostic[] = [...result.diagnostics];
   const findings = {

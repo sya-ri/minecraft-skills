@@ -2599,6 +2599,38 @@ describe("MCP tools", () => {
     expect(mergedNamespace.content[0]?.text).toContain('"external-reference"');
   });
 
+  it("checks fixed recipe results through the datapack tool and rejects invalid expectations", async () => {
+    const name = "validate_datapack_project";
+    const tool = tools.find((candidate) => candidate.name === name);
+    expect(tool?.inputSchema.properties.expectedRecipeResults).toMatchObject({
+      type: "array",
+      maxItems: defaultDatapackProjectValidationLimits.maxFiles,
+      items: { required: ["recipe", "item", "count"], additionalProperties: false },
+    });
+    const files = [
+      { path: "pack.mcmeta", content: { pack: { pack_format: 48, description: "test" } } },
+      {
+        path: "data/demo/recipe/arrows.json",
+        content: {
+          type: "minecraft:crafting_shapeless",
+          ingredients: [{ item: "minecraft:arrow" }],
+          result: { id: "minecraft:spectral_arrow", count: 4 },
+        },
+      },
+    ];
+    const check = (count: unknown) =>
+      callMinecraftSkillsTool(name, {
+        version: "1.21",
+        files,
+        expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count }],
+      });
+    expect((await check(4)).content[0]?.text).toContain('"valid": true');
+    const mismatch = await check(1);
+    expect(mismatch.isError).toBeUndefined();
+    expect(mismatch.content[0]?.text).toContain("recipe-result-mismatch");
+    expect((await check("4")).isError).toBe(true);
+  });
+
   it("publishes and enforces bounded datapack project requests", async () => {
     const tool = tools.find((candidate) => candidate.name === "validate_datapack_project");
     const files = tool?.inputSchema.properties.files as

@@ -357,6 +357,13 @@ another pack or mod may merge resources into the same namespace. Those unresolve
 JSON without version-compatible schema coverage, dynamic macro commands, pack overlays, and
 unsupported graph kinds are returned as explicit completeness gaps.
 
+To check a fixed recipe output, include the recipe file and supply
+`expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count: 4 }]`.
+Use one entry per recipe ID. A different item or count yields `recipe-result-mismatch`.
+A missing recipe, dynamic output, unsupported serializer or unresolved pack overlay yields
+`recipe-result-unverified`.
+Both fail the check. Ingredients and in-game crafting still need separate verification.
+
 `inspect_java_targets` accepts `classes` containing extracted `.class` entry `path`, `majorVersion`
 and `minorVersion` fields, required `classEntriesComplete` and `multiRelease` claims, and an explicit
 `targetJavaRelease` from 8 through 26. Unknown version pairs and the manifest setting use `null`.

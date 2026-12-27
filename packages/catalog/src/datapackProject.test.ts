@@ -10,6 +10,187 @@ const packMetadata = {
   content: { pack: { pack_format: 48, description: "Datapack project validation fixture" } },
 };
 
+describe("datapack recipe output expectations", () => {
+  const path = "data/example/recipe/tools/arrows.json";
+  const expected = { recipe: "example:tools/arrows", item: "minecraft:spectral_arrow", count: 4 };
+  const recipe = {
+    type: "minecraft:crafting_shaped",
+    pattern: ["AA"],
+    key: { A: { item: "minecraft:arrow" } },
+    result: { id: expected.item, count: 4 },
+  };
+
+  it.each([
+    ["minecraft:dirt", 4],
+    ["minecraft:spectral_arrow", 3],
+  ] as const)("rejects an unexpected output of %s x%d only when requested", (id, count) => {
+    const content = JSON.stringify({ ...recipe, result: { id, count } });
+    const input = { version: "1.21", files: [packMetadata, { path, content }] };
+    expect(validateDatapackProject(input).valid).toBe(true);
+    const result = validateDatapackProject({ ...input, expectedRecipeResults: [expected] });
+    expect(result.valid).toBe(false);
+    expect(result.invalidContentFiles).toBe(1);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "recipe-result-mismatch",
+        path,
+        reference: expected.recipe,
+        source: "$.result",
+        message: `Expected ${expected.item} x4, got ${id} x${count}.`,
+      }),
+    );
+  });
+
+  it.each([
+    ["1.20.4", 26, "crafting_shaped", { item: "spectral_arrow", count: 4 }, undefined, 4],
+    ["1.20.4", 26, "stonecutting", "spectral_arrow", 4, 4],
+    ["1.20.4", 26, "smelting", "spectral_arrow", undefined, 1],
+    ["1.20.5", 41, "crafting_shaped", { id: "spectral_arrow", count: 4 }, undefined, 4],
+    ["1.21", 48, "crafting_shaped", { id: "spectral_arrow" }, undefined, 1],
+    ["26.2", 107, "crafting_shapeless", { id: expected.item, count: 4 }, undefined, 4],
+  ] as const)("checks Java %s (format %d) %s output", (version, format, type, output, rootCount, count) => {
+    const directory = format >= 48 ? "recipe" : "recipes";
+    const result = validateDatapackProject({
+      version,
+      files: [
+        { path: "pack.mcmeta", content: { pack: { pack_format: format, description: "test" } } },
+        {
+          path: `data/example/${directory}/tools/arrows.json`,
+          content: {
+            type: `minecraft:${type}`,
+            result: output,
+            ...(rootCount === undefined ? {} : { count: rootCount }),
+          },
+        },
+      ],
+      expectedRecipeResults: [{ ...expected, count }],
+    });
+    expect(result.valid).toBe(true);
+    expect(result.validationIncompleteReasons).toContain("unsupported-reference-kind");
+  });
+
+  it.each([
+    { path, content: { ...recipe, type: "example:custom" } },
+    { path, content: { ...recipe, result: {} } },
+    { path, content: { ...recipe, result: { item: expected.item, count: 4 } } },
+    { path, content: { ...recipe, result: { id: expected.item, count: null } } },
+    { path },
+    { path: "data/example/recipe/other.json", content: recipe },
+  ])("fails an unverifiable expectation for $path (case %#)", (file) => {
+    const result = validateDatapackProject({
+      version: "1.21",
+      files: [packMetadata, file],
+      expectedRecipeResults: [expected],
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ path, code: "recipe-result-unverified", severity: "error" }),
+    );
+  });
+
+  it("does not treat a root recipe as authoritative when an overlay may override it", () => {
+    const input = {
+      version: "1.21",
+      files: [
+        {
+          ...packMetadata,
+          content: {
+            ...packMetadata.content,
+            overlays: { entries: [{ directory: "overlay", formats: 48 }] },
+          },
+        },
+        { path, content: recipe },
+        {
+          path: `overlay/${path}`,
+          content: { ...recipe, result: { id: expected.item, count: 8 } },
+        },
+      ],
+    };
+    expect(validateDatapackProject(input)).toMatchObject({
+      valid: true,
+      validationComplete: false,
+    });
+    const result = validateDatapackProject({ ...input, expectedRecipeResults: [expected] });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "recipe-result-unverified",
+        path: "pack.mcmeta",
+        reference: expected.recipe,
+        source: "$.overlays.entries",
+      }),
+    );
+  });
+
+  it("does not confirm a transmute result that depends on the input stack", () => {
+    const result = validateDatapackProject({
+      version: "26.3",
+      files: [
+        { path: "pack.mcmeta", content: { pack: { pack_format: 121, description: "test" } } },
+        {
+          path,
+          content: {
+            type: "minecraft:crafting_transmute",
+            add_material_count_to_result: true,
+            result: recipe.result,
+          },
+        },
+      ],
+      expectedRecipeResults: [expected],
+    });
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ path, code: "recipe-result-unverified", severity: "error" }),
+    );
+  });
+
+  it("counts all failed expectations even when only one diagnostic is retained", () => {
+    const result = validateDatapackProject({
+      version: "1.21",
+      limit: 1,
+      limits: { maxDiagnosticTextLength: 32 },
+      files: [packMetadata, { path, content: recipe }],
+      expectedRecipeResults: [
+        { ...expected, count: 1 },
+        { ...expected, recipe: "example:absent" },
+      ],
+    });
+    expect(result.valid).toBe(false);
+    expect(result.errorCount).toBe(2);
+    expect(result.invalidContentFiles).toBe(1);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]?.message.length).toBeLessThanOrEqual(32);
+    expect(result.truncated).toBe(true);
+  });
+
+  it("rejects malformed, oversized or duplicate expectations before comparison", () => {
+    for (const invalid of [
+      null,
+      [null],
+      [{ ...expected, extra: 1 }],
+      [{ ...expected, count: "1" }],
+      [{ ...expected, count: 0 }],
+      [{ ...expected, count: 1.5 }],
+      [{ ...expected, item: "a".repeat(defaultDatapackProjectValidationLimits.maxPathLength + 1) }],
+      [{ ...expected, recipe: "..:invalid" }],
+      [{ ...expected, item: "minecraft:../invalid" }],
+      [{ ...expected, recipe: "invalid id" }],
+      [
+        { ...expected, recipe: "arrows" },
+        { ...expected, recipe: "minecraft:arrows" },
+      ],
+      Array(defaultDatapackProjectValidationLimits.maxFiles + 1),
+    ]) {
+      expect(() =>
+        validateDatapackProject({
+          version: "1.21",
+          files: [],
+          expectedRecipeResults: invalid as never,
+        }),
+      ).toThrow(/expectedRecipeResults/);
+    }
+  });
+});
+
 describe("datapack project validation", () => {
   it("validates local functions, tags, registry entries, and advancement parents", () => {
     const result = validateDatapackProject({

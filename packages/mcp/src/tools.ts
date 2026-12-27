@@ -17,6 +17,7 @@ import {
   compareRegistryEntries,
   compareVanillaPaths,
   compareVersions,
+  type DatapackRecipeExpectation,
   type DatapackSchemaComparisonOptions,
   type DatapackSchemaSearchOptions,
   type DatapackTagPack,
@@ -1545,7 +1546,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "validate_datapack_project",
     description:
-      "Validate a complete datapack project's safe and version-correct paths, pack.mcmeta, command-position function calls, function and registry tags, advancement parents, local cycles, and bounded reference evidence. Optional merged-namespace dependencies, pack overlays, schema-unavailable JSON, macro commands, and unsupported graph kinds are reported as incomplete instead of guessed.",
+      "Check datapack paths, metadata, function calls, tags, advancement parents and local cycles. Supply expectedRecipeResults to check fixed output items and counts. Merged namespaces, overlays, missing schemas, macros and unsupported references can leave coverage incomplete.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1556,6 +1557,30 @@ export const tools: ToolDefinition[] = [
           default: true,
           description:
             "Treat unresolved references in submitted namespaces and unresolved minecraft references as hard missing errors. Set false when another pack or mod may merge resources into those namespaces.",
+        },
+        expectedRecipeResults: {
+          type: "array",
+          description:
+            "One expectation per recipe ID. Missing, dynamic or unsupported results and unresolved overlays fail the check.",
+          maxItems: defaultDatapackProjectValidationLimits.maxFiles,
+          items: {
+            type: "object",
+            properties: {
+              recipe: {
+                type: "string",
+                minLength: 1,
+                maxLength: defaultDatapackProjectValidationLimits.maxPathLength,
+              },
+              item: {
+                type: "string",
+                minLength: 1,
+                maxLength: defaultDatapackProjectValidationLimits.maxPathLength,
+              },
+              count: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+            },
+            required: ["recipe", "item", "count"],
+            additionalProperties: false,
+          },
         },
         files: {
           type: "array",
@@ -4489,6 +4514,9 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
           edition,
           version: typeof args.version === "string" ? args.version : "latest",
           files,
+          ...(args.expectedRecipeResults !== undefined
+            ? { expectedRecipeResults: args.expectedRecipeResults as DatapackRecipeExpectation[] }
+            : {}),
           ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
           ...(typeof args.assumeLocalNamespacesComplete === "boolean"
             ? { assumeLocalNamespacesComplete: args.assumeLocalNamespacesComplete }

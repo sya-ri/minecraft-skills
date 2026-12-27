@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
   and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
 - Project checks now cover command names, recognized asset JSON, embedded dependencies
   and paired texture metadata.
+- Datapack project checks can compare requested recipe outputs with declared items and counts.
+  Use `--expect-recipe` in either CLI or `expectedRecipeResults` in the API and MCP.
+- Local resource pack checks accept separate limits for total text, content nodes and model
+  graph operations. The defaults stay the same.
 
 ### Changed
 
@@ -30,6 +34,8 @@ All notable changes to this project are documented here.
 - The skill linter checks local Markdown paths next to Unicode punctuation and matches whole
   CLI command names. It recognizes registered MCP tools while allowing CLI arguments and paths.
 - Chat and general log messages no longer count as evidence of installed mods or loader versions.
+  Fabric startup lines with parenthesized logger names retain their version evidence.
+- Scenario search favors whole terms while preserving substring matches and punctuated IDs.
 - Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
   Pack syntax errors omit parser excerpts that could contain file contents.
 - The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer
