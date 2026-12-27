@@ -166,7 +166,7 @@ describe("standalone lint", () => {
   });
 
   it("applies the larger text budget to both reading and checking local assets", () => {
-    put("assets/demo/lang/en_us.json", "{}" + " ".repeat(16 * 1_024 * 1_024));
+    put("assets/demo/lang/en_us.json", "{}".padEnd(16 * 1_024 * 1_024 + 1));
     const args = ["assets", root, "--version", "1.21"];
     expect(run(...args).code).toBe(2);
     expect(run(...args, "--max-text-bytes", "1.5").stderr).toContain("--max-text-bytes");

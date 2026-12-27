@@ -515,8 +515,17 @@ function isIpv6Address(value: string): boolean {
 
 function isExplicitPlatformVersionContext(value: string, offset: number): boolean {
   const prefix = value.slice(Math.max(0, offset - 96), offset);
-  return /^(?:Minecraft Version:|Loading Minecraft|Starting (?:integrated )?minecraft server version|(?:\[bootstrap\] )?This server is running Paper version|Booting up Velocity|(?:Loading Minecraft\s+\S+\s+with )?(?:Fabric|Quilt) Loader(?: version)?\s*[: ]|NeoForge(?: version)?\s*[: ]|Forge Mod Loader(?: version)?\s*[: ])\s*$/i.test(
-    evidenceMessage(prefix, parseLogEvent(prefix)).trimStart(),
+  const message = evidenceMessage(prefix, parseLogEvent(prefix)).trimStart();
+  if (
+    /^(?:Minecraft Version:|Loading Minecraft|Starting (?:integrated )?minecraft server version|(?:\[bootstrap\] )?This server is running Paper version|Booting up Velocity)\s*$/i.test(
+      message,
+    )
+  ) {
+    return true;
+  }
+  // Match the same colon or whitespace separators as collectPlatforms.
+  return /^(?:(?:Loading Minecraft\s+\S+\s+with )?(?:Fabric|Quilt) Loader|NeoForge|Forge Mod Loader)(?: version)?(?:\s*:\s*|\s+)$/i.test(
+    message,
   );
 }
 

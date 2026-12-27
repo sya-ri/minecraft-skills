@@ -173,7 +173,7 @@ import {
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
-  parseRecipeExpectation,
+  parseRecipeExpectations,
   parseResourcepackProjectLimits,
   readBoundedArchiveFile,
   readBoundedPngFile,
@@ -2297,9 +2297,7 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       const result = validateDatapackProject({
         edition,
         version,
-        expectedRecipeResults: readRepeatedOption(args, "--expect-recipe").map(
-          parseRecipeExpectation,
-        ),
+        expectedRecipeResults: parseRecipeExpectations(readRepeatedOption(args, "--expect-recipe")),
         files: readDatapackProjectFiles(directory),
         limit: Number(readOption(args, "--limit", "100")),
         assumeLocalNamespacesComplete: !args.includes("--allow-merged-namespace-dependencies"),

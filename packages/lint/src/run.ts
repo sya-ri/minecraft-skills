@@ -5,7 +5,7 @@ import {
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
-  parseRecipeExpectation,
+  parseRecipeExpectations,
   parseResourcepackProjectLimits,
   resourcepackProjectLimitOptions,
   UsageError,
@@ -117,7 +117,7 @@ function parse(args: string[]) {
               path,
               version,
               ...(expectations
-                ? { expectedRecipeResults: expectations.map(parseRecipeExpectation) }
+                ? { expectedRecipeResults: parseRecipeExpectations(expectations) }
                 : {}),
               allowMergedNamespaceDependencies:
                 values["allow-merged-namespace-dependencies"] ?? false,

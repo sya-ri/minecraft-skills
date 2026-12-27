@@ -200,6 +200,27 @@ describe("Minecraft log analysis", () => {
     ]);
   });
 
+  it("keeps four-part loader versions across separators while redacting nearby addresses", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:00:00] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5.1",
+        "Quilt Loader\t0.29.1.2",
+        "NeoForge version   :   21.1.2.3",
+        "Forge Mod Loader version 52.0.1.2",
+        "[12:00:01] [main/INFO] (CHAT) Fabric Loader 203.0.113.40",
+        "[12:00:02] [main/INFO]: NeoForge version   peer=203.0.113.41",
+      ].join("\n"),
+    });
+    expect(result.platforms.map(({ version }) => version)).toEqual([
+      "26.3",
+      "0.19.5.1",
+      "0.29.1.2",
+      "21.1.2.3",
+      "52.0.1.2",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("203.0.113.");
+  });
+
   it("extracts Paper-style events and explicit exception causes without assigning blame", () => {
     const result = analyzeMinecraftLog({
       text: [

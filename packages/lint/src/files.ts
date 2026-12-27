@@ -18,21 +18,23 @@ export { readBoundedServerProperties } from "./serverPropertiesFile.js";
 // Only use fixed messages here. CLI arguments can contain paths or private values.
 export class UsageError extends Error {}
 
-export function parseRecipeExpectation(value: string): DatapackRecipeExpectation {
-  const [recipe, result, extra] = value.split("=");
-  const [item, count, trailing] = (result ?? "").split(",");
-  if (
-    !recipe ||
-    !item ||
-    !count ||
-    extra !== undefined ||
-    trailing !== undefined ||
-    !/^[1-9]\d*$/.test(count) ||
-    !Number.isSafeInteger(Number(count))
-  ) {
-    throw new UsageError("--expect-recipe requires <recipe>=<item>,<positive-count>.");
-  }
-  return { recipe, item, count: Number(count) };
+export function parseRecipeExpectations(values: readonly string[]): DatapackRecipeExpectation[] {
+  return values.map((value) => {
+    const [recipe, result, extra] = value.split("=");
+    const [item, count, trailing] = (result ?? "").split(",");
+    if (
+      !recipe ||
+      !item ||
+      !count ||
+      extra !== undefined ||
+      trailing !== undefined ||
+      !/^[1-9]\d*$/.test(count) ||
+      !Number.isSafeInteger(Number(count))
+    ) {
+      throw new UsageError("--expect-recipe requires <recipe>=<item>,<positive-count>.");
+    }
+    return { recipe, item, count: Number(count) };
+  });
 }
 
 export const resourcepackProjectLimitOptions = {
