@@ -108,11 +108,15 @@ do not read files. Run the CLI validator on a local JAR or supply descriptor and
 The target determines the check. An optional task is only a label and can be in any language.
 An unknown target or conflicting domain is an error.
 
-Without a target, a descriptor such as `plugin.yml` or `fabric.mod.json` can identify the check.
+Without a target, keep the exact descriptor filename or MCP tool name in the original request.
+For example, `src/main/resources/plugin.yml` and `validate_paper_plugin_jar` both identify
+the Paper check, even inside a sentence. No particular verb or translation is required.
+Search ignores web URLs and longer filenames such as `plugin.yml.bak` when matching descriptors.
+
 A bare JAR filename cannot identify its platform, and `pack.mcmeta` is shared by both pack types.
-Supply the target or an applicable domain to disambiguate. For free-text discovery, use short
-catalog terms in English. Preserve exact identifiers, paths, project titles and content literals,
-and answer in the user's requested language.
+Supply the target or an applicable domain to disambiguate. Prose alone can be ambiguous. If a
+broad search misses, retry with concise English catalog terms. Preserve exact identifiers, paths,
+project titles and content literals, and answer in the user's requested language.
 
 ### `minecraft-skills minecraft`
 

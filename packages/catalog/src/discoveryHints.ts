@@ -1,165 +1,146 @@
-// Compatibility hints for free-text discovery. Keep these separate from the
-// validator registry. Neither a selected target nor lint depends on these terms.
+import { discoveryVocabulary } from "./discoveryVocabulary.js";
 import type { DomainIdData } from "./schemas.js";
-import type { ValidationTarget } from "./validationLookups.js";
+import { scanValidationIdentifiers, type ValidationTarget } from "./validationLookups.js";
 
-export function mentionsModrinthCompatibility(text: string): boolean {
-  return (
-    /\b(modrinth|mods?|modpacks?)\b/.test(text) &&
-    /\b(compatibility|compatible|common versions?|same versions?|together|work with)\b|互換|共通.*バージョン|一緒に使/.test(
-      text,
-    )
-  );
+export function normalizeSearchText(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
-export function mentionsPackMigration(text: string): boolean {
-  return (
-    /\b(migrat(?:e|es|ed|ing|ion)?|upgrad(?:e|es|ed|ing)|port(?:s|ed|ing)?|version|pack format)\b|移行|アップグレード|バージョン/.test(
-      text,
-    ) ||
-    (/\bfrom\b/.test(text) && /\bto\b/.test(text))
-  );
+// Preserve technical punctuation until filenames are identified. Word boundaries
+// also occur without spaces, for example between a filename and a particle.
+let segmenter: Intl.Segmenter | undefined;
+export function separateWords(value: string): string {
+  if (/^\p{ASCII}*$/u.test(value)) return value;
+  segmenter ??= new Intl.Segmenter("und", { granularity: "word" });
+  let result = "";
+  let word = false;
+  for (const { segment, isWordLike } of segmenter.segment(value)) {
+    if (word && isWordLike) result += " ";
+    result += segment;
+    word = Boolean(isWordLike);
+  }
+  return result;
 }
 
-export function mentionsPaperPlugin(text: string): boolean {
-  return /\bpaper plugins?\b|\bpaper\s*(?:の)?プラグイン/.test(text);
+type Hint = keyof typeof discoveryVocabulary;
+const phrases = new Map<Hint, string[]>();
+
+// Tokenize aliases the same way as the query. Explicit targets and standalone
+// descriptors do not need the optional prose vocabulary.
+function queryTerms(normalized: string) {
+  const words = ` ${normalized} `;
+  const has = (...values: string[]) => values.some((value) => words.includes(` ${value} `));
+  function hint(key: Hint): boolean {
+    if (!normalized) return false;
+    let terms = phrases.get(key);
+    if (!terms) {
+      terms = discoveryVocabulary[key].map((term) => normalizeSearchText(separateWords(term)));
+      phrases.set(key, terms);
+    }
+    return has(...terms);
+  }
+  return { has, hint };
 }
 
-export function mentionsDatapack(text: string): boolean {
-  return /\bdata ?packs?\b|データパック/.test(text);
-}
+type Terms = ReturnType<typeof queryTerms>;
 
-export function mentionsResourcepack(text: string): boolean {
-  return /\bresource ?packs?\b|リソースパック|リソパ/.test(text);
-}
-
-function mentionsServerProperties(query: string, text: string, check: boolean): boolean {
-  if (text === "server properties") return true;
-  if (!check && !/\b(parse|review)\b/.test(text)) return false;
-  if (/\bserver properties\b|サーバー?の?プロパティ/.test(text)) return true;
-  if (/サーバー?のresource-pack\b/i.test(query)) return true;
-  return (
-    /\b(enable-rcon|online-mode|query\.port|rcon\.(?:password|port)|resource-pack-(?:sha1|id|prompt)|server-port)\b/i.test(
-      query,
-    ) && /\b(config|configuration|properties|server)\b|サーバ|設定/.test(text)
-  );
-}
-
-function mentionsAccessList(text: string, check: boolean): boolean {
-  const file = text.match(/\b(whitelist json|ops json|banned players json|banned ips json)\b/);
-  if (file) return check || file[0] === text;
-  return (
-    check &&
-    /\b(server access list|server allowlist|server whitelist|server operator list|minecraft operator list|player ban list|ip ban list|whitelist file|server ban list file)\b|ホワイトリストの?ファイル/.test(
-      text,
-    )
-  );
-}
-
-// Use the original query for literal filenames. Never substitute task text for paths or binary inputs.
-export function inferValidationTargets(
-  query: string,
-  text: string,
+function addPackTargets(
+  targets: Set<ValidationTarget>,
+  { has, hint }: Terms,
+  server: boolean,
   domain?: DomainIdData,
-): ValidationTarget[] {
-  const results: ValidationTarget[] = [];
-  const check =
-    /\b(?:check(?:s|ing|ed)?|inspect|lint|audit|verif(?:y|ies|ied|ying|ication)|validat(?:e|es|ed|ing|ion|or)|diagnose|preflight)\b|検査|検証|確認|チェック|診断|監査|バリデーション/.test(
-      text,
-    );
-  const referenceProblem =
-    /\b(?:missing|broken|unresolved|cycles?)\b|参照切れ|循環参照|参照漏れ/.test(text);
-  // A file mention can also be a request for documentation, API or vanilla data.
-  const research =
-    /\b(?:vanilla|commands?|api|how to|pack status)\b|バニラ|コマンド|書き方|適用結果|適用状況/.test(
-      text,
-    );
-  const packFact = /\b(?:pack format|version|support)\b|バージョン|対応版/.test(text);
-  const packEvidence =
-    /\b(?:project|directory|files?|references?|pack mcmeta)\b|プロジェクト|ファイル|参照/.test(
-      text,
-    );
-  const packCheck = referenceProblem || (check && !research && (!packFact || packEvidence));
+) {
+  const packCheck =
+    hint("referenceProblem") ||
+    (hint("check") &&
+      !hint("research") &&
+      (!(hint("version") || has("support")) ||
+        hint("file") ||
+        hint("project") ||
+        hint("reference")));
+  if (!packCheck || domain === "paper-plugin") return;
+
   const data =
-    mentionsDatapack(text) || /\b(mcfunction|function tags?|advancement parent)\b/.test(text);
-  const serverProperties = mentionsServerProperties(query, text, check);
-  const resource = mentionsResourcepack(
-    serverProperties
-      ? text.replace(/\bresource pack(?: (?:sha1|id|prompt|property))?\b/g, "")
-      : text,
-  );
-  // pack.mcmeta exists in both pack kinds. A caller-supplied domain resolves the ambiguity.
-  const scopedPack =
-    !data && !resource && /\b(pack mcmeta|pack|project|directory)\b|パック|プロジェクト/.test(text);
-  if (
-    packCheck &&
-    (!domain || domain === "datapack") &&
-    (data || (domain === "datapack" && scopedPack))
-  ) {
-    results.push("datapack");
-  }
-  const assetCheck =
-    packCheck &&
-    (resource || (domain === "resourcepack" && !data)) &&
-    (!domain || domain === "resourcepack");
-  const translations = /\b(?:translations?|locales?|lang)\b|翻訳|言語ファイル/.test(text);
-  const png =
-    /\bpng\b/.test(text) && !/\b(?:png mcmeta|references?|missing)\b|参照|欠落/.test(text);
-  if (assetCheck && translations) {
-    results.push("translations");
-  }
-  if (assetCheck && png) {
-    const alpha = /\b(?:alpha|transparent|transparency)\b|透過|透明|アルファ/.test(text);
-    results.push(alpha ? "png-alpha" : "png");
-  }
-  if (assetCheck && !translations && !png && (resource || scopedPack)) {
-    results.push("resourcepack");
-  }
-  const artifact =
-    /\b(?:jars?|artifacts?|descriptors?|(?:plugin|mod) metadata|classfile|entrypoint)\b|成果物|記述子/.test(
-      text,
-    );
-  const paperPlugin =
-    /\b(?:paper|bukkit|spigot)\b/.test(text) && /\bplugins?\b|プラグイン/.test(text);
+    hint("datapack") || has("mcfunction", "function tag", "function tags", "advancement parent");
+  const resource = hint("resourcepack") && !server;
+  const scopedPack = !data && !resource && (hint("pack") || hint("project"));
+  if ((!domain && data) || (domain === "datapack" && (data || scopedPack))) targets.add("datapack");
+
+  if (domain === "datapack" || !(resource || (domain === "resourcepack" && !data))) return;
+  const png = has("png") && !hint("reference") && !hint("missing");
+  if (hint("translations")) targets.add("translations");
+  if (png) targets.add(hint("alpha") ? "png-alpha" : "png");
+  if (!hint("translations") && !png && (resource || scopedPack)) targets.add("resourcepack");
+}
+
+function addArtifactTargets(
+  targets: Set<ValidationTarget>,
+  { has, hint }: Terms,
+  archive: boolean,
+  domain?: DomainIdData,
+) {
+  if (domain && domain !== "paper-plugin") return;
+  const jar = archive || has("jar", "jars");
+  if (!jar && !hint("check")) return;
+
+  const paper = has("paper", "bukkit", "spigot");
   const scopedPaper =
     domain === "paper-plugin" &&
-    !/\b(?:velocity|fabric|forge|neoforge|quilt|bungeecord)\b/.test(text);
+    !has("velocity", "fabric", "forge", "neoforge", "quilt", "bungeecord");
+  if ((jar || hint("artifact")) && ((paper && (jar || hint("plugin"))) || scopedPaper)) {
+    targets.add("paper-jar");
+  }
+  if (domain) return;
+  if (has("fabric") && (jar || hint("artifact"))) targets.add("fabric-jar");
+  if (!has("velocity") || hint("motion") || hint("dependency")) return;
   if (
-    check &&
-    (!domain || domain === "paper-plugin") &&
-    (/(?:^|[^\w.-])(?:paper-)?plugin\.yml\b/i.test(query) ||
-      (artifact && (paperPlugin || scopedPaper)))
+    (jar && !paper) ||
+    hint("velocityPlugin") ||
+    has("velocity artifact", "velocity descriptor", "velocity entrypoint", "velocity classfile")
   ) {
-    results.push("paper-jar");
+    targets.add("velocity-jar");
   }
-  if (domain) return results;
-  if (check && /\bfabric\b/.test(text) && (artifact || /\bfabric mod json\b/.test(text))) {
-    results.push("fabric-jar");
-  }
-  const velocity = text.replace(/\b(?:player|entity|projectile|set|get) velocity\b/g, "");
-  const velocityPlugin = /\bvelocity plugins?\b|\bvelocity\s*の?プラグイン/.test(velocity);
-  const velocityArtifact = /\bvelocity (?:jar|artifact|descriptor|entrypoint|classfile)\b/.test(
-    velocity,
+}
+
+export function discoveryHints(query: string, domain?: DomainIdData) {
+  // A URL may contain words that the segmenter would otherwise split apart.
+  const prose = query.replace(/(?:[a-z][a-z0-9+.-]{0,31}:\/\/|\/\/|www\.)[^\s<>"'`]+/gi, " ");
+  const { targets, archive, text, recognized, serverKey } = scanValidationIdentifiers(
+    separateWords(prose),
+    domain,
   );
-  if (
-    check &&
-    (velocityArtifact ||
-      (velocityPlugin && (artifact || !/\b(?:api|dependency|toolchain)\b|依存/.test(text))))
-  ) {
-    results.push("velocity-jar");
+  const normalized = normalizeSearchText(text);
+  const terms = queryTerms(normalized);
+  const { has, hint } = terms;
+  const context = {
+    standalone: recognized && !normalized,
+    surroundingText: archive ? `${text} jar` : text,
+    datapack: hint("datapack"),
+    resourcepack: hint("resourcepack"),
+    paperPlugin: hint("paperPlugin"),
+    migration: hint("migration") || hint("version") || (has("from") && has("to")),
+    modrinth: has("modrinth", "mod", "mods", "modpack", "modpacks") && hint("compatibility"),
+    targets,
+  };
+
+  // Files in documentation and API requests can be incidental.
+  if (!hint("check") && (hint("author") || has("api"))) {
+    targets.clear();
+    return context;
   }
-  if (
-    check &&
-    /\bmixins?\b/.test(text) &&
-    (/\bmixins? (?:config|configuration|json)\b/.test(text) || /設定|構成/.test(text))
-  ) {
-    results.push("mixin");
-  }
-  if (serverProperties) {
-    results.push("server-properties");
-  }
-  if (mentionsAccessList(text, check)) {
-    results.push("access-list");
-  }
-  return results;
+
+  const server =
+    hint("properties") || targets.has("server-properties") || (serverKey && hint("server"));
+  addPackTargets(targets, terms, server, domain);
+  addArtifactTargets(targets, terms, archive, domain);
+  if (domain) return context;
+  if (hint("check") && hint("mixin")) targets.add("mixin");
+  if (server && (hint("check") || hint("review") || normalized === "server properties"))
+    targets.add("server-properties");
+  if (hint("check") && hint("accessList")) targets.add("access-list");
+  return context;
 }

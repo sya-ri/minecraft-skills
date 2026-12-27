@@ -69,6 +69,108 @@ function checks(cli: string, mcp: string, ...tasks: string[]) {
 }
 
 describe("static validation discovery", () => {
+  it.each(
+    validationTargets,
+  )("recognizes the registered MCP name for %s in a query", (validationTarget) => {
+    const explicit = suggestMinecraftLookups({ version, validationTarget });
+    const task = `🔎「${explicit.suggestedMcpTools?.[0]}」を見て。`;
+    const result = suggestMinecraftLookups({ version, task });
+    expect(result.suggestedTools).toEqual(explicit.suggestedTools);
+    expect(searchAll({ version, query: task, limit: 1 }).results[0]?.lookup).toBe(
+      explicit.suggestedTools[0]?.tool,
+    );
+  });
+
+  // Keep the file constant while varying only its surroundings. These are inputs,
+  // not keywords for the router. The same invariant applies to every descriptor.
+  it.each([
+    ["plugin.yml", "paper-jar"],
+    ["paper-plugin.yml", "paper-jar"],
+    ["velocity-plugin.json", "velocity-jar"],
+    ["fabric.mod.json", "fabric-jar"],
+    ["example.client.mixins.json", "mixin"],
+    ["server.properties", "server-properties"],
+    ["whitelist.json", "access-list"],
+    ["ops.json", "access-list"],
+    ["banned-players.json", "access-list"],
+    ["banned-ips.json", "access-list"],
+  ] as const)("uses %s across scripts, punctuation and wording", (file, validationTarget) => {
+    const direct = suggestMinecraftLookups({ version, validationTarget });
+    for (const task of [
+      `check ${file}`,
+      `${file} を見て`,
+      `この${file}を見て。`,
+      `comprueba ${file}`,
+      `vérifie «${file}»`,
+      `请检查${file}。`,
+      `راجع ${file}،`,
+      `🔎 \`src/main/resources/${file}\``,
+      `「C:\\Program Files\\demo\\${file}」`,
+      `🔎 plugins/inventory/installed/${file}`,
+      `vérifie plugins/inventory/installed/${file}`,
+    ]) {
+      const suggestion = suggestMinecraftLookups({ version, task });
+      expect(suggestion.task).toBe(task);
+      expect(suggestion.suggestedMcpTools, task).toEqual(direct.suggestedMcpTools);
+      expect(suggestion.suggestedTools, task).toEqual(direct.suggestedTools);
+    }
+  });
+
+  it.each([
+    "plugin.yml を見て",
+    "このplugin.ymlを見て",
+    "comprueba plugin.yml",
+    "vérifie plugin.yml",
+    "请检查plugin.yml。",
+  ])("keeps search and suggestions in agreement for %s", (query) => {
+    expect(searchAll({ version, query, limit: 1 }).results[0]?.surface).toBe(
+      "paper-plugin-validator",
+    );
+  });
+
+  it("checks every descriptor once and respects its declared platform", () => {
+    const task = "src/a/plugin.yml + src/b/fabric.mod.json、plugin.yml";
+    const result = suggestMinecraftLookups({ version, task });
+    expect(result.suggestedMcpTools).toEqual(["validate_paper_plugin_jar", "validate_fabric_mod"]);
+    expect(result.suggestedTools).toHaveLength(2);
+    expect(
+      suggestMinecraftLookups({ version, task: "check Velocity plugin.yml" }).suggestedMcpTools,
+    ).toEqual(["validate_paper_plugin_jar"]);
+    expect(
+      suggestMinecraftLookups({ version, task, domain: "paper-plugin" }).suggestedMcpTools,
+    ).toEqual(["validate_paper_plugin_jar"]);
+  });
+
+  it.each([
+    "check plugin.yml.bak",
+    "check my-plugin.yml",
+    "check plugin.yml/child",
+    "inspect server.properties.bak",
+    "check velocity-plugin.json5",
+    "check fabric.mod.json.zip",
+    "verify foo.mixins.json.bak",
+    "check .github/ops.json.example",
+    "verify https://docs.example/plugin.yml",
+    "check https://example.org/mod/velocity-plugin.json?raw=1",
+    "inspect plugin.yml.jar",
+    "check myserver.properties",
+    "verify whitelist.json.gz",
+    "write a guide for plugin.yml",
+    "explain the plugin.yml schema",
+    "verify //docs.example.com/plugin.yml",
+    "verify https://example.org/資料を表示/plugin.yml",
+    "verify x_validate_paper_plugin_jar",
+    "verify validate_paper_plugin_jar_extra",
+    "verify validate_fabric_mod.txt",
+  ])("does not promote an incidental or invalid reference in %s", (task) => {
+    expect(suggestMinecraftLookups({ version, task }).suggestedMcpTools).toBeUndefined();
+    expect(
+      searchAll({ version, query: task }).results.some(({ lookup }) =>
+        lookup?.includes(" validate-"),
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     ["plugin.yml", "paper-jar"],
     ["C:\\Program Files\\demo\\plugin.yml", "paper-jar"],
@@ -141,6 +243,8 @@ describe("static validation discovery", () => {
       "paper-plugin.yml の検証",
       "check player velocity in a Paper plugin JAR",
       "check knockback velocity in a Paper plugin JAR",
+      "Paper 플러그인 JAR",
+      "Paper — dist/demo.jar",
     ),
     ...checks(
       "plugin velocity validate-jar <file.jar>",
@@ -148,6 +252,7 @@ describe("static validation discovery", () => {
       "Velocity plugin JAR validation",
       "verify a Velocity plugin",
       "velocity-plugin.json をチェック",
+      "Velocity の JAR を見て",
     ),
     ...checks(
       "fabric validate-mod <file.jar>",
@@ -168,6 +273,9 @@ describe("static validation discovery", () => {
       "server.properties 設定の検証",
       "サーバーのresource-packを確認",
       "review server properties",
+      "inspect server rcon.port",
+      "review query.port in server configuration",
+      "サーバーの rcon.password 設定を確認",
     ),
     ...checks(
       "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
@@ -247,6 +355,17 @@ describe("static validation discovery", () => {
     expect(result.suggestedTools[1]?.tool).toContain("minecraft inspect-java-targets");
   });
 
+  it("keeps extra requests outside paths when a descriptor is present", () => {
+    const result = suggestMinecraftLookups({
+      version,
+      task: "check plugins/inventory/installed/plugin.yml and logs/latest.log",
+    });
+    expect(result.suggestedTools.map(({ tool }) => tool)).toEqual([
+      "plugin paper validate-jar <file.jar>",
+      "minecraft analyze-log <log-file>",
+    ]);
+  });
+
   it("preserves authoring tasks that only mention server file names", () => {
     const task = "write a Paper plugin that reads server.properties and whitelist.json";
     const result = suggestMinecraftLookups({ task, version });
@@ -292,6 +411,9 @@ describe("static validation discovery", () => {
     { task: "inspect a Mixin apply crash report" },
     { task: "check a Velocity plugin JAR", domain: "datapack" },
     { task: "check a Velocity plugin JAR", domain: "paper-plugin" },
+    { task: "check Velocity dist/demo.jar", domain: "paper-plugin" },
+    { task: "validate_velocity_plugin_jar", domain: "paper-plugin" },
+    { task: "check player velocity plugin JAR" },
     { task: "リソースパックを検証", domain: "datapack" },
     { task: "check the server.properties file", domain: "paper-plugin" },
   ])("does not infer a mismatched artifact for $task", (request) => {

@@ -273,9 +273,12 @@ minecraft-skills player-profile textures 853c80ef-3c37-49fd-aa49-938b674adae6
 
 For a known check, pass a [target ID](https://github.com/sya-ri/minecraft-skills/blob/main/docs/USAGE.md#choosing-a-validator)
 to `suggest-lookups --validation-target`. The CLI lists the IDs in `--help`. No task or translation
-is required. Optional task text is echoed without affecting the selection. For free-text search,
-use concise English catalog terms. Keep identifiers, paths, titles and content literals unchanged
-and answer in the user's requested language.
+is required. Optional task text is echoed without affecting the selection.
+
+Without a target, keep exact filenames such as `plugin.yml` and tool names such as
+`validate_paper_plugin_jar` in the original request. Both work inside prose without a specific
+verb. If a broad search misses, retry with concise English catalog terms. Preserve identifiers,
+paths, titles and content literals. Answer in the user's requested language.
 
 `plugin paper members` is read-only unless `--fetch-missing` is explicitly supplied. This flag
 downloads only a missing exact-version surface into the local cache, checks manifest size and

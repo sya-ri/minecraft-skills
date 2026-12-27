@@ -536,6 +536,9 @@ const pathExplanation = explainPackPath({
 // A target alone selects the check. A task label in any language is optional.
 const validator = suggestMinecraftLookups({ validationTarget: "paper-jar" });
 // validator.suggestedMcpTools contains "validate_paper_plugin_jar".
+// A descriptor or a registered validator name also works inside the original request.
+const fromPath = suggestMinecraftLookups({ task: "🔎 src/main/resources/plugin.yml" });
+// fromPath.suggestedMcpTools contains the same tool.
 const lookupSuggestions = suggestMinecraftLookups({
   version: "26.2",
   task: "migrate resource pack item model",

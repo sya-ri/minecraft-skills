@@ -14,6 +14,9 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- Lookup suggestions and cross-search recognize descriptor filenames and registered validator
+  names inside multilingual requests. The skill linter checks local Markdown paths next to
+  Unicode punctuation and matches whole CLI command names.
 - Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
   Pack syntax errors omit parser excerpts that could contain file contents.
 - The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer

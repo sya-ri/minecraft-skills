@@ -157,24 +157,63 @@ const descriptors = new Map<string, ValidationTarget>([
   ["server.properties", "server-properties"],
 ]);
 
-// An empty list means an ambiguous or conflicting file. Only undefined permits prose matching.
-export function fileValidationTargets(
-  query: string,
-  domain?: DomainIdData,
-): ValidationTarget[] | undefined {
-  // Accept spaces after the first path separator. A sentence ending with a file
-  // name is still a search. This never reads the path.
-  if (/\s/.test(query) && !/^[^\s\\/]*[\\/]/.test(query)) return;
-  const file = query.split(/[\\/]/).at(-1)?.toLowerCase();
-  if (!file) return;
-  if (file.endsWith(".jar")) return domain === "paper-plugin" ? ["paper-jar"] : [];
-  if (file === "pack.mcmeta") {
-    return domain === "datapack" || domain === "resourcepack" ? [domain] : [];
-  }
-  let target = descriptors.get(file);
-  if (inferServerAccessListKind(file)) target = "access-list";
-  if (/(?:^|\.)mixins?\.json$/.test(file)) target = "mixin";
-  if (target) return !domain || validators[target].domain === domain ? [target] : [];
+const toolTargets = new Map<string, ValidationTarget>(
+  validationTargets.map((target) => [validators[target].mcpTool, target]),
+);
+const serverKeys = new Set([
+  "enable-rcon",
+  "online-mode",
+  "query.port",
+  "rcon.password",
+  "rcon.port",
+  "resource-pack-sha1",
+  "resource-pack-id",
+  "resource-pack-prompt",
+  "server-port",
+]);
+
+function descriptorTarget(file: string): ValidationTarget | undefined {
+  if (inferServerAccessListKind(file)) return "access-list";
+  if (/(?:^|\.)mixins?\.json$/.test(file)) return "mixin";
+  return descriptors.get(file);
+}
+
+// Match whole technical identifiers before normalizing prose. Strip path
+// and identifier tokens from the hint input so that e.g. plugin.yml.bak or
+// x_validate_paper_plugin_jar cannot become matches after punctuation is lost.
+export function scanValidationIdentifiers(query: string, domain?: DomainIdData) {
+  const targets = new Set<ValidationTarget>();
+  let recognized = false;
+  let archive = false;
+  let serverKey = false;
+  const text = query.replace(/[\p{L}\p{N}\p{M}_@%+./\\-]+/gu, (token) => {
+    const path = token.replace(/(?<!\.)\.+$/, "");
+    if (serverKeys.has(path.toLowerCase())) {
+      serverKey = true;
+      return " ";
+    }
+    const tool = toolTargets.get(path);
+    if (!tool && !path.includes(".")) {
+      return path.includes("_") && path.toLowerCase() !== "pack_format" ? " " : token;
+    }
+    const file = path
+      .slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1)
+      .toLowerCase();
+    if (file === "latest.log" || file === "debug.log") return file;
+    const target = tool ?? descriptorTarget(file);
+    if (target) {
+      recognized = true;
+      if (!domain || validators[target].domain === domain) targets.add(target);
+    } else if (file === "pack.mcmeta") {
+      recognized = true;
+      if (domain === "datapack" || domain === "resourcepack") targets.add(domain);
+    } else if (file.endsWith(".jar")) {
+      recognized = true;
+      archive = true;
+    }
+    return " ";
+  });
+  return { targets, text, recognized, archive, serverKey };
 }
 
 export function parseValidationTarget(value: unknown): ValidationTarget {

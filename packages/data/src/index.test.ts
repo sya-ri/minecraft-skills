@@ -1673,20 +1673,17 @@ describe("@minecraft-skills/data", () => {
     );
   });
 
-  it("guides skill callers to translate only non-English discovery intent", () => {
+  it("keeps technical inputs intact and offers a fallback for broad scenario searches", () => {
     for (const skill of [
       "minecraft-datapacks",
       "minecraft-resourcepacks",
       "minecraft-paper-plugins",
     ]) {
       const content = readDataText(`skills/${skill}/SKILL.md`);
-      expect(content).toMatch(
-        /translate non-English user intent into concise English canonical\s+Minecraft terms/,
-      );
-      expect(content).toMatch(
-        /Keep exact identifiers, namespace IDs, file paths, and content literals\s+unchanged/,
-      );
-      expect(content).toMatch(/keep the user's requested response\s+language/);
+      expect(content).toContain('search-scenarios "<task>" --limit 3');
+      expect(content).toContain("identifiers, namespace IDs, paths and content literals unchanged");
+      expect(content).toContain("retry with canonical English terms");
+      expect(content).toContain("the user's requested language");
     }
   });
 

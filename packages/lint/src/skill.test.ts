@@ -86,6 +86,58 @@ describe("distributed skill metadata", () => {
 });
 
 describe("distributed skill guidance", () => {
+  it.each([
+    "参照 references/missing.md。",
+    "参照references/missing.mdを確認",
+    "راجع «references/missing.md»،",
+    "«references/🧱.md»",
+    "Voir (references/missing.md) !",
+    "参照：references/未登録.md、references/別.md。",
+    "指示に従い`references/未登録 1.md`を参照。",
+    "[注記](<references/未登録 1.md#説明>)",
+    "[文書](references/手引き.md?part=1#文書)",
+    "（references/../外部.md）",
+  ])("reports one missing local reference in %s", (line) => {
+    expect(lintSkill({ ...base, markdown: base.markdown + line })).toMatchObject([
+      { code: "skill.reference", path: "SKILL.md", line: 5 },
+    ]);
+  });
+
+  it("keeps Unicode filenames, combining marks and literal spaces in explicit paths", () => {
+    const references = {
+      "references/導入.md": "[文書](<章 1.md#見出し>)",
+      "references/章 1.md": "[索引](../SKILL.md#目次)",
+      "references/cafe\u0301.md": "Guide",
+    };
+    const markdown =
+      base.markdown +
+      [
+        "参照references/導入.md。",
+        "参照references/導入.md→references/導入.md。",
+        "参照 `references/章 1.md`。",
+        "Le guide «references/cafe\u0301.md».",
+        "[目次](references/導入.md#はじめに)",
+        "[文書](<references/章 1.md>)",
+      ].join("\n");
+    expect(lintSkill({ ...base, markdown, references })).toEqual([]);
+  });
+
+  it("ignores URL paths, unrelated identifiers and filenames with longer extensions", () => {
+    const markdown =
+      base.markdown +
+      [
+        "https://example.invalid/references/外部.md。",
+        "[外部](https://example.invalid/references/外部.md#節)",
+        "https://example.invalid/page?next=references/外部.md",
+        "https://example.invalid/page#references/外部.md",
+        "[references/外部.md](https://example.invalid/document)",
+        "otherreferences/fake.md references/fake.mdx references/fake.md.bak",
+        "caféreferences/fake.md references/fake.mdé",
+        "archive/references/not-local.md",
+      ].join("\n");
+    expect(lintSkill({ ...base, markdown })).toEqual([]);
+  });
+
   it("resolves Markdown links and inline references without mistaking web links for local paths", () => {
     const markdown =
       base.markdown +
@@ -108,11 +160,13 @@ describe("distributed skill guidance", () => {
         "[Example](./café.md#example) and `references/café.md`",
         "[Skill](../SKILL.md)",
         "[Missing](./missing.md) and [another](missing-too.md)",
+        "[Nested [label]](./missing.md#part)",
       ].join("\n"),
       "references/café.md": "# Example",
     };
     expect(lintSkill({ ...base, references })).toMatchObject([
       { code: "skill.reference", path: "references/notes.md", line: 3 },
+      { code: "skill.reference", path: "references/notes.md", line: 4 },
     ]);
   });
 
@@ -167,5 +221,23 @@ describe("distributed skill guidance", () => {
       { code: "skill.cli-command", path: "references/notes.md", line: 1 },
     ]);
     expect(JSON.stringify(diagnostics)).not.toContain("sensitive-fixture");
+  });
+
+  it("checks whole command IDs, independent of the script used in prose and arguments", () => {
+    const markdown =
+      base.markdown +
+      [
+        "実行：`minecraft-skills plugin paper api`。",
+        "مثال: `minecraft-skills datapack validate-project 26.2 ./بيانات`.",
+        "命令`minecraft-skills 未登録`を実行",
+        "「`minecraft-skills plugin paper api錯`」",
+        "$ minecraft-skills plugin paper 不明",
+        "`another-tool` minecraft-skills provides useful checks.",
+      ].join("\n");
+    expect(lintSkill({ ...base, markdown, cliCommands })).toMatchObject([
+      { code: "skill.cli-command", path: "SKILL.md", line: 7 },
+      { code: "skill.cli-command", path: "SKILL.md", line: 8 },
+      { code: "skill.cli-command", path: "SKILL.md", line: 9 },
+    ]);
   });
 });

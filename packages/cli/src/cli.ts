@@ -1119,10 +1119,9 @@ Version-aware Minecraft authoring facts for AI agents and pack/plugin authors.
 All fact commands print JSON unless noted. Treat missing, unknown, or not-extracted fields as gaps,
 not permission to guess.
 For a known check, use minecraft suggest-lookups --validation-target <id> without task text.
-For intent-based discovery searches, translate non-English user intent into concise English
-canonical Minecraft terms before passing a query. Keep exact identifiers, namespace IDs, file
-paths, project titles, and content literals unchanged. Use the English terms only for the lookup;
-keep the user's requested response language.
+Use exact file names and identifiers in any language. Keep namespace IDs, paths, project titles
+and content literals unchanged. If a broad search misses, retry with canonical English terms.
+Reply in the user's requested language.
 
 Usage:
   minecraft-skills <group> <command> [options]

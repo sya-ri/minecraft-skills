@@ -196,6 +196,7 @@ import {
   runRconCommand,
 } from "@minecraft-skills/rcon";
 import { fabricModArchivePathMaxLength, preflightFabricModInput } from "./fabricModInput.js";
+import { semanticSearchGuidance } from "./prompts.js";
 import { preflightVelocityPluginMcpInput } from "./velocityPluginInput.js";
 
 export type ToolContent = {
@@ -219,9 +220,6 @@ type ToolDefinition = {
     additionalProperties: false;
   };
 };
-
-const semanticSearchGuidance =
-  "For intent-based discovery, use concise English canonical Minecraft terms; translate non-English user intent before calling. Use the English terms only for the lookup, and keep the user's requested response language. Keep exact identifiers, namespace IDs, file paths, project titles, and content literals unchanged.";
 
 const fabricApiSearchProperties = {
   fabricApiVersion: {

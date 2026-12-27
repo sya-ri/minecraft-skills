@@ -1,5 +1,8 @@
 import type { GetPromptResult, Prompt } from "@modelcontextprotocol/sdk/types.js";
 
+export const semanticSearchGuidance =
+  "Use exact file names and identifiers in any language. Keep namespace IDs, paths, project titles and content literals unchanged. If a broad search misses, retry with canonical English terms. Reply in the user's requested language.";
+
 const promptArguments = [
   {
     name: "target_version",
@@ -67,7 +70,7 @@ export function getMinecraftSkillsPrompt(
     "Use the requested version or the project's pinned target. State any assumption. Choose the narrowest applicable MCP call. Avoid repeating it through the CLI.",
     ...definition.checks,
     "To find the validator for a known artifact, call suggest_minecraft_lookups with validationTarget alone. No translation is needed.",
-    "For unclear tasks, use compact=true and limit=3. Only for free-text discovery, translate non-English user intent into concise English canonical Minecraft terms and keep the user's requested response language. Keep exact identifiers, namespace IDs, file paths, project titles, and content literals unchanged.",
+    `For unclear tasks, use compact=true and limit=3. ${semanticSearchGuidance}`,
     "A matching get_authoring_plan already includes preflight and evidence. For a specific procedure use get_authoring_recipe directly.",
     "Check coverage before claiming compatibility. Use get_data_manifest for missing optional data and fetch_data only when needed and permitted. Prefer official sources. Do not fetch, summarize or cite Minecraft Wiki pages.",
     "Report what you verified, any incomplete checks and what still requires a runtime test.",

@@ -4920,6 +4920,19 @@ describe("minecraft-skills CLI", () => {
     expect(listCliCommands().some((path) => command.startsWith(`${path} `))).toBe(true);
   });
 
+  it.each([
+    "comprueba plugin.yml",
+    "plugin.yml を見て",
+  ])("recognizes the descriptor and preserves the original task in %s", async (task) => {
+    const result = await capture(["minecraft", "suggest-lookups", task]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      task,
+      suggestedMcpTools: ["validate_paper_plugin_jar"],
+      suggestedTools: [{ tool: "plugin paper validate-jar <file.jar>" }],
+    });
+  });
+
   it("uses the requested check and version even with conflicting task wording", async () => {
     const task = "migrate a resource pack and verify a Paper plugin JAR";
     const result = await capture([
@@ -5526,11 +5539,10 @@ describe("minecraft-skills CLI", () => {
     expect(result.code).toBe(0);
     expect(output).toContain("Start here:");
     expect(output).toContain("Common workflows:");
-    expect(output).toMatch(
-      /translate non-English user intent into concise English\s+canonical Minecraft terms/,
-    );
-    expect(output).toMatch(/Keep exact identifiers, namespace IDs, file\s+paths, project titles/);
-    expect(output).toMatch(/keep the user's requested response language/);
+    expect(output).toContain("suggest-lookups --validation-target <id>");
+    expect(output).toContain("exact file names and identifiers in any language");
+    expect(output).toContain("retry with canonical English terms");
+    expect(output).toContain("the user's requested language");
     expect(output).toContain(
       'minecraft-skills plugin paper search-scenarios "Paper event listener"',
     );

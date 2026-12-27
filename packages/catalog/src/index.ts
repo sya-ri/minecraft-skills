@@ -120,14 +120,7 @@ import {
   prepareDatapackTagResolution,
   resolveDatapackTagGraph,
 } from "./datapackTag.js";
-import {
-  inferValidationTargets,
-  mentionsDatapack,
-  mentionsModrinthCompatibility,
-  mentionsPackMigration,
-  mentionsPaperPlugin,
-  mentionsResourcepack,
-} from "./discoveryHints.js";
+import { discoveryHints, normalizeSearchText, separateWords } from "./discoveryHints.js";
 import { inspectModrinthArchive } from "./modrinthZip.js";
 import {
   fetchPaperMemberDetails,
@@ -254,7 +247,6 @@ import {
   type VersionSummaryData,
 } from "./schemas.js";
 import {
-  fileValidationTargets,
   type ValidationLookup,
   type ValidationTarget,
   validationLookup,
@@ -1951,20 +1943,12 @@ const scenarioSearchStopWords = new Set([
 ]);
 
 function tokenizeScenarioSearch(value: string): string[] {
-  const tokens = value
+  const tokens = separateWords(value)
     .toLowerCase()
-    .split(/[^a-z0-9_.-]+/)
+    .split(/[^\p{L}\p{N}\p{M}_.-]+/u)
     .map((token) => token.trim())
     .filter((token) => token.length >= 3 && !scenarioSearchStopWords.has(token));
   return [...new Set(tokens)];
-}
-
-function normalizeSearchText(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 }
 
 const discoverySearchStopWords = new Set([
@@ -1987,7 +1971,7 @@ const contextualDiscoveryIntentWords = new Set(["handler", "listener"]);
 function tokenizeDiscoveryQuery(query: string): string[] {
   const tokens = [
     ...new Set(
-      normalizeSearchText(query)
+      normalizeSearchText(separateWords(query))
         .split(/\s+/)
         .filter((token) => token && !discoverySearchStopWords.has(token)),
     ),
@@ -6211,14 +6195,13 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
     const validator = validationLookup(options.validationTarget, version, options.domain);
     return { ...validationResult([validator]), validationTarget: options.validationTarget };
   }
-  const fileTargets = fileValidationTargets(task, options.domain);
-  if (fileTargets)
-    return validationResult(fileTargets.map((target) => validationLookup(target, version)));
-  const lower = task.toLowerCase();
-  const normalizedTask = normalizeSearchText(task);
-  const validators = inferValidationTargets(task, normalizedTask, options.domain).map((target) =>
-    validationLookup(target, version),
-  );
+  const hints = discoveryHints(task, options.domain);
+  const validators = Array.from(hints.targets, (target) => validationLookup(target, version));
+  if (hints.standalone) return validationResult(validators);
+  // Folder names such as plugins/inventory/installed are not extra requests.
+  const intent = validators.length ? hints.surroundingText : task;
+  const lower = intent.toLowerCase();
+  const normalizedTask = normalizeSearchText(intent);
   const paperItemDeliveryTask = isPaperItemDeliveryDiscoveryQuery(task);
   const paperInventoryGuiTask = isPaperInventoryGuiDiscoveryQuery(task);
   const paperDisplayInteractionContractTask = isPaperDisplayInteractionContractDiscoveryQuery(
@@ -6239,13 +6222,13 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
     /\b(data ?pack|mcfunction|advancement|loot table|predicate|worldgen)\b/.test(normalizedTask);
   const explicitResourcepackTask =
     /\b(resource ?pack|asset|blockstate|font|model|texture|translation)\b/.test(normalizedTask);
-  const hasDatapackContext = mentionsDatapack(normalizedTask);
-  const hasResourcepackContext = mentionsResourcepack(normalizedTask);
+  const hasDatapackContext = hints.datapack;
+  const hasResourcepackContext = hints.resourcepack;
   const hasExplicitPaperContext =
     /\b(?:bukkit|spigot|offlineplayer|playerprofile|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
       lower,
     ) ||
-    mentionsPaperPlugin(normalizedTask) ||
+    hints.paperPlugin ||
     /\bplugin chunk tickets?\b/.test(lower) ||
     (/\bpaper\b/.test(lower) && !hasDatapackContext && !hasResourcepackContext) ||
     paperDisplayInteractionContractTask ||
@@ -6320,14 +6303,14 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "Extract bounded events, explicit exception branches and class-loading failure evidence, crash metadata, and referenced artifacts before diagnosing the log.",
     );
   }
-  if (!options.domain && isMinecraftPerformanceAnalysisQuery(task)) {
+  if (!options.domain && isMinecraftPerformanceAnalysisQuery(intent)) {
     add(
       "minecraft analyze-performance <file>",
       "Analyze a bounded normalized Minecraft performance time series without inferring a root cause.",
     );
   }
   if (
-    mentionsPackMigration(normalizedTask) &&
+    hints.migration &&
     !paperInventoryGuiTask &&
     !paperPersistentDataContractTask &&
     (!paperItemStackSemanticIdentityTask || hasDatapackContext || hasResourcepackContext)
@@ -6477,7 +6460,7 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "Resolve the current official velocity-api coordinate, repository, documentation, and applicable Java requirement.",
     );
   }
-  if (!options.domain && mentionsModrinthCompatibility(normalizedTask)) {
+  if (!options.domain && hints.modrinth) {
     add(
       "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
       "Resolve common game-version/loader metadata pairs and concrete project version candidates.",
@@ -7109,11 +7092,8 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     return false;
   };
 
-  const normalizedQuery = normalizeSearchText(query);
-  const targets =
-    fileValidationTargets(query, options.domain) ??
-    inferValidationTargets(query, normalizedQuery, options.domain);
-  for (const target of targets) {
+  const hints = discoveryHints(query, options.domain);
+  for (const target of hints.targets) {
     const { mcpTool: _tool, reason: _reason, ...entry } = validationLookup(target, version);
     addCrossResult(results, { ...entry, score: dedicatedToolRouteScore });
   }
@@ -7134,7 +7114,7 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     });
   }
 
-  if (!options.domain && mentionsModrinthCompatibility(normalizedQuery)) {
+  if (!options.domain && hints.modrinth) {
     addCrossResult(results, {
       surface: "modrinth-tools",
       domain: "minecraft",

@@ -36,18 +36,15 @@ describe("MCP prompts", () => {
     }
   });
 
-  it("normalizes only discovery intent before search calls", () => {
+  it("guides callers to use exact targets and preserve technical inputs", () => {
     for (const prompt of prompts) {
       const text = textFromPrompt(prompt.name);
       expect(text).toContain("suggest_minecraft_lookups with validationTarget alone");
       expect(text).toContain("No translation is needed");
-      expect(text).toContain(
-        "translate non-English user intent into concise English canonical Minecraft terms",
-      );
-      expect(text).toContain(
-        "Keep exact identifiers, namespace IDs, file paths, project titles, and content literals unchanged",
-      );
-      expect(text).toContain("keep the user's requested response language");
+      expect(text).toContain("exact file names and identifiers in any language");
+      expect(text).toContain("namespace IDs, paths, project titles and content literals unchanged");
+      expect(text).toContain("retry with canonical English terms");
+      expect(text).toContain("the user's requested language");
     }
   });
 

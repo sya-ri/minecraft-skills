@@ -44,6 +44,11 @@ For translation comparison, supply at least one different `--required-locale` an
 for additional languages. The reference defaults to `en_us`. A missing locale is a warning.
 Language files in a project also get JSON and primitive value checks without comparison.
 
+The `skill` check resolves Markdown links relative to each document and bare `references/*.md`
+paths from the skill root. Unicode filenames and punctuation are supported. For paths containing
+spaces, use an inline code span or a link such as `[Guide](<references/First steps.md>)`.
+CLI examples are checked against registered commands. Arguments may use any language.
+
 The scanner limits total pack text to 16 MiB and refuses unsafe links or special files.
 For a larger project, select a smaller pack or inspect individual files with
 `minecraft-skills resourcepack validate-files` or `minecraft-skills datapack validate-files`.

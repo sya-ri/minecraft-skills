@@ -126,10 +126,13 @@ function hasUnknownCommand(
   commands: ReadonlySet<string>,
   groups: ReadonlySet<string>,
 ): boolean {
-  // Ignore prose about the executable. Check inline code and shell examples.
-  const examples = /(^|`)\s*(\$\s+)?minecraft-skills\s+([a-z][\w-]*(?:\s+[a-z][\w-]*)*)/gi;
-  for (const [, backtick, prompt, words] of line.matchAll(examples)) {
-    if (!words || !(fenced || backtick || prompt)) continue;
+  // Only examine code and shell prompts. Keep complete tokens until the
+  // registered command ends, then leave the arguments in any language alone.
+  const examples: string[] = line.match(/`[^`]+`/gu) ?? [];
+  if (fenced || /^\s*\$\s/u.test(line)) examples.push(line);
+  for (const example of examples) {
+    const words = /^`?\s*(?:\$\s+)?minecraft-skills\s+([^`]+)/iu.exec(example)?.[1]?.trim();
+    if (!words || words.startsWith("-")) continue;
     let command = "";
     for (const word of words.split(/\s+/)) {
       command = command ? `${command} ${word}` : word;
@@ -140,22 +143,45 @@ function hasUnknownCommand(
   return false;
 }
 
+let referenceWords: Intl.Segmenter | undefined;
+
 function hasMissingReference(
   path: string,
   line: string,
   references: SkillInput["references"],
 ): boolean {
-  const links = /(^|\]\(<?|[\s(`<])([\p{L}\p{N}_./-]+\.md)(?=$|[\s)`>#?.,;:])/gu;
-  for (const [, prefix, relative] of line.matchAll(links)) {
-    if (!relative) continue;
-    // Markdown links are relative to their containing file. Inline
-    // references/... paths in the instructions are skill-relative.
-    const link = prefix?.startsWith("](");
+  function missing(relative: string, link: boolean): boolean {
     const target = link ? posix.join(posix.dirname(path), relative) : posix.normalize(relative);
     const inside = target.startsWith("references/");
     if (link && !inside && target !== skillPath) return true;
     if (inside && !Object.hasOwn(references, target)) return true;
-    if (!inside && /^(?:\.{1,2}\/)*references\//.test(relative)) return true;
+    return !inside && /^(?:\.{1,2}\/)*references\//.test(relative);
+  }
+
+  // Markdown destinations are file-relative. An inline code span names a
+  // skill-relative path. Their delimiters also allow spaces and punctuation.
+  const explicit = /(?:\[[^[\]]*)?\]\(\s*(?:<([^<>]+)>|([^\s)]+))|`([^`]+)`/gu;
+  for (const [, angle, destination, code] of line.matchAll(explicit)) {
+    const link = angle ?? destination;
+    const relative = (link ?? code)?.trim().split(/[?#]/u, 1)[0];
+    if (!relative?.endsWith(".md") || /^(?:[\w+.-]+:|\/\/)/u.test(relative)) continue;
+    if (missing(relative, !!link)) return true;
+  }
+
+  // In prose, recognize the literal directory and extension rather than
+  // requiring surrounding whitespace or a list of sentence punctuation.
+  const prose = line.replace(explicit, " ").replace(/:\/\/[^\s<>]+/gu, " ");
+  if (!prose.includes("references/")) return false;
+  referenceWords ??= new Intl.Segmenter("und", { granularity: "word" });
+  const words = referenceWords.segment(prose);
+  const bare =
+    /(?<![./\\=-])(?:\.{1,2}\/)*references\/[\p{L}\p{M}\p{N}\p{S}_./-]+?\.md(?![/-]|\.[\p{L}\p{N}_])/gu;
+  for (const match of prose.matchAll(bare)) {
+    const relative = match[0];
+    const end = match.index + relative.length;
+    if (words.containing(match.index)?.index !== match.index) continue;
+    if (end < prose.length && words.containing(end)?.index !== end) continue;
+    if (missing(relative, false)) return true;
   }
   return false;
 }

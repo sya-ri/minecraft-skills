@@ -398,7 +398,7 @@ describe("MCP tools", () => {
     }
   });
 
-  it("documents caller-side English normalization for intent-based searches", () => {
+  it("accepts literal search terms in any language and documents the broad search fallback", () => {
     const semanticInputs = new Map([
       ["search_authoring_scenarios", "query"],
       ["search_catalog", "query"],
@@ -417,11 +417,11 @@ describe("MCP tools", () => {
         | Record<string, unknown>
         | undefined;
 
-      expect(tool?.description).toContain("translate non-English user intent");
-      expect(tool?.description).toContain("keep the user's requested response language");
+      expect(tool?.description).toContain("retry with canonical English terms");
+      expect(tool?.description).toContain("the user's requested language");
       expect(property).toMatchObject({
         type: "string",
-        description: expect.stringContaining("concise English canonical Minecraft terms"),
+        description: expect.stringContaining("exact file names and identifiers in any language"),
       });
       expect(property).not.toHaveProperty("pattern");
       expect(property).not.toHaveProperty("enum");
@@ -2772,6 +2772,28 @@ describe("MCP tools", () => {
       expect(suggestion.suggestedMcpTools).toEqual([validator]);
       expect(suggestion.suggestedTools).toHaveLength(1);
     }
+  });
+
+  it.each([
+    "comprueba plugin.yml",
+    "plugin.yml を見て",
+  ])("matches the descriptor in compact suggestions and cross-search for %s", async (task) => {
+    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
+      task,
+      compact: true,
+    });
+    const lookup = "plugin paper validate-jar <file.jar>";
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      task,
+      compact: true,
+      suggestedMcpTools: ["validate_paper_plugin_jar"],
+      suggestedTools: [{ tool: lookup }],
+    });
+    const search = await callMinecraftSkillsTool("search_all", { query: task, limit: 1 });
+    expect(JSON.parse(search.content[0]?.text ?? "{}")).toMatchObject({
+      query: task,
+      results: [{ lookup }],
+    });
   });
 
   it("keeps the selected target in compact output despite conflicting prose", async () => {
