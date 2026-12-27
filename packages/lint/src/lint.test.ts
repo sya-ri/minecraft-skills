@@ -40,7 +40,7 @@ function run(...args: string[]) {
 describe("standalone lint", () => {
   it("checks the actual project, excluding unrelated repository files", () => {
     put("pack.mcmeta", JSON.stringify({ pack: { pack_format: 48, description: "demo" } }));
-    put("data/demo/function/start.mcfunction", "# test\n\nfunction demo:missing");
+    put("data/demo/function/start.mcfunction", "# test\n\nfunction \\\n  demo:missing");
     put("node_modules/private.json", "{");
     const failed = run("datapack", root, "--version", "1.21", "--format", "json");
     expect(failed.code).toBe(1);
@@ -64,6 +64,31 @@ describe("standalone lint", () => {
     );
     put("data/demo/function/missing.mcfunction", "say ok");
     expect(run("datapack", root, "--version", "1.21", "--require-complete").code).toBe(0);
+  });
+
+  it("keeps parser excerpts out of metadata errors without hiding schema locations", () => {
+    put("assets/demo/lang/en_us.json", "{}");
+    put("pack.mcmeta", "PRIVATE_CONTENT");
+    const args = ["resourcepack", root, "--version", "1.21", "--format"];
+    for (const format of ["text", "json", "github"]) {
+      const result = run(...args, format);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain("invalid-pack-metadata");
+      expect(result.stdout).not.toContain("PRIVATE_CONTENT");
+    }
+    put("pack.mcmeta", "{}");
+    const result = run(...args, "json");
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout).diagnostics).toContainEqual(
+      expect.objectContaining({ code: "invalid-pack-metadata", source: "$.pack" }),
+    );
+  });
+
+  it("identifies unsupported versions without exposing the requested value", () => {
+    const result = run("datapack", root, "--version", "PRIVATE_CONTENT");
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("Unsupported Java Edition version.");
+    expect(result.stderr).not.toContain("PRIVATE_CONTENT");
   });
 
   it.each([
@@ -149,6 +174,25 @@ describe("standalone lint", () => {
     );
     put("assets/demo/lang/en_gb.json", '{"demo.color":"Colour"}');
     expect(run(...args).code).toBe(0);
+  });
+
+  it("compares two explicit locales without requiring the default locale", () => {
+    put("assets/demo/lang/fr_fr.json", '{"demo.color":"Couleur"}');
+    put("assets/demo/lang/de_de.json", '{"demo.color":"Farbe"}');
+    const args = [
+      "assets",
+      root,
+      "--version",
+      "26.2",
+      "--reference-locale",
+      "fr_fr",
+      "--required-locale",
+      "de_de",
+      "--fail-on-warning",
+    ];
+    expect(run(...args).code).toBe(0);
+    put("assets/demo/lang/de_de.json", "{}");
+    expect(run(...args).code).toBe(1);
   });
 
   it("assembles short reads before decoding server.properties as UTF-8", () => {

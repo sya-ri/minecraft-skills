@@ -83,6 +83,15 @@ describe("datapack project validation", () => {
     );
   });
 
+  it("keeps parser excerpts out of metadata diagnostics", () => {
+    const result = validateDatapackProject({
+      version: "1.21",
+      files: [{ path: "pack.mcmeta", content: "PRIVATE_CONTENT" }],
+    });
+    expect(result.diagnostics).toMatchObject([{ code: "invalid-json-content" }]);
+    expect(JSON.stringify(result.diagnostics)).not.toContain("PRIVATE_CONTENT");
+  });
+
   it("distinguishes optional missing entries from unverified external dependencies", () => {
     const result = validateDatapackProject({
       version: "1.21",
@@ -364,6 +373,7 @@ describe("datapack project validation", () => {
         severity: "warning",
         code: "command-root-unverified",
         source: "line 7",
+        line: 7,
         reference: "ignored_nonexistent_command",
       },
       { source: "line 8", reference: "addon:custom" },
@@ -419,7 +429,12 @@ describe("datapack project validation", () => {
     const result = validateDatapackProject({ version: "1.21", files });
     expect(result.checkedReferences).toBe(1);
     expect(result.diagnostics).toMatchObject([
-      { code: "missing-datapack-reference", source: "line 3", reference: "example:missing" },
+      {
+        code: "missing-datapack-reference",
+        source: "line 3",
+        line: 3,
+        reference: "example:missing",
+      },
     ]);
 
     const limited = validateDatapackProject({
@@ -431,8 +446,26 @@ describe("datapack project validation", () => {
     expect(limited.exceededLimits).toContain("maxFunctionLines");
     expect(limited.checkedReferences).toBe(0);
     expect(limited.diagnostics).toMatchObject([
-      { code: "function-line-limit-exceeded", source: "line 5" },
+      { code: "function-line-limit-exceeded", source: "line 5", line: 5 },
     ]);
+  });
+
+  it("orders physical lines independently of the truncated display source", () => {
+    const result = validateDatapackProject({
+      version: "1.21",
+      files: [
+        packMetadata,
+        {
+          path: "data/example/function/root.mcfunction",
+          content: "function example:missing\n".repeat(20),
+        },
+      ],
+      limits: { maxDiagnosticTextLength: 1 },
+    });
+    expect(result.diagnostics.map((issue) => issue.line)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
+    expect(result.diagnostics.every((issue) => issue.source?.length === 1)).toBe(true);
   });
 
   it("keeps pre-1.20.2 commands separate after a trailing backslash", () => {

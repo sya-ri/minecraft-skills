@@ -1,12 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { inspectResourcepackPngAlphaBounds } from "../packages/catalog/dist/index.mjs";
 import { runJdk } from "./jdk.mjs";
+import { waypointNames } from "./tasks.mjs";
 
 const paper = "assets/minecraft/models/item/paper.json";
-const japanese = "assets/minecraft/lang/ja_jp.json";
-const english = "assets/minecraft/lang/en_us.json";
 const texture = "assets/trail/textures/item/waypoint.png";
-const allowedAssets = new Set([paper, japanese, english, texture]);
+const languages = waypointNames.map(({ locale, ...entry }) => ({
+  ...entry,
+  path: `assets/minecraft/lang/${locale}.json`,
+}));
+const allowedAssets = new Set([paper, texture, ...languages.map(({ path }) => path)]);
 const nameKey = "item.minecraft.paper";
 const cyan = "#16c8da";
 const gold = "#ffd04d";
@@ -72,8 +75,6 @@ function layerTexture(textures) {
 
 export function evaluateIcon(files, check) {
   const model = readObject(files, paper);
-  const ja = readObject(files, japanese);
-  const en = readObject(files, english);
   const metadata = readObject(files, "pack.mcmeta");
   check(
     "paper-model",
@@ -88,23 +89,23 @@ export function evaluateIcon(files, check) {
       (!model.gui_light || model.gui_light === "front"),
     "Expected minecraft:item/generated with trail:item/waypoint as the only layer on paper.",
   );
-  check(
-    "japanese-name",
-    ja[nameKey] === "道しるべ",
-    "The Japanese name for item.minecraft.paper must match the brief.",
-  );
-  check(
-    "english-name",
-    en[nameKey] === "Wayfinder",
-    "Expected Wayfinder for item.minecraft.paper in en_us.",
-  );
+  let onlyPaper = true;
+  for (const { id, path, name } of languages) {
+    const strings = readObject(files, path);
+    check(
+      id,
+      strings[nameKey] === name,
+      `The name for ${nameKey} in ${path} must match the brief.`,
+    );
+    onlyPaper &&= Object.keys(strings).every((key) => key === nameKey);
+  }
   check(
     "paper-only",
     [...files.keys()].every(
       (path) =>
         !path.startsWith("assets/") || allowedAssets.has(path) || /\.(?:txt|md)$/i.test(path),
     ) &&
-      [ja, en].every((locale) => Object.keys(locale).every((key) => key === nameKey)) &&
+      onlyPaper &&
       !Object.hasOwn(metadata, "filter") &&
       !Object.hasOwn(metadata, "overlays"),
     "Expected only the requested assets and paper names, without animation, filters or overlays.",

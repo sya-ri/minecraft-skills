@@ -539,15 +539,9 @@ function inspectRequestLimits(
         let value: unknown;
         try {
           value = JSON.parse(file.content) as unknown;
-        } catch (error) {
-          // Parser exceptions may quote user content. Report only for recognized assets below.
-          const location =
-            error instanceof SyntaxError
-              ? /\(line \d+ column \d+\)$/.exec(error.message)?.[0]
-              : undefined;
-          parsedJson.set(file, {
-            error: location ? `Invalid JSON syntax ${location}.` : "Invalid JSON syntax.",
-          });
+        } catch {
+          // Native exceptions can quote file contents and have no portable location fields.
+          parsedJson.set(file, { error: "Invalid JSON syntax." });
           continue;
         }
         inspectContent(value, false);

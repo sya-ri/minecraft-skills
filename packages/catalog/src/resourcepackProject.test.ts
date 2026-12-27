@@ -69,12 +69,18 @@ describe("resourcepack metadata and blockstate coverage", () => {
         diagnostics: [],
       });
     }
-    for (const content of ["{", {}, null, { pack: { pack_format: 0, description: "wrong" } }]) {
+    for (const content of [
+      "PRIVATE_CONTENT",
+      {},
+      null,
+      { pack: { pack_format: 0, description: "wrong" } },
+    ]) {
       const result = validateResourcepackProject({
         version,
         files: [{ path: "pack.mcmeta", content }],
       });
       expect(result.valid).toBe(false);
+      expect(JSON.stringify(result.diagnostics)).not.toContain("PRIVATE_CONTENT");
       expect(result.diagnostics).toContainEqual(
         expect.objectContaining({
           code: "invalid-pack-metadata",

@@ -10,6 +10,7 @@ import { assess, evaluate } from "./assess.mjs";
 import { compileProbe } from "./gate.mjs";
 import { jdkTool } from "./jdk.mjs";
 import { render } from "./report.mjs";
+import { waypointNames } from "./tasks.mjs";
 
 const examples = fileURLToPath(new URL("examples/", import.meta.url));
 const recipeId = "trail-recipe";
@@ -175,6 +176,14 @@ test("decode the submitted pixels and show exactly which pixel differs", (t) => 
   assert.match(render(wrong, "text"), /At \(7, 7\)/);
   rejected(change(39, "#16c8da80").results[0], "pixel-mask");
   rejected(change(0, "#16c8da").results[0], "pixel-mask");
+});
+
+test("the waypoint brief and its expected labels agree for every requested locale", () => {
+  const brief = readFileSync(new URL("./tasks/waypoint-icon.md", import.meta.url), "utf8");
+  for (const { locale, name } of waypointNames) {
+    assert.ok(brief.includes(`\`${locale}\``));
+    assert.ok(brief.includes(`\`${name}\``));
+  }
 });
 
 test("the right texture needs the right model, language keys and pack metadata", (t) => {

@@ -104,7 +104,7 @@ function checkMetadata(input: SkillInput, lines: string[], errors: SkillDiagnost
 }
 
 const nonCli =
-  /\bmcp\b|\bpackage api\b|@minecraft-skills\/(?:catalog|mcp)\b|\b(?:get|list|search|compare|validate|inspect|analyze|suggest)_[a-z_]+\b/i;
+  /\bmcp\b|@minecraft-skills\/(?:catalog|mcp)\b|\b(?:get|list|search|compare|validate|inspect|analyze|suggest)_[a-z_]+\b/i;
 
 // The public list can include both a group name and its subcommands. Prefer
 // the latter to keep an internal alias such as "domain" from hiding a typo.
@@ -175,12 +175,14 @@ export function lintSkill(input: SkillInput): SkillDiagnostic[] {
       if (nonCli.test(line)) {
         fail("skill.cli-only", "Document the public CLI entrypoint in distributed skill files.");
       }
-      const release = line.match(/\bLatest Java release:\s*`?(\d+(?:\.\d+)+(?:-[\w.-]+)?)/i)?.[1];
-      if (input.latestJava && release && release !== input.latestJava) {
-        fail(
-          "skill.latest-java",
-          "Update the pinned latest Java release or use the catalog lookup.",
-        );
+      // A version in a heading or historical example is not a declaration of the latest release.
+      if (
+        input.latestJava &&
+        [...line.matchAll(/`latestJava=([^`\s]+)`/g)].some(
+          ([, release]) => release !== input.latestJava,
+        )
+      ) {
+        fail("skill.latest-java", "Update the latestJava pin or use the catalog lookup.");
       }
 
       if (hasMissingReference(path, line, input.references)) {

@@ -116,22 +116,28 @@ describe("distributed skill guidance", () => {
     ]);
   });
 
-  it("compares fixed latest releases only when given an authoritative version", () => {
+  it("checks explicit latestJava pins independently of surrounding prose", () => {
     const references = {
-      "references/versioning.md":
-        "- Latest Java release: 26.2\n- Latest Java release: `26.4`\nExample version: 1.21.1",
+      "references/versioning.md": [
+        "- `latestJava=26.2`",
+        "- `latestJava=26.4`",
+        "Latest Java release: `26.2`",
+        "Example version: 1.21.1",
+        "Versión `latestJava=26.4` → `latestJava=26.3`",
+      ].join("\n"),
     };
     expect(lintSkill({ ...base, references })).toEqual([]);
     expect(lintSkill({ ...base, references, latestJava: "26.4" })).toMatchObject([
       { code: "skill.latest-java", path: "references/versioning.md", line: 1 },
+      { code: "skill.latest-java", path: "references/versioning.md", line: 5 },
     ]);
   });
 
   it("keeps CLI-only guidance in the skill and references", () => {
-    const markdown = `${base.markdown}Use the MCP server.`;
+    const markdown = `${base.markdown}Use the MCP server.\nDo not rely on a package API.`;
     const references = {
       "references/notes.md":
-        "Package API\n`get_version`\n`validate_datapack_project`\n@minecraft-skills/catalog",
+        "@minecraft-skills/mcp\n`get_version`\n`validate_datapack_project`\n@minecraft-skills/catalog",
     };
     const diagnostics = lintSkill({ ...base, markdown, references });
     expect(diagnostics).toHaveLength(5);

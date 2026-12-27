@@ -86,8 +86,32 @@ Replace `<domain>` below with one of those three prefixes.
 | `<domain> output-requirements` / `<domain> output-requirement <id>` | List generated-output checks or get one requirement. |
 | `<domain> response-patterns` / `<domain> response-pattern <id>` | List answer shapes for verified facts and gaps or get one pattern. |
 
-Before an intent-based search, translate non-English task wording into concise English Minecraft
-terms. Keep exact identifiers, namespace IDs, paths, project titles, and content literals unchanged,
+### Choosing a validator
+
+When you know the artifact type, select a check by ID. No task text or translation is required.
+
+```sh
+minecraft-skills minecraft suggest-lookups --validation-target paper-jar
+```
+
+The same request in MCP is `suggest_minecraft_lookups` with `{"validationTarget":"paper-jar"}`.
+It returns `plugin paper validate-jar <file.jar>` and `validate_paper_plugin_jar`. Suggestions
+do not read files. Run the CLI validator on a local JAR or supply descriptor and entry data to MCP.
+
+| Input | Target IDs |
+| --- | --- |
+| Pack directory | `datapack`, `resourcepack` |
+| Language files or a PNG | `translations`, `png` (structure), `png-alpha` (transparency) |
+| Plugin or mod JAR | `paper-jar`, `velocity-jar`, `fabric-jar` |
+| Configuration or server files | `mixin`, `server-properties`, `access-list` |
+
+The target determines the check. An optional task is only a label and can be in any language.
+An unknown target or conflicting domain is an error.
+
+Without a target, a descriptor such as `plugin.yml` or `fabric.mod.json` can identify the check.
+A bare JAR filename cannot identify its platform, and `pack.mcmeta` is shared by both pack types.
+Supply the target or an applicable domain to disambiguate. For free-text discovery, use short
+catalog terms in English. Preserve exact identifiers, paths, project titles and content literals,
 and answer in the user's requested language.
 
 ### `minecraft-skills minecraft`
@@ -117,7 +141,7 @@ and answer in the user's requested language.
 | `jars inventory <directory>` / `jars diff <left> <right>` | Collect and compare bounded Fabric, Paper/Bukkit and Velocity archive identities and hashes. |
 | `analyze-performance <file>` | Summarize a normalized performance time series and observed threshold violations. |
 | `explain-path [version] <path>` | Explain a data pack or resource pack path in version context. |
-| `suggest-lookups <task>` | Suggest the smallest lookup sequence for a task. |
+| `suggest-lookups [task] [--validation-target <id>]` | [Select a validator](#choosing-a-validator) or search by task. Supply at least one. |
 | `validate-access-list <file>` | Validate canonical whitelist, operator, and ban-list JSON without returning private values. |
 | `validate-mixin-config <file>` | Preflight a bounded Mixin configuration and optional archive-entry metadata. |
 
@@ -450,7 +474,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `get_cache_status`, `fetch_data`, `clean_cache` | Inspect or manage heavy generated data. |
 | `get_pack_migration_plan` | Build a version-aware data pack or resource pack migration checklist. |
 | `search_all` | Search across the major version-aware fact surfaces. |
-| `explain_pack_path`, `suggest_minecraft_lookups` | Interpret a path or plan a minimal lookup sequence. Set `compact: true` to get ranked candidates without full records. Explicit validation requests can return `suggestedMcpTools` alongside CLI suggestions. |
+| `explain_pack_path`, `suggest_minecraft_lookups` | Interpret a path or plan a lookup. Use [`validationTarget`](#choosing-a-validator) to get a CLI command and `suggestedMcpTools` directly. Use `task` with `compact: true` for ranked search results. |
 
 ### Data Packs
 

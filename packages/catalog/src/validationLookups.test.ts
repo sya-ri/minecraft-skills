@@ -1,13 +1,105 @@
 import { describe, expect, it } from "vitest";
-import { type LookupSuggestionOptions, searchAll, suggestMinecraftLookups } from "./index.js";
+import {
+  type LookupSuggestionOptions,
+  parseValidationTarget,
+  searchAll,
+  suggestMinecraftLookups,
+  validationTargets,
+} from "./index.js";
 
 const version = "1.21.11";
+
+describe("explicit validation targets", () => {
+  it.each(validationTargets)("selects %s without interpreting the task", (validationTarget) => {
+    const options = { version, validationTarget };
+    const direct = suggestMinecraftLookups(options);
+    expect(direct.task).toBe(validationTarget);
+    expect(direct.suggestedTools).toHaveLength(1);
+    expect(direct.suggestedMcpTools).toHaveLength(1);
+    expect(direct.catalog.results).toEqual([]);
+    expect(direct.scenarios.results).toEqual([]);
+    for (const task of [
+      "🧱 demo:Badge",
+      "¿Puedes revisar esto?",
+      "別の言語でも同じ検査を実行",
+      "Check a Fabric mod JAR, migrate a resource pack, inspect Java targets and latest.log",
+    ]) {
+      expect(suggestMinecraftLookups({ ...options, task })).toEqual({
+        ...direct,
+        task,
+        catalog: { ...direct.catalog, query: task },
+        scenarios: { ...direct.scenarios, query: task },
+      });
+    }
+  });
+
+  it("refuses a conflicting domain instead of falling back to text", () => {
+    expect(() =>
+      suggestMinecraftLookups({
+        version,
+        domain: "datapack",
+        validationTarget: "png",
+        task: "check a datapack",
+      }),
+    ).toThrow(/domain/);
+    expect(
+      suggestMinecraftLookups({
+        version,
+        domain: "resourcepack",
+        validationTarget: "png",
+      }).suggestedMcpTools,
+    ).toEqual(["validate_resourcepack_png"]);
+  });
+
+  it.each([
+    "",
+    "jar",
+    "pack.mcmeta",
+    "constructor",
+    "__proto__",
+    null,
+    5,
+  ])("rejects %j as a target", (input) => {
+    expect(() => parseValidationTarget(input)).toThrow(/validationTarget/);
+  });
+});
 
 function checks(cli: string, mcp: string, ...tasks: string[]) {
   return tasks.map((task) => ({ task, cli, mcp }));
 }
 
 describe("static validation discovery", () => {
+  it.each([
+    ["plugin.yml", "paper-jar"],
+    ["C:\\Program Files\\demo\\plugin.yml", "paper-jar"],
+    ["plugins/inventory/installed/plugin.yml", "paper-jar"],
+    ["./mod sources/fabric.mod.json", "fabric-jar"],
+    ["src/main/resources/paper-plugin.yml", "paper-jar"],
+    ["plugins/vel/velocity-plugin.json", "velocity-jar"],
+    ["módulos/fabric.mod.json", "fabric-jar"],
+    ["mod.client.mixins.json", "mixin"],
+    ["test\\server.properties", "server-properties"],
+    ["banned-players.json", "access-list"],
+  ] as const)("recognizes %s without a verb", (task, validationTarget) => {
+    const explicit = suggestMinecraftLookups({ version, validationTarget });
+    const inferred = suggestMinecraftLookups({ version, task });
+    expect(inferred.suggestedMcpTools).toEqual(explicit.suggestedMcpTools);
+    expect(inferred.suggestedTools).toEqual(explicit.suggestedTools);
+    expect(searchAll({ version, query: task, limit: 1 }).results[0]?.lookup).toBe(
+      explicit.suggestedTools[0]?.tool,
+    );
+  });
+
+  it("uses the caller's domain to disambiguate a JAR or shared pack metadata", () => {
+    const jar = suggestMinecraftLookups({ version, task: "dist/demo.jar", domain: "paper-plugin" });
+    expect(jar.suggestedMcpTools).toEqual(["validate_paper_plugin_jar"]);
+    for (const domain of ["datapack", "resourcepack"] as const) {
+      const result = suggestMinecraftLookups({ version, task: "upgrade/pack.mcmeta", domain });
+      expect(result.suggestedMcpTools).toEqual([`validate_${domain}_project`]);
+      expect(result.suggestedTools).toHaveLength(1);
+    }
+  });
+
   it.each([
     ...checks(
       "datapack validate-project 1.21.11 <directory>",
@@ -176,6 +268,13 @@ describe("static validation discovery", () => {
   });
 
   it.each<LookupSuggestionOptions>([
+    { task: "pack.mcmeta" },
+    { task: "plugin.jar" },
+    { task: "check-paper-plugin.jar" },
+    { task: "dist/check-velocity-plugin.jar" },
+    { task: "fabric.mod.json", domain: "paper-plugin" },
+    { task: "my-plugin.yml" },
+    { task: "write docs for src/main/resources/plugin.yml" },
     { task: "validate pack.mcmeta" },
     { task: "verify this plugin JAR" },
     { task: "check player velocity in a Paper plugin" },

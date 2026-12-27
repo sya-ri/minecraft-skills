@@ -12,6 +12,7 @@ export type DatapackProjectDiagnostic = {
   path: string;
   reference: string | null;
   source?: string;
+  line?: number;
   message: string;
 };
 
@@ -521,6 +522,11 @@ export function resolveDatapackProjectValidationLimits(
   };
 }
 
+// Keep the existing display string alongside the physical line for editor and CI annotations.
+function diagnosticLocation(value: string | number) {
+  return typeof value === "number" ? { source: `line ${value}`, line: value } : { source: value };
+}
+
 type DiagnosticCollector = {
   add: (diagnostic: DatapackProjectDiagnostic) => void;
   finish: () => {
@@ -544,6 +550,7 @@ function createDiagnosticCollector(options: {
     left.severity.localeCompare(right.severity) ||
     left.path.localeCompare(right.path) ||
     left.code.localeCompare(right.code) ||
+    (left.line ?? 0) - (right.line ?? 0) ||
     (left.source ?? "").localeCompare(right.source ?? "") ||
     (left.reference ?? "").localeCompare(right.reference ?? "");
   return {
@@ -564,7 +571,7 @@ function createDiagnosticCollector(options: {
         bounded.severity,
         bounded.code,
         bounded.path,
-        bounded.source ?? "",
+        bounded.line ?? bounded.source ?? "",
         bounded.reference ?? "",
       ].join("\0");
       if (keys.has(key)) {
@@ -976,9 +983,9 @@ function parseProjectJson(
   if (typeof file.content === "string") {
     try {
       parsed = JSON.parse(file.content) as unknown;
-    } catch (error) {
+    } catch {
       return {
-        error: `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        error: "Invalid JSON syntax.",
         nodes: 0,
         textCharacters: 0,
       };
@@ -1465,7 +1472,7 @@ export function validateDatapackReferenceGraph(
 
   const resolveFileReference = (reference: {
     source: DatapackElement;
-    sourceLocation: string;
+    sourceLocation: string | number;
     value: string;
     kind: FileReferenceKind;
     required: boolean;
@@ -1483,7 +1490,7 @@ export function validateDatapackReferenceGraph(
         code: "invalid-resource-location",
         path: reference.source.file.path,
         reference: reference.value,
-        source: reference.sourceLocation,
+        ...diagnosticLocation(reference.sourceLocation),
         message: "Datapack references must be valid lowercase resource locations.",
       });
       return;
@@ -1527,7 +1534,7 @@ export function validateDatapackReferenceGraph(
         code: "external-reference-unverified",
         path: reference.source.file.path,
         reference: parsed.id,
-        source: reference.sourceLocation,
+        ...diagnosticLocation(reference.sourceLocation),
         message:
           "Reference may be supplied by another pack or mod and cannot be verified from the submitted project alone.",
       });
@@ -1539,7 +1546,7 @@ export function validateDatapackReferenceGraph(
       code: "missing-datapack-reference",
       path: reference.source.file.path,
       reference: parsed.id,
-      source: reference.sourceLocation,
+      ...diagnosticLocation(reference.sourceLocation),
       message: `Required ${reference.kind} reference does not exist in the submitted project or bundled vanilla paths for Java ${options.version}.`,
     });
   };
@@ -1808,7 +1815,7 @@ export function validateDatapackReferenceGraph(
           code: "function-line-limit-exceeded",
           path: element.file.path,
           reference: element.id,
-          source: `line ${index + 1}`,
+          ...diagnosticLocation(index + 1),
           message: `Function inspection exceeds the applied ${limits.maxFunctionLines}-line aggregate limit.`,
         });
         break;
@@ -1824,7 +1831,7 @@ export function validateDatapackReferenceGraph(
         continued.push(part.slice(0, -1));
         continue;
       }
-      const source = `line ${index + 1 - continued.length}`;
+      const lineNumber = index + 1 - continued.length;
       const line = continued.length ? continued.join("") + part : part;
       continued.length = 0;
       if (!line || line.startsWith("#")) {
@@ -1840,7 +1847,7 @@ export function validateDatapackReferenceGraph(
           code: "dynamic-function-reference-unverified",
           path: element.file.path,
           reference: null,
-          source,
+          ...diagnosticLocation(lineNumber),
           message: "Macro-expanded function references cannot be resolved statically.",
         });
       }
@@ -1857,7 +1864,7 @@ export function validateDatapackReferenceGraph(
           code: "command-root-unverified",
           path: element.file.path,
           reference: tokens[0] && /^[\w.:-]+$/.test(tokens[0]) ? tokens[0] : null,
-          source,
+          ...diagnosticLocation(lineNumber),
           message: `Command name absent from the vanilla Java ${options.version} report. Check the spelling or required extensions.`,
         });
         continue;
@@ -1866,7 +1873,7 @@ export function validateDatapackReferenceGraph(
       for (const reference of references) {
         resolveFileReference({
           source: element,
-          sourceLocation: source,
+          sourceLocation: lineNumber,
           value: reference.startsWith("#") ? reference.slice(1) : reference,
           kind: reference.startsWith("#") ? "tag/function" : "function",
           required: true,

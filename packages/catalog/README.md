@@ -533,6 +533,9 @@ const pathExplanation = explainPackPath({
   path: "assets/example/items/widget.json",
   domain: "resourcepack",
 });
+// A target alone selects the check. A task label in any language is optional.
+const validator = suggestMinecraftLookups({ validationTarget: "paper-jar" });
+// validator.suggestedMcpTools contains "validate_paper_plugin_jar".
 const lookupSuggestions = suggestMinecraftLookups({
   version: "26.2",
   task: "migrate resource pack item model",

@@ -120,6 +120,14 @@ import {
   prepareDatapackTagResolution,
   resolveDatapackTagGraph,
 } from "./datapackTag.js";
+import {
+  inferValidationTargets,
+  mentionsDatapack,
+  mentionsModrinthCompatibility,
+  mentionsPackMigration,
+  mentionsPaperPlugin,
+  mentionsResourcepack,
+} from "./discoveryHints.js";
 import { inspectModrinthArchive } from "./modrinthZip.js";
 import {
   fetchPaperMemberDetails,
@@ -245,7 +253,12 @@ import {
   type VersionIndexData,
   type VersionSummaryData,
 } from "./schemas.js";
-import { mentionsDatapack, mentionsResourcepack, validationLookups } from "./validationLookups.js";
+import {
+  fileValidationTargets,
+  type ValidationLookup,
+  type ValidationTarget,
+  validationLookup,
+} from "./validationLookups.js";
 
 export * from "./blockbenchProject.js";
 export { getCliCommand, listCliCommands } from "./cliCommands.js";
@@ -358,6 +371,11 @@ export {
 export { vorbisIdentificationPageBytes } from "./resourcepackSound.js";
 export * from "./serverAccessList.js";
 export * from "./serverProperties.js";
+export {
+  parseValidationTarget,
+  type ValidationTarget,
+  validationTargets,
+} from "./validationLookups.js";
 export * from "./velocityMeta.js";
 export * from "./velocityPluginJar.js";
 export * from "./waveAudio.js";
@@ -757,16 +775,20 @@ export type PackPathExplanation = {
 };
 
 export type LookupSuggestionOptions = {
-  task: string;
   edition?: string;
   version?: string;
   domain?: "datapack" | "resourcepack" | "paper-plugin";
   limit?: number;
-};
+} & (
+  | { task: string; validationTarget?: ValidationTarget }
+  | { validationTarget: ValidationTarget; task?: string }
+);
 
 export type LookupSuggestionResult = {
   schemaVersion: 1;
   task: string;
+  /** A caller-selected check. Free-text hints do not set this field. */
+  validationTarget?: ValidationTarget;
   edition: EditionData;
   version: string;
   domain?: "datapack" | "resourcepack" | "paper-plugin";
@@ -2393,16 +2415,6 @@ function scoreDiscoveryMatch(query: string, actual: string[], semantic: string[]
   }, 0);
 }
 
-function isModrinthCompatibilityTask(value: string): boolean {
-  const normalized = normalizeSearchText(value);
-  const hasModrinthContext = /\b(modrinth|mods?|modpacks?)\b/.test(normalized);
-  const hasCompatibilityIntent =
-    /\b(compatibility|compatible|common versions?|same versions?|together|work with)\b/.test(
-      normalized,
-    ) || /互換|共通.*バージョン|一緒に使/.test(value);
-  return hasModrinthContext && hasCompatibilityIntent;
-}
-
 function resourcepackDiscoveryTerms(path: string): string {
   const terms = ["resourcepack resource pack", "asset"];
   if (path.includes("/items/")) terms.push("item item definition model");
@@ -3543,6 +3555,8 @@ export function getVersionIndex(edition = "java"): VersionIndexData {
 // Keep only verified IDs. Aliases and misses still consult the current index.
 const verifiedVersionIds = new Map<string, ReadonlySet<string>>();
 
+export class UnsupportedVersionError extends Error {}
+
 export function resolveVersion(edition = "java", requested = "latest"): string {
   if (verifiedVersionIds.get(edition)?.has(requested)) return requested;
   const index = getVersionIndex(edition);
@@ -3558,7 +3572,7 @@ export function resolveVersion(edition = "java", requested = "latest"): string {
     return index.latest.snapshot;
   }
   if (!ids.has(requested)) {
-    throw new Error(`Unsupported ${edition} version: ${requested}`);
+    throw new UnsupportedVersionError(`Unsupported ${edition} version: ${requested}`);
   }
   return requested;
 }
@@ -5876,13 +5890,14 @@ function parseValidationContent(options: {
   }
   try {
     return { value: JSON.parse(options.content) as unknown, contentKind: "json" };
-  } catch (error) {
+  } catch {
+    // Native parser errors may quote the submitted file in logs and diagnostics.
     return {
       value: null,
       contentKind: "json",
       issue: validationIssue({
         path: options.file.path,
-        message: `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        message: "Invalid JSON syntax.",
         keyword: "parse",
       }),
     };
@@ -6160,16 +6175,50 @@ export function explainPackPath(options: PackPathExplanationOptions): PackPathEx
 }
 
 export function suggestMinecraftLookups(options: LookupSuggestionOptions): LookupSuggestionResult {
-  const task = options.task.trim();
+  const task = options.task?.trim() || options.validationTarget;
   if (!task) {
-    throw new Error("suggestMinecraftLookups requires a non-empty task");
+    throw new Error("suggestMinecraftLookups requires a non-empty task or validationTarget");
   }
   const edition = Edition.assert(options.edition ?? "java");
   const version = resolveVersion(edition, options.version ?? "latest");
   const limit = normalizeLimit(options.limit, 8, 50);
+  const validationResult = (validators: ValidationLookup[]): LookupSuggestionResult => {
+    const domain = validators.length === 1 ? validators[0]?.domain : undefined;
+    const scope = domain && domain !== "minecraft" ? { domain } : {};
+    const section = { query: task, ...scope, limit, truncated: false };
+    return {
+      schemaVersion: 1,
+      task,
+      edition,
+      version,
+      ...scope,
+      suggestedTools: validators.length
+        ? validators.map(({ lookup: tool, reason }) => ({ tool, reason }))
+        : [
+            {
+              tool: "minecraft suggest-lookups --validation-target <id>",
+              reason:
+                "The filename and domain do not identify one check. Specify the artifact type.",
+            },
+          ],
+      ...(validators.length ? { suggestedMcpTools: validators.map(({ mcpTool }) => mcpTool) } : {}),
+      catalog: { ...section, results: [] },
+      scenarios: { ...section, results: [] },
+    };
+  };
+  // A target is an instruction. Optional task text is only a label, in any language.
+  if (options.validationTarget !== undefined) {
+    const validator = validationLookup(options.validationTarget, version, options.domain);
+    return { ...validationResult([validator]), validationTarget: options.validationTarget };
+  }
+  const fileTargets = fileValidationTargets(task, options.domain);
+  if (fileTargets)
+    return validationResult(fileTargets.map((target) => validationLookup(target, version)));
   const lower = task.toLowerCase();
   const normalizedTask = normalizeSearchText(task);
-  const validators = validationLookups(task, normalizedTask, version, options.domain);
+  const validators = inferValidationTargets(task, normalizedTask, options.domain).map((target) =>
+    validationLookup(target, version),
+  );
   const paperItemDeliveryTask = isPaperItemDeliveryDiscoveryQuery(task);
   const paperInventoryGuiTask = isPaperInventoryGuiDiscoveryQuery(task);
   const paperDisplayInteractionContractTask = isPaperDisplayInteractionContractDiscoveryQuery(
@@ -6193,10 +6242,10 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
   const hasDatapackContext = mentionsDatapack(normalizedTask);
   const hasResourcepackContext = mentionsResourcepack(normalizedTask);
   const hasExplicitPaperContext =
-    /\b(?:paper[-_\s]+plugin|bukkit|spigot|offlineplayer|playerprofile|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
+    /\b(?:bukkit|spigot|offlineplayer|playerprofile|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
       lower,
     ) ||
-    /\bpaper\s*(?:の)?プラグイン/.test(lower) ||
+    mentionsPaperPlugin(normalizedTask) ||
     /\bplugin chunk tickets?\b/.test(lower) ||
     (/\bpaper\b/.test(lower) && !hasDatapackContext && !hasResourcepackContext) ||
     paperDisplayInteractionContractTask ||
@@ -6213,15 +6262,15 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
     /\b(?:plugin[-\s]+messag(?:e|ing)|custom[-\s]+payload|rpc|codec|request[-\s]+correlation|chunked[-\s]+upload)\b/.test(
       lower,
     );
-  const suggestedTools: LookupSuggestionResult["suggestedTools"] = [];
+  const validation = validators.length ? validationResult(validators) : undefined;
+  const suggestedTools: LookupSuggestionResult["suggestedTools"] = validation?.suggestedTools ?? [];
   const add = (tool: string, reason: string) => {
     if (!suggestedTools.some((entry) => entry.tool === tool)) {
       suggestedTools.push({ tool, reason });
     }
   };
 
-  for (const validator of validators) add(validator.lookup, validator.reason);
-  if (validators.length === 0) {
+  if (!validation) {
     add(
       `minecraft search-all ${JSON.stringify(task)} --version ${version}`,
       "Start with a cross-domain search.",
@@ -6277,14 +6326,8 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "Analyze a bounded normalized Minecraft performance time series without inferring a root cause.",
     );
   }
-  const migrationTask =
-    /\b(migrat(?:e|es|ed|ing|ion)?|upgrad(?:e|es|ed|ing)|port(?:s|ed|ing)?|version|pack format)\b/.test(
-      normalizedTask,
-    ) ||
-    /移行|アップグレード|バージョン/.test(lower) ||
-    (/\bfrom\b/.test(lower) && /\bto\b/.test(lower));
   if (
-    migrationTask &&
+    mentionsPackMigration(normalizedTask) &&
     !paperInventoryGuiTask &&
     !paperPersistentDataContractTask &&
     (!paperItemStackSemanticIdentityTask || hasDatapackContext || hasResourcepackContext)
@@ -6296,23 +6339,7 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       add(`minecraft pack-format ${version} resourcepack`, "Check target resource pack format.");
     }
   }
-  if (validators.length > 0) {
-    // A direct validator already resolves the task. Do not expand unrelated authoring scenarios.
-    const domain = validators.length === 1 ? validators[0]?.domain : undefined;
-    const scope = domain && domain !== "minecraft" ? { domain } : {};
-    const section = { query: task, ...scope, limit, truncated: false };
-    return {
-      schemaVersion: 1,
-      task,
-      edition,
-      version,
-      ...scope,
-      suggestedTools,
-      suggestedMcpTools: validators.map(({ mcpTool }) => mcpTool),
-      catalog: { ...section, results: [] },
-      scenarios: { ...section, results: [] },
-    };
-  }
+  if (validation) return validation;
   if (!searchDomain || searchDomain === "datapack") {
     if (
       /(command|execute|function|advancement|loot|recipe|predicate|tag|datapack|data pack)/.test(
@@ -6450,7 +6477,7 @@ export function suggestMinecraftLookups(options: LookupSuggestionOptions): Looku
       "Resolve the current official velocity-api coordinate, repository, documentation, and applicable Java requirement.",
     );
   }
-  if (!options.domain && isModrinthCompatibilityTask(task)) {
+  if (!options.domain && mentionsModrinthCompatibility(normalizedTask)) {
     add(
       "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
       "Resolve common game-version/loader metadata pairs and concrete project version candidates.",
@@ -7082,12 +7109,12 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     return false;
   };
 
-  for (const { mcpTool: _tool, reason: _reason, ...entry } of validationLookups(
-    query,
-    normalizeSearchText(query),
-    version,
-    options.domain,
-  )) {
+  const normalizedQuery = normalizeSearchText(query);
+  const targets =
+    fileValidationTargets(query, options.domain) ??
+    inferValidationTargets(query, normalizedQuery, options.domain);
+  for (const target of targets) {
+    const { mcpTool: _tool, reason: _reason, ...entry } = validationLookup(target, version);
     addCrossResult(results, { ...entry, score: dedicatedToolRouteScore });
   }
 
@@ -7107,7 +7134,7 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     });
   }
 
-  if (!options.domain && isModrinthCompatibilityTask(query)) {
+  if (!options.domain && mentionsModrinthCompatibility(normalizedQuery)) {
     addCrossResult(results, {
       surface: "modrinth-tools",
       domain: "minecraft",

@@ -190,6 +190,8 @@ describe("MCP server input and evaluation surface", () => {
       ["search_fabric_api_types", { gameVersion: "invalid/path" }],
       ["search_paper_members", { kind: "invalid" }],
       ["latest_version", { edition: "invalid" }],
+      ["suggest_minecraft_lookups", {}],
+      ["suggest_minecraft_lookups", { task: "check a datapack", validationTarget: "unknown" }],
       ["validate_pack_files", { domain: "datapack" }],
       ["validate_pack_files", { domain: "datapack", files: "wrong-type" }],
       ["validate_pack_files", { domain: "datapack", files: [{ path: "pack.mcmeta" }] }],
@@ -242,6 +244,15 @@ describe("MCP server input and evaluation surface", () => {
       (await client.callTool({ name: "search_paper_members", arguments: filters })).isError,
     ).not.toBe(true);
     expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith("search_paper_members", filters);
+    const name = "suggest_minecraft_lookups";
+    for (const request of [
+      { validationTarget: "paper-jar" },
+      { task: "check a data pack" },
+      { task: "check a data pack", validationTarget: "png" },
+    ]) {
+      expect((await client.callTool({ name, arguments: request })).isError).not.toBe(true);
+      expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith(name, request);
+    }
   });
 
   it("records rejected normal calls as tool errors with their own receipt", async () => {

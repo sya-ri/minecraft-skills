@@ -25,6 +25,8 @@ import {
   getSupportMatrix,
   getVersionDetail,
   getVersionIndex,
+  listCliCommands,
+  validationTargets,
 } from "@minecraft-skills/catalog";
 import {
   classifyProjectEntry,
@@ -4904,6 +4906,51 @@ describe("minecraft-skills CLI", () => {
     expect(
       experienceRewardOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
     ).toBe(false);
+  });
+
+  it.each(
+    validationTargets,
+  )("suggests a registered command for %s without a task", async (target) => {
+    const result = await capture(["minecraft", "suggest-lookups", "--validation-target", target]);
+    expect(result.code).toBe(0);
+    const suggestion = JSON.parse(result.stdout.join("\n"));
+    expect(suggestion.validationTarget).toBe(target);
+    expect(suggestion.suggestedTools).toHaveLength(1);
+    const command = suggestion.suggestedTools[0].tool;
+    expect(listCliCommands().some((path) => command.startsWith(`${path} `))).toBe(true);
+  });
+
+  it("uses the requested check and version even with conflicting task wording", async () => {
+    const task = "migrate a resource pack and verify a Paper plugin JAR";
+    const result = await capture([
+      "minecraft",
+      "suggest-lookups",
+      task,
+      "--validation-target",
+      "datapack",
+      "--version",
+      "1.21.11",
+    ]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      task,
+      suggestedTools: [{ tool: "datapack validate-project 1.21.11 <directory>" }],
+      suggestedMcpTools: ["validate_datapack_project"],
+    });
+  });
+
+  it.each([
+    { args: [] },
+    { args: ["check a datapack", "--validation-target"] },
+    { args: ["check a datapack", "--validation-target", "unknown"] },
+    { args: ["check a datapack", "--validation-targt", "png"] },
+    { args: ["--validation-target", "png", "--validation-target", "datapack"] },
+    { args: ["--validation-target", "png", "--domain", "datapack"] },
+  ])("rejects invalid lookup arguments $args", async ({ args }) => {
+    const result = await capture(["minecraft", "suggest-lookups", ...args]);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr).toHaveLength(1);
   });
 
   it("routes inventory GUI lookup suggestions to Paper without migration false positives", async () => {

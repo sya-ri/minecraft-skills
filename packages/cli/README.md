@@ -184,6 +184,7 @@ minecraft-skills data manifest
 minecraft-skills data fetch paper-api-surface --version 26.2
 minecraft-skills minecraft list
 minecraft-skills minecraft search-all "bundle item model" --domain resourcepack
+minecraft-skills minecraft suggest-lookups --validation-target paper-jar
 minecraft-skills minecraft suggest-lookups "migrate resource pack item model" --domain resourcepack
 minecraft-skills minecraft analyze-log ./logs/latest.log --max-mixin-failures 50
 minecraft-skills minecraft inspect-java-targets ./plugins/example.jar --java 21
@@ -270,11 +271,11 @@ minecraft-skills player-profile lookup-name jeb_
 minecraft-skills player-profile textures 853c80ef-3c37-49fd-aa49-938b674adae6
 ```
 
-For intent-based discovery searches, translate non-English user wording into concise English
-canonical Minecraft terms before passing the query. Keep exact identifiers, namespace IDs, file
-paths, project titles, and content literals unchanged. Use the English terms only for the lookup and
-keep the user's requested response language. The CLI does not expand language-specific aliases or
-reject Unicode query values.
+For a known check, pass a [target ID](https://github.com/sya-ri/minecraft-skills/blob/main/docs/USAGE.md#choosing-a-validator)
+to `suggest-lookups --validation-target`. The CLI lists the IDs in `--help`. No task or translation
+is required. Optional task text is echoed without affecting the selection. For free-text search,
+use concise English catalog terms. Keep identifiers, paths, titles and content literals unchanged
+and answer in the user's requested language.
 
 `plugin paper members` is read-only unless `--fetch-missing` is explicitly supplied. This flag
 downloads only a missing exact-version surface into the local cache, checks manifest size and

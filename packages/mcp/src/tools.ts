@@ -131,6 +131,7 @@ import {
   normalizeMigrationBlockStates,
   paperMemberDetailsLimits,
   paperPluginJarValidationLimits,
+  parseValidationTarget,
   playerSkinLayoutValidationLimits,
   type RegistryEntryComparisonOptions,
   type ResourcepackPngAlphaBoundsLimits,
@@ -184,6 +185,7 @@ import {
   validateServerProperties,
   validateTextureMetadata,
   validateVelocityPluginArchiveMetadata,
+  validationTargets,
   velocityPluginJarValidationLimits,
   vorbisIdentificationPageBytes,
 } from "@minecraft-skills/catalog";
@@ -213,6 +215,7 @@ type ToolDefinition = {
     type: "object";
     properties: Record<string, unknown>;
     required?: string[];
+    anyOf?: { required: string[] }[];
     additionalProperties: false;
   };
 };
@@ -2768,12 +2771,17 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "suggest_minecraft_lookups",
-    description: `Suggest focused lookups for a Minecraft task. Explicit artifact checks return the relevant CLI commands and suggestedMcpTools. Pass local paths to the CLI and supply the requested contents or metadata to MCP. ${semanticSearchGuidance}`,
+    description: `Supply validationTarget or task. For a known check, use validationTarget alone to get the CLI command and suggestedMcpTools without translating the request. Use the CLI for local paths and MCP for supplied data. ${semanticSearchGuidance}`,
     inputSchema: {
       type: "object",
       properties: {
         edition: { type: "string", enum: ["java"], default: "java" },
         version: { type: "string", default: "latest" },
+        validationTarget: {
+          type: "string",
+          enum: validationTargets,
+          description: "Select a validator directly. Takes precedence over task wording.",
+        },
         task: { type: "string", description: semanticSearchGuidance },
         compact: {
           type: "boolean",
@@ -2784,7 +2792,7 @@ export const tools: ToolDefinition[] = [
         domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
         limit: { type: "number", default: 8 },
       },
-      required: ["task"],
+      anyOf: [{ required: ["task"] }, { required: ["validationTarget"] }],
       additionalProperties: false,
     },
   },
@@ -5562,15 +5570,23 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "suggest_minecraft_lookups") {
-      if (typeof args.task !== "string") {
-        throw new Error("suggest_minecraft_lookups requires string task");
+      if (args.task !== undefined && typeof args.task !== "string") {
+        throw new Error("suggest_minecraft_lookups task must be a string");
+      }
+      const validationTarget =
+        args.validationTarget === undefined
+          ? undefined
+          : parseValidationTarget(args.validationTarget);
+      if (!validationTarget && !args.task?.trim()) {
+        throw new Error("suggest_minecraft_lookups requires task or validationTarget");
       }
       const domain = authoringDomainArg(args.domain);
       const compact = optionalBooleanArg(args, name, "compact");
       const result = suggestMinecraftLookups({
         edition,
         version: typeof args.version === "string" ? args.version : "latest",
-        task: args.task,
+        task: args.task ?? "",
+        ...(validationTarget ? { validationTarget } : {}),
         ...(domain ? { domain } : {}),
         ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
       });

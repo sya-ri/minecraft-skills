@@ -26,7 +26,7 @@ Run `npx minecraft-skills-lint --help` to see all targets and options.
 | `paper-jar`, `velocity-jar`, `fabric-jar` | One built JAR. Checks supported descriptors, entries and archive evidence. Velocity accepts `--target-java <release>`. |
 | `mixin` | One Mixin JSON configuration. Runtime compatibility and application can remain unknown. |
 | `server-properties` | One `.properties` file. Checks a stable subset without printing property values. This check always reports incomplete coverage. |
-| `skill` | A Minecraft Skills directory. Checks `SKILL.md`, `agents/openai.yaml`, local Markdown references, CLI examples and pinned latest Java claims against the catalog. |
+| `skill` | A Minecraft Skills directory. Checks `SKILL.md`, `agents/openai.yaml`, local Markdown references, CLI examples and explicit `latestJava` pins against the catalog. |
 
 Specify the pack's target with `--version` for the first three targets. Choose an exact version
 for reproducible checks. Unknown command roots may come from mods. Function argument grammar,
@@ -102,3 +102,8 @@ process.exitCode = lintExitCode(report, { failOnWarning: true });
 `lint` throws for usage or input failures. Use `lintSkill` to check an in-memory skill,
 including its skill-relative reference map. Supply `cliCommands` and `latestJava` when
 checking examples against a specific catalog snapshot. The `skill` target supplies both.
+
+Use the inline code form `` `latestJava=26.4` `` to pin the current release for a snapshot.
+The check reads the key and value in any surrounding language. Version numbers in ordinary
+prose and historical examples are ignored. For instructions that should stay current, prefer
+`minecraft-skills minecraft latest` over a pin.

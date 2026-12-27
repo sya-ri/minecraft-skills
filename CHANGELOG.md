@@ -10,11 +10,16 @@ All notable changes to this project are documented here.
   and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
 - Three [artifact evaluations](evals/README.md) for checking AI-authored recipes, resource
   pack pixels and Paper command behavior against explicit requests.
-- Direct validation suggestions in English and Japanese. Project checks now cover command
-  names, recognized asset JSON, embedded dependencies and paired texture metadata.
+- Select a validator by target ID in the catalog, CLI and MCP, without a natural-language
+  query. Project checks now cover command names, recognized asset JSON, embedded dependencies
+  and paired texture metadata.
 
 ### Changed
 
+- Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
+  Pack syntax errors omit parser excerpts that could contain file contents.
+- The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer
+  treats the English phrase "Latest Java release" as a version declaration.
 - Shortened the three skill workflows and MCP prompts. Skill validation now checks examples
   against the CLI command registry and verifies the packaged references.
 - Pack `validate-files` commands return exit status 1 for invalid files. Missing optional schema

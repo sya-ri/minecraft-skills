@@ -5,3 +5,9 @@ export const titles = {
 };
 
 export const tasks = Object.keys(titles);
+
+// Acceptance data from the waypoint brief, independent of the submitted pack.
+export const waypointNames = [
+  { locale: "ja_jp", name: "道しるべ", id: "japanese-name" },
+  { locale: "en_us", name: "Wayfinder", id: "english-name" },
+];

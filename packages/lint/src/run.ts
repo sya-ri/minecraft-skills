@@ -1,6 +1,9 @@
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { velocityPluginJarValidationLimits } from "@minecraft-skills/catalog";
+import {
+  UnsupportedVersionError,
+  velocityPluginJarValidationLimits,
+} from "@minecraft-skills/catalog";
 import {
   type LintDiagnostic,
   type LintPolicy,
@@ -13,7 +16,7 @@ import { ProjectScanLimitError } from "./projectFiles.js";
 
 const help = `Usage
   minecraft-skills-lint datapack <root> --version <java-edition> [--allow-merged-namespace-dependencies]
-  minecraft-skills-lint resourcepack|assets <root> --version <java-edition> [--reference-locale en_us] [--required-locale ja_jp]...
+  minecraft-skills-lint resourcepack|assets <root> --version <java-edition> [--reference-locale <locale>] [--required-locale <locale>]...
   minecraft-skills-lint paper-jar|fabric-jar <file.jar>
   minecraft-skills-lint velocity-jar <file.jar> [--target-java <release>]
   minecraft-skills-lint mixin <config.json>
@@ -159,9 +162,7 @@ function diagnosticLine(report: LintReport, diagnostic: LintDiagnostic, github: 
   const location = diagnostic.line ? `${file}:${diagnostic.line}` : file;
   const detail = [
     diagnostic.message,
-    diagnostic.line && diagnostic.source === `line ${diagnostic.line}`
-      ? undefined
-      : diagnostic.source,
+    report.kind === "datapack" && diagnostic.line ? undefined : diagnostic.source,
     diagnostic.locale,
     diagnostic.reference,
   ]
@@ -234,7 +235,7 @@ export function runLintCli(
     const reason =
       error instanceof ProjectScanLimitError
         ? error.message
-        : error instanceof Error && error.message.startsWith("Unsupported java version:")
+        : error instanceof UnsupportedVersionError
           ? "Unsupported Java Edition version."
           : "Cannot validate input. Check its path, file type, UTF-8 text, size and local data.";
     out.error(`minecraft-skills-lint ${parsed.target.kind} — ${reason}`);

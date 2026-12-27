@@ -19,6 +19,7 @@ import {
   getVersionDetail,
   getVersionIndex,
   listDomains,
+  validationTargets,
 } from "@minecraft-skills/catalog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callMinecraftSkillsTool, listMinecraftSkillsTools, tools } from "./tools.js";
@@ -2738,29 +2739,67 @@ describe("MCP tools", () => {
     expect(sparseJson.content[0]?.text).toContain('"maxContentNodes"');
   });
 
-  it.each([
-    ["check a data pack for broken references", "validate_datapack_project"],
-    ["データパックの参照切れを検査", "validate_datapack_project"],
-    ["check resourcepack references", "validate_resourcepack_project"],
-    ["check a resource pack for missing translations", "validate_resourcepack_translations"],
-    ["リソースパックの翻訳漏れをチェック", "validate_resourcepack_translations"],
-    ["Check resource pack PNG transparency", "inspect_resourcepack_png_alpha_bounds"],
-    ["Check a resourcepack PNG file", "validate_resourcepack_png"],
-    ["verify Paper plugin jar", "validate_paper_plugin_jar"],
-    ["Velocity plugin JAR validation", "validate_velocity_plugin_jar"],
-    ["validate Fabric mod JAR", "validate_fabric_mod"],
-    ["check Mixin config", "validate_mixin_config"],
-    ["check server.properties", "validate_server_properties"],
-    ["check whitelist.json", "validate_server_access_list"],
-  ])("suggests a registered validator for %s", async (task, validator) => {
-    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task,
-      version: "1.21.11",
+  it("advertises all validation targets without requiring a task", () => {
+    const tool = tools.find(({ name }) => name === "suggest_minecraft_lookups");
+    expect(tool?.inputSchema.required ?? []).not.toContain("task");
+    expect(tool?.inputSchema.properties.validationTarget).toMatchObject({
+      type: "string",
+      enum: validationTargets,
     });
-    const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
-    expect(suggestion.suggestedMcpTools).toEqual([validator]);
+  });
+
+  it.each([
+    ["datapack", "check a data pack for broken references", "validate_datapack_project"],
+    ["resourcepack", "check resourcepack references", "validate_resourcepack_project"],
+    [
+      "translations",
+      "check a resource pack for missing translations",
+      "validate_resourcepack_translations",
+    ],
+    ["png-alpha", "Check resource pack PNG transparency", "inspect_resourcepack_png_alpha_bounds"],
+    ["png", "Check a resourcepack PNG file", "validate_resourcepack_png"],
+    ["paper-jar", "verify Paper plugin jar", "validate_paper_plugin_jar"],
+    ["velocity-jar", "Velocity plugin JAR validation", "validate_velocity_plugin_jar"],
+    ["fabric-jar", "validate Fabric mod JAR", "validate_fabric_mod"],
+    ["mixin", "check Mixin config", "validate_mixin_config"],
+    ["server-properties", "check server.properties", "validate_server_properties"],
+    ["access-list", "check whitelist.json", "validate_server_access_list"],
+  ])("suggests a registered validator for %s", async (validationTarget, task, validator) => {
     expect(tools.some((tool) => tool.name === validator)).toBe(true);
-    expect(suggestion.suggestedTools).toHaveLength(1);
+    for (const input of [{ validationTarget }, { task }]) {
+      const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
+      const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
+      expect(suggestion.suggestedMcpTools).toEqual([validator]);
+      expect(suggestion.suggestedTools).toHaveLength(1);
+    }
+  });
+
+  it("keeps the selected target in compact output despite conflicting prose", async () => {
+    const task = "check a Paper plugin JAR and migrate a data pack";
+    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
+      validationTarget: "png",
+      task,
+      compact: true,
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      compact: true,
+      task,
+      validationTarget: "png",
+      suggestedMcpTools: ["validate_resourcepack_png"],
+      suggestedTools: [{ tool: "resourcepack validate-png <file>" }],
+    });
+  });
+
+  it.each([
+    {},
+    { task: "  " },
+    { task: 42, validationTarget: "png" },
+    { task: "check a datapack", validationTarget: "unknown" },
+    { task: "check a datapack", validationTarget: null },
+    { validationTarget: "png", domain: "datapack" },
+  ])("rejects invalid lookup arguments %j", async (input) => {
+    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
+    expect(result.isError).toBe(true);
   });
 
   it("keeps the same ranked lookup IDs with compact output", async () => {

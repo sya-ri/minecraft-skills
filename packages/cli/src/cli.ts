@@ -129,6 +129,7 @@ import {
   normalizeMigrationBlockStates,
   type PlayerSkinSourceRectangleInput,
   paperPluginJarValidationLimits,
+  parseValidationTarget,
   playerSkinLayoutValidationLimits,
   type RegistryEntryComparisonOptions,
   type ResourcepackPngAlphaBoundsLimits,
@@ -177,6 +178,7 @@ import {
   validateServerProperties,
   validateTextureMetadata,
   validateVelocityPluginJar,
+  validationTargets,
   velocityPluginJarValidationLimits,
 } from "@minecraft-skills/catalog";
 import {
@@ -1116,6 +1118,7 @@ function printHelp(output: Output, command: string[] = []): void {
 Version-aware Minecraft authoring facts for AI agents and pack/plugin authors.
 All fact commands print JSON unless noted. Treat missing, unknown, or not-extracted fields as gaps,
 not permission to guess.
+For a known check, use minecraft suggest-lookups --validation-target <id> without task text.
 For intent-based discovery searches, translate non-English user intent into concise English
 canonical Minecraft terms before passing a query. Keep exact identifiers, namespace IDs, file
 paths, project titles, and content literals unchanged. Use the English terms only for the lookup;
@@ -1359,7 +1362,9 @@ Grouped commands:
   minecraft-skills minecraft search <query> [--domain datapack|resourcepack|paper-plugin] [--kind kind] [--limit 10]
   minecraft-skills minecraft search-all <query...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 20]
   minecraft-skills minecraft explain-path [version] <path> [--domain datapack|resourcepack]
-  minecraft-skills minecraft suggest-lookups <task...> [--version latest] [--domain datapack|resourcepack|paper-plugin]
+  minecraft-skills minecraft suggest-lookups --validation-target ${validationTargets.join("|")} [--version latest]
+  minecraft-skills minecraft suggest-lookups <task...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 8]
+      A validation target selects a check directly. Task wording is optional and does not affect that selection.
   minecraft-skills minecraft analyze-log <file> [--max-input-bytes bytes] [--max-characters chars] [--max-lines count] [--max-line-characters chars] [--max-events count] [--max-exception-chains count] [--max-mixin-failures count] [--max-class-loading-failures count] [--max-exception-depth count] [--max-exception-entries count] [--max-stack-frames count]
   minecraft-skills minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]
     [--max-platforms count] [--max-artifacts count] [--max-components count] [--max-text-characters chars] [--max-retained-text-characters chars]
@@ -3721,19 +3726,27 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "suggest-lookups") {
-      const task = positionalArgs(args).join(" ");
-      if (!task) {
-        throw new Error("suggest-lookups command requires a task");
+      const values = ["--validation-target", "--domain", "--version", "--limit"];
+      const task = positionalArgsWithOptions(args, { values }).join(" ");
+      for (const option of ["--edition", ...values]) {
+        if (args.indexOf(option) !== args.lastIndexOf(option)) {
+          throw new Error(`suggest-lookups option must not be repeated: ${option}`);
+        }
       }
-      const domain = args.includes("--domain")
-        ? readOptionalAuthoringDomain(readOption(args, "--domain", ""))
+      const validationTarget = args.includes("--validation-target")
+        ? parseValidationTarget(readOption(args, "--validation-target", ""))
         : undefined;
+      if (!validationTarget && !task.trim()) {
+        throw new Error("suggest-lookups requires a task or --validation-target");
+      }
+      const domain = readOptionalAuthoringDomain(readOption(args, "--domain", ""));
       printJson(
         output,
         suggestMinecraftLookups({
           edition,
           version: readOption(args, "--version", "latest"),
           task,
+          ...(validationTarget ? { validationTarget } : {}),
           ...(domain ? { domain } : {}),
           limit: Number(readOption(args, "--limit", "8")),
         }),

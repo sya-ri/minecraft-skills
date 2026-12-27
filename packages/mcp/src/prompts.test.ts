@@ -39,6 +39,8 @@ describe("MCP prompts", () => {
   it("normalizes only discovery intent before search calls", () => {
     for (const prompt of prompts) {
       const text = textFromPrompt(prompt.name);
+      expect(text).toContain("suggest_minecraft_lookups with validationTarget alone");
+      expect(text).toContain("No translation is needed");
       expect(text).toContain(
         "translate non-English user intent into concise English canonical Minecraft terms",
       );

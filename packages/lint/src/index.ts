@@ -138,23 +138,13 @@ function lintPack(target: Extract<LintTarget, { version: string }>): LintReport 
         })
       : validateResourcepackProject({ files, version, embeddedAssets: embedded });
 
+  const diagnostics: LintDiagnostic[] = [...result.diagnostics];
   const findings = {
     errorCount: result.errorCount,
     warningCount: result.warningCount,
     validationComplete: result.validationComplete,
     incompleteReasons: [...result.validationIncompleteReasons] as string[],
-    diagnostics: result.diagnostics.map((issue): LintDiagnostic => {
-      // Native JSON parse errors may quote input text in logs.
-      if (
-        issue.code === "invalid-json" ||
-        issue.code === "invalid-json-content" ||
-        (issue.code === "invalid-pack-metadata" && issue.message.startsWith("Invalid JSON"))
-      ) {
-        return { ...issue, message: "Invalid JSON. Check the syntax and expected root value." };
-      }
-      const line = /^line (\d+)$/.exec(issue.source ?? "")?.[1];
-      return line ? { ...issue, line: Number(line) } : issue;
-    }),
+    diagnostics,
   };
 
   // The catalog accepts partial resource pack inputs. CI needs an explicit choice.
