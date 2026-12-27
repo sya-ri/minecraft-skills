@@ -5503,10 +5503,10 @@ describe("minecraft-skills CLI", () => {
   });
 
   it("continues to accept Unicode literal search input", async () => {
-    const result = await capture(["minecraft", "search", "日本語プロジェクト"]);
+    const result = await capture(["minecraft", "search", "Builder’s project"]);
     expect(result.code).toBe(0);
     expect(result.stderr).toEqual([]);
-    expect(result.stdout.join("\n")).toContain('"query": "日本語プロジェクト"');
+    expect(result.stdout.join("\n")).toContain('"query": "Builder’s project"');
   });
 
   it("prints and routes Paper mob navigation ownership guidance", async () => {

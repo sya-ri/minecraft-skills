@@ -12,14 +12,14 @@ describe("static validation discovery", () => {
     ...checks(
       "datapack validate-project 1.21.11 <directory>",
       "validate_datapack_project",
-      "データパックの参照切れの検査",
       "check a data-pack project",
+      "データパックの参照切れの検査",
     ),
     ...checks(
       "resourcepack validate-project 1.21.11 <directory>",
       "validate_resourcepack_project",
-      "リソースパックのモデル参照を確認",
       "check resourcepack references",
+      "リソースパックのモデル参照を確認",
       "validate resource pack PNG references",
       "check a resource-pack for missing PNG files on my server",
       "check a resourcepack PNG.mcmeta file",
@@ -27,11 +27,13 @@ describe("static validation discovery", () => {
     ...checks(
       "resourcepack validate-translations 1.21.11 <files...> --pack-root <root> --reference-locale <source> --required-locale <target>",
       "validate_resourcepack_translations",
+      "check a resource pack for missing translations",
       "リソースパックの翻訳漏れをチェック",
     ),
     ...checks(
       "resourcepack inspect-png-alpha <file>",
       "inspect_resourcepack_png_alpha_bounds",
+      "check resource pack PNG transparency",
       "リソースパックのPNGの透過を確認",
     ),
     ...checks(
@@ -42,8 +44,8 @@ describe("static validation discovery", () => {
     ...checks(
       "plugin paper validate-jar <file.jar>",
       "validate_paper_plugin_jar",
-      "PaperプラグインのJARを検査",
       "verify Paper plugin JAR",
+      "PaperプラグインのJARを検査",
       "paper-plugin.yml の検証",
       "check player velocity in a Paper plugin JAR",
       "check knockback velocity in a Paper plugin JAR",
@@ -58,8 +60,8 @@ describe("static validation discovery", () => {
     ...checks(
       "fabric validate-mod <file.jar>",
       "validate_fabric_mod",
-      "FabricのMod JARを静的検査",
       "validate fabric.mod.json",
+      "FabricのMod JARを静的検査",
     ),
     ...checks(
       "minecraft validate-mixin-config <config.json>",
@@ -70,14 +72,15 @@ describe("static validation discovery", () => {
     ...checks(
       "server validate-properties server.properties --version 1.21.11",
       "validate_server_properties",
-      "server.properties 設定の検証",
       "check resource-pack-sha1 in server.properties",
+      "server.properties 設定の検証",
       "サーバーのresource-packを確認",
       "review server properties",
     ),
     ...checks(
       "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
       "validate_server_access_list",
+      "validate ops.json",
       "ops.json の検証",
     ),
   ])("suggests a direct check without broad authoring payloads for $task", ({ task, cli, mcp }) => {

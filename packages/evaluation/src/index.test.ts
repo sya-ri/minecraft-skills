@@ -442,9 +442,9 @@ describe("assessment, search, and aggregation", () => {
 
     let updated = rateEvaluationRecord(store, record.id, {
       score: 2,
-      informationNeed: "Paper API のイベント仕様を確認したかった",
-      comment: "必要なフィールドが不足していた",
-      missingFeatures: [{ key: "event-fields", summary: "イベントの全フィールド" }],
+      informationNeed: "Check how the Paper API defines an event.",
+      comment: "The response omitted required fields.",
+      missingFeatures: [{ key: "event-fields", summary: "All event fields" }],
       source: "cli",
       evaluatedAt: "2026-08-31T01:00:00Z",
     });
@@ -452,8 +452,8 @@ describe("assessment, search, and aggregation", () => {
 
     updated = rateEvaluationRecord(store, record.id, {
       score: 5,
-      informationNeed: "Paper API のイベント仕様を確認したかった",
-      comment: "別の情報で解決した",
+      informationNeed: "Check how the Paper API defines an event.",
+      comment: "Another source provided the missing details.",
       source: "mcp",
       evaluatedAt: "2026-08-31T02:00:00Z",
     });

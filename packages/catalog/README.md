@@ -628,18 +628,18 @@ const blockbenchProject = inspectBlockbenchProject({
 const translations = validateResourcepackTranslations({
   version: "26.2",
   referenceLocale: "en_us",
-  requiredLocales: ["ja_jp"],
+  requiredLocales: ["en_gb"],
   files: [
     {
       path: "assets/example/lang/en_us.json",
-      content: '{"example.greeting":"Hello %s"}',
+      content: '{"example.color":"Set the color to %s."}',
     },
     {
-      path: "assets/example/lang/ja_jp.json",
-      content: '{"example.greeting":"%s さん、こんにちは"}',
+      path: "assets/example/lang/en_gb.json",
+      content: '{"example.color":"Set the colour to %s."}',
     },
   ],
-  argumentCounts: { "example.greeting": 1 },
+  argumentCounts: { "example.color": 1 },
 });
 const waveSource = inspectWaveAudio(await readFile("./source.wav"));
 // Reports bounded RIFF/WAVE PCM or IEEE-float structure, SHA-256, duration, sample peak dBFS,

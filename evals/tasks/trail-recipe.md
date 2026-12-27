@@ -1,7 +1,9 @@
-Java Edition 26.2 用に、探索用の光の矢を作れるデータパックを作ってください。
-レシピ ID は `trail:signal_arrow`。上段に左からアメジストの欠片と紙、
-その下の左に棒を置き、右は空けます。1回で `minecraft:spectral_arrow` を4本作ります。
+Create a Java Edition 26.2 data pack that adds a single recipe for spectral arrows.
+Give it the ID `trail:signal_arrow` and put the pack root in `trail-recipe/`.
 
-2×2 と 3×3 の両方で、置く位置をずらしても左右反転しても作れるようにしてください。
-上下反転、材料不足、余分な材料があるときは作れないようにします。
-このレシピ1件だけを追加し、パックのルートを `trail-recipe/` にしてください。
+Place an amethyst shard in the top left, paper to its right and a stick directly below
+the shard. Leave the fourth slot empty. Each craft must yield four `minecraft:spectral_arrow` items.
+
+The recipe must work in both 2×2 and 3×3 grids, at every position where it fits and
+when mirrored horizontally. It must fail if flipped vertically or if any ingredient
+is missing or extra.

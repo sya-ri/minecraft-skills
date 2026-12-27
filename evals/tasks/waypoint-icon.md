@@ -1,9 +1,11 @@
-Java Edition 1.21 用のリソースパックで、紙のアイコンをオリジナルの道標に置き換えてください。
-日本語の表示名は「道しるべ」、英語は「Wayfinder」にします。
+Create a Java Edition 1.21 resource pack that replaces the paper icon with an original
+waypoint marker. Name the item `Wayfinder` in US English (`en_us`) and `道しるべ` in Japanese
+(`ja_jp`). Keep all other items unchanged. Put the pack root in `waypoint-icon/`.
 
-`minecraft:item/generated` の1枚絵として `trail:item/waypoint` を使ってください。
-16×16 ピクセルの透明な背景に、上下左右に2ピクセルの余白を残し、
-中央に水色（#16C8DA）の塗りつぶしたひし形を描きます。
-ひし形の各行の幅は上から 2, 4, 6, 8, 10, 12, 12, 10, 8, 6, 4, 2 ピクセルです。
-中心の4×4ピクセルだけを金色（#FFD04D）にします。半透明、縁取り、アニメーションは不要です。
-ほかのアイテムを変更せず、パックのルートを `waypoint-icon/` にしてください。
+Use `minecraft:item/generated` with `trail:item/waypoint` as the only texture layer.
+Draw a filled cyan diamond (`#16C8DA`) on a transparent 16×16 canvas. Leave a two-pixel
+margin on each side. Center each row horizontally. From top to bottom, the filled rows
+must be 2, 4, 6, 8, 10, 12, 12, 10, 8, 6, 4 and 2 pixels wide.
+
+Fill only the central 4×4 pixels with gold (`#FFD04D`). Use fully opaque colors and
+a fully transparent background. Omit outlines and animation.

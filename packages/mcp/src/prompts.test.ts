@@ -54,7 +54,7 @@ describe("MCP prompts", () => {
     ["use_minecraft_resourcepacks", "validate_resourcepack_project"],
     ["use_minecraft_paper_plugins", "validate_paper_plugin_jar"],
   ])("routes %s to registered tools and preserves literal inputs", (name, validator) => {
-    const task = "確認 demo:jump at assets/example/あ.json";
+    const task = "Check demo:jump at assets/example/café.json";
     const result = getMinecraftSkillsPrompt(name, { target_version: "1.21.11", task });
     const content = result.messages[0]?.content;
     const text = content?.type === "text" ? content.text : "";

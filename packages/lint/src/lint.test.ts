@@ -126,33 +126,33 @@ describe("standalone lint", () => {
     expect(result.stderr).not.toContain("PRIVATE_CONTENT");
   });
 
-  it("opts into cross-language checks when requested", () => {
-    put("assets/demo/lang/en_us.json", '{"demo.hello":"Hello"}');
+  it("checks translations across the requested locales", () => {
+    put("assets/demo/lang/en_us.json", '{"demo.color":"Color"}');
     const args = [
       "assets",
       root,
       "--version",
       "26.2",
       "--required-locale",
-      "ja_jp",
+      "en_gb",
       "--fail-on-warning",
     ];
     const missing = run(...args);
     expect(missing.code).toBe(1);
     expect(missing.stdout).toContain("required-locale-unavailable");
-    expect(missing.stdout).toContain("assets/demo/lang/ja_jp.json");
+    expect(missing.stdout).toContain("assets/demo/lang/en_gb.json");
     const multiple = run(...args, "--required-locale", "fr_fr", "--format", "github");
     expect(multiple.stdout).toContain("fr_fr");
-    expect(multiple.stdout).toContain("ja_jp");
+    expect(multiple.stdout).toContain("en_gb");
     expect(multiple.stdout).toContain(
       "::error title=Lint policy::Failed lint policy --fail-on-warning",
     );
-    put("assets/demo/lang/ja_jp.json", '{"demo.hello":"こんにちは"}');
+    put("assets/demo/lang/en_gb.json", '{"demo.color":"Colour"}');
     expect(run(...args).code).toBe(0);
   });
 
   it("assembles short reads before decoding server.properties as UTF-8", () => {
-    const content = "\uFEFFmotd=日本語\n";
+    const content = "\uFEFFmotd=Welcome ★\n";
     const file = put("server.properties", content);
     const result = readBoundedServerProperties(file, {
       read: (fd, buffer, offset, _length, position) => readSync(fd, buffer, offset, 1, position),

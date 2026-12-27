@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "アメジストの欠片、紙、棒で光の矢を4本作れます。",
+    "description": "Craft four spectral arrows with an amethyst shard, paper and a stick.",
     "min_format": [107, 1],
     "max_format": [107, 1]
   }

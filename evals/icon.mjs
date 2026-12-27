@@ -91,7 +91,7 @@ export function evaluateIcon(files, check) {
   check(
     "japanese-name",
     ja[nameKey] === "道しるべ",
-    "Expected 道しるべ for item.minecraft.paper in ja_jp.",
+    "The Japanese name for item.minecraft.paper must match the brief.",
   );
   check(
     "english-name",

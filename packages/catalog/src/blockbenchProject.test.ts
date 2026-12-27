@@ -396,7 +396,7 @@ describe("Blockbench project inspector", () => {
     const tooManyCharacters = " ".repeat(
       blockbenchProjectInspectionLimits.maxProjectCharacters + 1,
     );
-    const tooManyBytes = "界".repeat(
+    const tooManyBytes = "€".repeat(
       Math.floor(blockbenchProjectInspectionLimits.maxProjectBytes / 3) + 1,
     );
 

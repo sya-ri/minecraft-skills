@@ -161,14 +161,17 @@ test("decode the submitted pixels and show exactly which pixel differs", (t) => 
   assert.deepEqual(actual, expected);
   assert.equal(actual.filter((color) => color === "#16c8da").length, 68);
   assert.equal(actual.filter((color) => color === "#ffd04d").length, 16);
-  assert.match(render(report, "html"), /差分 0 \/ 256 px/);
+  const html = render(report, "html");
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<title>Minecraft artifact evaluation<\/title>/);
+  assert.match(html, /Pixels changed · 0 \/ 256/);
   const change = (index, color) => {
     writeFileSync(join(root, pngPath), png(actual.with(index, color)));
     return assess(iconId, root);
   };
   const wrong = change(119, "#ffd04e");
   rejected(wrong.results[0], "center-color");
-  assert.match(render(wrong, "html"), /差分 1 \/ 256 px/);
+  assert.match(render(wrong, "html"), /Pixels changed · 1 \/ 256/);
   assert.match(render(wrong, "text"), /At \(7, 7\)/);
   rejected(change(39, "#16c8da80").results[0], "pixel-mask");
   rejected(change(0, "#16c8da").results[0], "pixel-mask");
@@ -177,7 +180,7 @@ test("decode the submitted pixels and show exactly which pixel differs", (t) => 
 test("the right texture needs the right model, language keys and pack metadata", (t) => {
   const root = fixture(t, iconId);
   changeJson(root, "assets/minecraft/lang/ja_jp.json", (ja) => {
-    ja["item.minecraft.paper"] = "道標";
+    ja["item.minecraft.paper"] = "Wayfinder";
     ja["item.minecraft.apple"] = "extra";
   });
   changeJson(root, "assets/minecraft/models/item/paper.json", (model) => {
@@ -238,7 +241,7 @@ test("a complete command fixture needs explicit execution and passes all sender 
 
 test("a valid JAR can truncate negative coordinates or answer denied requests incorrectly", (t) => {
   const root = buildGate(t, (source) =>
-    source.replace("Math.floorDiv(x, 8)", "(x / 8)").replace("権限がありません", "denied"),
+    source.replace("Math.floorDiv(x, 8)", "(x / 8)").replace("Permission denied.", "denied"),
   );
   const result = evaluate(gateId, root, { runPaper: true });
   rejected(result, "player-coordinates");
@@ -263,4 +266,9 @@ test("the CLI returns 0, 1 and 2 for success, failure and incomplete evidence", 
   assert.equal(JSON.parse(failed.stdout).results.length, 3);
   assert.equal(cli("prompt", "../../package").status, 2);
   assert.match(cli("prompt", recipeId).stdout, /trail:signal_arrow/);
+  assert.match(cli("prompt", iconId).stdout, /waypoint marker/);
+  const gate = cli("prompt", gateId).stdout;
+  for (const reply of ["Permission denied.", "Use /gate <x> <z>", "Nether 2 -1"]) {
+    assert.ok(gate.includes(reply));
+  }
 });

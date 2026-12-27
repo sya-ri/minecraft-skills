@@ -293,7 +293,7 @@ describe("resourcepack metadata and blockstate coverage", () => {
       version,
       files: [
         packMetadata,
-        { path: "assets/example/lang/ja_jp.json", content: '{"key":"値"}' },
+        { path: "assets/example/lang/en_us.json", content: '{"key":"value"}' },
         { path: "assets/example/font/default.json", content: { providers: [] } },
         { path: "assets/example/textures/item/widget.png.mcmeta", content: "{}" },
         { path: "assets/example/font/widget.ttf", content: "binary" },

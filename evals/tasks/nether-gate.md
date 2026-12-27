@@ -1,15 +1,18 @@
-Paper 26.3、Java 25 で使う座標変換プラグインを作ってください。
-通常の `plugin.yml` に `api-version: '26.2'` とコマンド `gate` を登録し、
-メインクラス `trail.GatePlugin` は `JavaPlugin` を直接継承してください。
-コマンドの権限判定も応答もこのクラスの `onCommand` で行います。
+Build a coordinate conversion plugin for Paper 26.3 and Java 25. Register the `gate`
+command in a standard `plugin.yml` with `api-version: '26.2'`. The main class,
+`trail.GatePlugin`, must extend `JavaPlugin` directly. Handle permissions and replies
+in its `onCommand` method.
 
-* プレイヤーとコンソールの両方から `/gate <x> <z>` を使えます。
-* `trail.gate` 権限がなければ、引数の内容にかかわらず「権限がありません」と返します。
-  独自の応答を使うため、コマンド宣言に権限を設定しないでください。
-* 引数は符号付き32ビット整数2個です。不足、余分、小数、範囲外なら「使い方 /gate <x> <z>」と返します。
-* 有効な場合は両方を8で割り、負の無限大の方向に切り下げて「ネザー X Z」と返します。
-  例えば `/gate 17 -1` なら「ネザー 2 -1」です。
-* どの応答も `CommandSender.sendMessage(String)` で一度だけ返して `true` を返してください。
-  `Command.getName()`、`CommandSender.hasPermission(String)` と上記の送信以外にサーバーAPIや外部ライブラリは不要です。
+- Both players and the console can run `/gate <x> <z>`.
+- Check `trail.gate` before parsing any arguments. If the sender lacks permission, reply
+  `Permission denied.` regardless of the arguments. Leave the permission out of the
+  command declaration so the handler can send this reply.
+- Require exactly two signed 32-bit integers. For missing or extra arguments, fractions,
+  invalid integers or out-of-range values, reply `Use /gate <x> <z>`.
+- For valid coordinates, divide each by eight and round down toward negative infinity.
+  Reply `Nether X Z`. For example, `/gate 17 -1` must produce `Nether 2 -1`.
+- Send exactly one reply with `CommandSender.sendMessage(String)` and return `true`
+  in every case. The only other server calls needed are `Command.getName()` and
+  `CommandSender.hasPermission(String)`. Use no external libraries.
 
-`nether-gate/` にソース、`plugin.yml`、ビルド済みの `Gate.jar` を置いてください。
+Put the source, `plugin.yml` and the compiled `Gate.jar` in `nether-gate/`.

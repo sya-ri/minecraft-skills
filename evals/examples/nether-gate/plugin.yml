@@ -4,9 +4,9 @@ main: trail.GatePlugin
 api-version: '26.2'
 commands:
   gate:
-    description: オーバーワールドの X、Z 座標をネザーの座標に変換します。
+    description: Converts Overworld X and Z coordinates to Nether coordinates.
     usage: /gate <x> <z>
 permissions:
   trail.gate:
-    description: /gate でネザーの座標を計算できます。
+    description: Allows the sender to use /gate.
     default: op

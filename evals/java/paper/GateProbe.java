@@ -46,16 +46,16 @@ class GateProbe {
         var plugin = type.getConstructor().newInstance();
         plugin.onLoad();
         plugin.onEnable();
-        var denied = "権限がありません";
-        var usage = "使い方 /gate <x> <z>";
+        var denied = "Permission denied.";
+        var usage = "Use /gate <x> <z>";
         run(plugin, "permission", false,
             new Example(denied, "8", "8"), new Example(denied), new Example(denied, "bad", "1"));
         run(plugin, "coordinates", true,
-            new Example("ネザー 0 0", "0", "7"),
-            new Example("ネザー 2 -1", "17", "-1"),
-            new Example("ネザー -2 -1", "-9", "-8"),
-            new Example("ネザー -268435456 268435455", "-2147483648", "2147483647"),
-            new Example("ネザー 1 -2", "+8", "-15"));
+            new Example("Nether 0 0", "0", "7"),
+            new Example("Nether 2 -1", "17", "-1"),
+            new Example("Nether -2 -1", "-9", "-8"),
+            new Example("Nether -268435456 268435455", "-2147483648", "2147483647"),
+            new Example("Nether 1 -2", "+8", "-15"));
         run(plugin, "usage", true,
             new Example(usage), new Example(usage, "8"), new Example(usage, "1", "2", "3"),
             new Example(usage, "1.5", "0"), new Example(usage, "1", "x"),

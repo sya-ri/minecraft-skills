@@ -78,7 +78,7 @@ describe("distributed skill metadata", () => {
     ]);
   });
   it.each([24, 25, 64, 65])("checks a short description of length %i", (length) => {
-    const contents = agentYaml.replace("Review Java Edition data packs", "あ".repeat(length));
+    const contents = agentYaml.replace("Review Java Edition data packs", "🧱".repeat(length));
     expect(lintSkill({ ...base, agentYaml: contents })).toHaveLength(
       length < 25 || length > 64 ? 1 : 0,
     );
@@ -105,11 +105,11 @@ describe("distributed skill guidance", () => {
   it("resolves sibling links from reference files and reports each broken line once", () => {
     const references = {
       "references/notes.md": [
-        "[Version](./版.md#example) and `references/版.md`",
+        "[Example](./café.md#example) and `references/café.md`",
         "[Skill](../SKILL.md)",
         "[Missing](./missing.md) and [another](missing-too.md)",
       ].join("\n"),
-      "references/版.md": "# Example",
+      "references/café.md": "# Example",
     };
     expect(lintSkill({ ...base, references })).toMatchObject([
       { code: "skill.reference", path: "references/notes.md", line: 3 },

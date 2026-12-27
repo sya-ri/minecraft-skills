@@ -882,7 +882,7 @@ describe("MCP tools", () => {
 
   it("bounds validate_server_properties before catalog validation", async () => {
     const utf8Oversized = await callMinecraftSkillsTool("validate_server_properties", {
-      content: "あ".repeat(Math.floor(defaultServerPropertiesValidationLimits.maxInputBytes / 2)),
+      content: "€".repeat(Math.floor(defaultServerPropertiesValidationLimits.maxInputBytes / 2)),
     });
     const unknownArgument = await callMinecraftSkillsTool("validate_server_properties", {
       content: "pvp=true",
@@ -2739,8 +2739,10 @@ describe("MCP tools", () => {
   });
 
   it.each([
+    ["check a data pack for broken references", "validate_datapack_project"],
     ["データパックの参照切れを検査", "validate_datapack_project"],
     ["check resourcepack references", "validate_resourcepack_project"],
+    ["check a resource pack for missing translations", "validate_resourcepack_translations"],
     ["リソースパックの翻訳漏れをチェック", "validate_resourcepack_translations"],
     ["Check resource pack PNG transparency", "inspect_resourcepack_png_alpha_bounds"],
     ["Check a resourcepack PNG file", "validate_resourcepack_png"],
@@ -2801,7 +2803,7 @@ describe("MCP tools", () => {
     const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
       version: "1.21",
       embeddedAssets: true,
-      files: [{ path: "assets/demo/lang/ja_jp.json", content: { title: "例" } }],
+      files: [{ path: "assets/demo/lang/en_us.json", content: { title: "Example" } }],
     });
     expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
       valid: true,

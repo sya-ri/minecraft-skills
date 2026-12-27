@@ -230,7 +230,7 @@ describe("server access-list validation", () => {
   it("bounds bytes, characters, entries, fields, strings, nodes, depth, and diagnostics", () => {
     const byteLimited = validateServerAccessList({
       kind: "whitelist",
-      content: '["雪"]',
+      content: '["❄"]',
       limits: { maxInputBytes: 4 },
     });
     expect(byteLimited.exceededLimits).toContain("maxInputBytes");
