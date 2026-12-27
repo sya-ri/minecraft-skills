@@ -1798,6 +1798,8 @@ function scoreSearchFields<T extends { text: string; weight: number }>(
   return { score, matches };
 }
 
+const scenarioHeadingWeight = 6;
+
 function collectScenarioSearchTexts(
   scenario: AuthoringScenarioData,
   recipes: ReadonlyMap<string, AuthoringRecipeData>,
@@ -1809,8 +1811,20 @@ function collectScenarioSearchTexts(
   weight: number;
 }> {
   return [
-    { source: "scenario", id: scenario.id, field: "id", text: scenario.id, weight: 6 },
-    { source: "scenario", id: scenario.id, field: "title", text: scenario.title, weight: 6 },
+    {
+      source: "scenario",
+      id: scenario.id,
+      field: "id",
+      text: scenario.id,
+      weight: scenarioHeadingWeight,
+    },
+    {
+      source: "scenario",
+      id: scenario.id,
+      field: "title",
+      text: scenario.title,
+      weight: scenarioHeadingWeight,
+    },
     {
       source: "scenario",
       id: scenario.id,
@@ -1874,10 +1888,22 @@ export function searchAuthoringScenarios(
   const scenarios = listAuthoringScenarios(domain ? { domain } : {});
   const recipes = new Map(listAuthoringRecipes().map((recipe) => [recipe.id, recipe]));
   const scored = scenarios
-    .map((scenario) => ({
-      scenario,
-      ...scoreSearchFields(collectScenarioSearchTexts(scenario, recipes), terms),
-    }))
+    .map((scenario) => {
+      const { score, matches } = scoreSearchFields(
+        collectScenarioSearchTexts(scenario, recipes),
+        terms,
+      );
+      // Favor whole words over incidental substrings like "tab" in "stable".
+      // Keep the entire field so a punctuated ID also earns the bonus.
+      const words = new Set(
+        matches.flatMap(({ text }) => {
+          const normalized = searchText(text);
+          return [normalized, ...normalized.split(/[^\p{L}\p{M}\p{N}]+/u)];
+        }),
+      );
+      const wholeWords = terms.filter((term) => words.has(term)).length;
+      return { scenario, score: score + wholeWords * scenarioHeadingWeight, matches };
+    })
     .filter((result) => result.score > 0)
     .sort(
       (left, right) =>

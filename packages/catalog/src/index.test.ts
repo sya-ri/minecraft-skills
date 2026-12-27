@@ -860,6 +860,22 @@ describe("catalog", () => {
     expect(result.results.every((entry) => entry.score > 0)).toBe(true);
   });
 
+  it("ranks whole scenario terms ahead of substrings without rewriting identifiers", () => {
+    const first = (query: string) =>
+      searchAuthoringScenarios({ query, domain: "paper-plugin", limit: 1 }).results[0];
+    const command = "paper-administrative-command-operability-review";
+    const spaced = first("tab completion");
+    expect(spaced?.scenario.id).toBe(command);
+    expect(spaced?.matches).toContainEqual(
+      expect.objectContaining({ matchedTokens: ["tab", "completion"] }),
+    );
+    expect(first("TAB completion tab")).toEqual(spaced);
+    expect(first("tab-completion")?.scenario.id).toBe(command);
+    expect(first("tab_completion")).toBeUndefined();
+    expect(first(`${command} inventory`)?.scenario.id).toBe(command);
+    expect(first("event priority")?.scenario.id).toBe("paper-event-listener-review");
+  });
+
   it("finds the loss-safe item delivery scenario from overflow wording", () => {
     const result = searchAuthoringScenarios({
       query: "full inventory reward leftovers",
