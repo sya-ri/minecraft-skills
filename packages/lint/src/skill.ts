@@ -111,7 +111,7 @@ function hasNonCliReference(line: string, fenced: boolean): boolean {
   // CLI arguments can be arbitrary search strings, identifiers and file paths.
   if (fenced && /^\s*minecraft-skills\s/iu.test(line)) return false;
   if (/^\s*\$\s+minecraft-skills\s/iu.test(line)) return false;
-  const prose = line.replace(/`\s*(?:\$\s+)?minecraft-skills\s+[^`]*`/giu, " ");
+  const prose = line.replace(/`\s*(?:\$\s+)?minecraft-skills\s[^`]*`/giu, " ");
   if (/@minecraft-skills\/(?:catalog|mcp)\b/iu.test(prose)) return true;
   for (const [token] of prose.matchAll(/(?<![\w./\\:-])[a-z][a-z0-9_]*(?![\w/\\-]|[.:]\w)/giu)) {
     if (token.toLowerCase() === "mcp" || mcpTools.has(token)) return true;
