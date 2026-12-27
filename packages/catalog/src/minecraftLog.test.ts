@@ -403,6 +403,27 @@ describe("Minecraft log analysis", () => {
     expect(result.analysisComplete).toBe(true);
   });
 
+  it("separates parenthesized loggers from Fabric startup and failure messages", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:00:00] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5",
+        "[12:00:01] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11",
+        "[12:00:02] [main/ERROR] (FabricLoader/Mixin) Mixin apply for mod demo failed",
+      ].join("\n"),
+    });
+
+    expect(result.events[0]).toMatchObject({
+      logger: "FabricLoader/GameProvider",
+      message: "Loading Minecraft 26.3 with Fabric Loader 0.19.5",
+    });
+    expect(result.platforms).toEqual([
+      { platform: "minecraft", version: "26.3", line: 1 },
+      { platform: "fabric-loader", version: "0.19.5", line: 1 },
+      { platform: "minecraft", version: "1.21.11", line: 2 },
+    ]);
+    expect(result.components).toMatchObject([{ kind: "mod", id: "demo", firstLine: 3 }]);
+  });
+
   it("bounds game-version statements and does not infer versions from mentions", () => {
     const result = analyzeMinecraftLog({
       text: [
@@ -432,13 +453,19 @@ describe("Minecraft log analysis", () => {
         "[12:01:02] [Server thread/INFO]: <Alex> Fabric Loader is helpful",
         "[12:01:03] [Render thread/INFO]: [CHAT] <Alex> Mixin apply for mod fake failed",
         "[12:01:04] [main/INFO] [CHAT]: Fabric Loader 203.0.113.42 fake.jar",
+        "[12:01:05] [Render thread/INFO] (Minecraft) [CHAT] <Alex> Mixin apply for mod fake failed in fake.jar",
+        "[12:01:06] [main/INFO] (CHAT) Fabric Loader 0.19.5 fake.jar",
+        "[12:01:07] [main/INFO]: (Example) Loading Minecraft 26.3 with Fabric Loader 0.19.5",
         "Fabric Loader is helpful",
         "A guide for mod support provided by 'Alex' mentions Fabric Loader 0.18.1",
       ].join("\n"),
     });
 
-    expect(result.events).toHaveLength(4);
+    expect(result.events).toHaveLength(7);
     expect(result.events[3]?.message).toBe("Fabric Loader [IP_REDACTED] fake.jar");
+    expect(result.events[4]?.logger).toBe("Minecraft");
+    expect(result.events[5]?.logger).toBe("CHAT");
+    expect(result.events[6]?.logger).toBeNull();
     expect(result.platforms).toEqual([]);
     expect(result.components).toEqual([]);
     expect(result.artifacts).toEqual([]);

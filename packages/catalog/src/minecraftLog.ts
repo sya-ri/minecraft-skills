@@ -252,8 +252,10 @@ type MutableExceptionChain = {
 };
 
 const logLevels = "TRACE|DEBUG|INFO|WARN|ERROR|FATAL";
+// Fabric development logs put a parenthesized logger before the message.
+const threadedLogger = String.raw`\[[^\]]+\]|\([\w./$-]{1,128}\)`;
 const threadedLogPattern = new RegExp(
-  `^\\[([^\\]]+)\\]\\s+\\[([^/\\]]+)\\/(${logLevels})\\](?:\\s+\\[([^\\]]+)\\])?:? ?(.*)$`,
+  `^\\[([^\\]]+)\\]\\s+\\[([^/\\]]+)\\/(${logLevels})\\](?:\\s+(${threadedLogger}))?:? ?(.*)$`,
 );
 const simpleLogPattern = new RegExp(`^\\[([^\\]]+?)\\s+(${logLevels})\\]:? ?(.*)$`);
 const exceptionPattern =
@@ -659,7 +661,7 @@ function parseLogEvent(line: string): ParsedLogEvent | null {
         timestamp,
         thread,
         level,
-        logger: threaded[4] ?? null,
+        logger: threaded[4]?.slice(1, -1) ?? null,
         message,
       };
     }
