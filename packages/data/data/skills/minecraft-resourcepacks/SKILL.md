@@ -27,10 +27,10 @@ destination separate for migrations.
   and check the target paths in [versioning](references/versioning.md). For upgrades use
   `minecraft-skills resourcepack migration-plan <from> <to>`, then validate the destination.
 
-If the task is unclear, try `minecraft-skills resourcepack search-scenarios "<task>" --limit 3`.
-Keep identifiers, namespace IDs, paths and content literals unchanged in any language.
-If a broad search misses, retry with canonical English terms. Reply in the user's requested language.
-A matching `minecraft-skills resourcepack plan <scenario-id> <version>` includes preflight and evidence.
+To find a scenario ID, try `minecraft-skills resourcepack search-scenarios model --limit 3`.
+Choose a matching ID for `minecraft-skills resourcepack plan <scenario-id> <version>`.
+The plan includes preflight and evidence. Preserve identifiers, paths and literals.
+Reply in the user's requested language.
 
 Report the target, broken reference and any incomplete checks. For a visual or sound change,
 distinguish file validation from reloading the pack and observing the affected asset in game.

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { searchAll, suggestMinecraftLookups } from "./index.js";
 import {
   analyzeMinecraftPerformance,
   defaultMinecraftPerformanceAnalysisLimits,
@@ -451,33 +450,4 @@ describe("Minecraft performance analysis", () => {
 
     expect(analyzeMinecraftPerformance(input)).toEqual(analyzeMinecraftPerformance(input));
   });
-
-  it("routes English performance time-series requests without generic optimization matches", () => {
-    const suggestions = suggestMinecraftLookups({
-      version: "26.2",
-      task: "analyze the TPS and MSPT performance regression time series",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "minecraft analyze-performance <file>",
-    );
-
-    const search = searchAll({
-      version: "26.2",
-      query: "compare Minecraft server MSPT before and after deployment",
-    });
-    expect(search.results[0]).toEqual(
-      expect.objectContaining({
-        surface: "performance-analysis-tools",
-        kind: "offline-analyzer",
-      }),
-    );
-
-    const unrelated = suggestMinecraftLookups({
-      version: "26.2",
-      task: "write a Paper plugin optimization guide",
-    });
-    expect(
-      unrelated.suggestedTools.some((entry) => entry.tool.includes("analyze-performance")),
-    ).toBe(false);
-  }, 15_000);
 });

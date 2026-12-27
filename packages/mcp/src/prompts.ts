@@ -1,7 +1,10 @@
 import type { GetPromptResult, Prompt } from "@modelcontextprotocol/sdk/types.js";
 
-export const semanticSearchGuidance =
-  "Use exact file names and identifiers in any language. Keep namespace IDs, paths, project titles and content literals unchanged. If a broad search misses, retry with canonical English terms. Reply in the user's requested language.";
+export const searchGuidance =
+  "Use literal search terms. Preserve namespace IDs, paths, project titles and content literals in any language.";
+
+export const operationGuidance =
+  "Call a known tool directly. To identify a validator, use suggest_minecraft_lookups with the validationTarget ID. Use get_pack_migration_plan with domain, from and to for pack migrations. For Modrinth compatibility, pass projects and any gameVersion or loader constraints to resolve_modrinth_compatibility. Use search_all for text searches.";
 
 const promptArguments = [
   {
@@ -67,10 +70,10 @@ export function getMinecraftSkillsPrompt(
     args?.target_version && `Target version: ${args.target_version}`,
     args?.task && `Task: ${args.task}`,
     `Skill reference for detailed guidance: minecraft-skills://skills/${definition.skill}/SKILL.md`,
-    "Use the requested version or the project's pinned target. State any assumption. Choose the narrowest applicable MCP call. Avoid repeating it through the CLI.",
+    "Use the requested version or the project's pinned target. State any assumption. Choose the operation yourself and pass its structured arguments. Avoid repeating it through the CLI.",
     ...definition.checks,
-    "To find the validator for a known artifact, call suggest_minecraft_lookups with validationTarget alone. No translation is needed.",
-    `For unclear tasks, use compact=true and limit=3. ${semanticSearchGuidance}`,
+    operationGuidance,
+    `Search only when needed. Use search_catalog or search_authoring_scenarios with query, domain and limit=3. ${searchGuidance} Reply in the user's requested language.`,
     "A matching get_authoring_plan already includes preflight and evidence. For a specific procedure use get_authoring_recipe directly.",
     "Check coverage before claiming compatibility. Use get_data_manifest for missing optional data and fetch_data only when needed and permitted. Prefer official sources. Do not fetch, summarize or cite Minecraft Wiki pages.",
     "Report what you verified, any incomplete checks and what still requires a runtime test.",

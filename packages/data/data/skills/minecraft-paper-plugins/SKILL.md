@@ -32,10 +32,10 @@ assumption. A Java Edition release alone does not establish Paper availability.
 - **Inventory or reward** — Use the relevant [recipe](references/sources.md). Test shift-click,
   drag, full inventory, repeated activation and disconnect where they affect item delivery.
 
-If the task is unclear, try `minecraft-skills plugin paper search-scenarios "<task>" --limit 3`.
-Keep identifiers, namespace IDs, paths and content literals unchanged in any language.
-If a broad search misses, retry with canonical English terms. Reply in the user's requested language.
-A matching `minecraft-skills plugin paper plan <scenario-id> <version>` includes preflight and evidence.
+To find a scenario ID, try `minecraft-skills plugin paper search-scenarios listener --limit 3`.
+Choose a matching ID for `minecraft-skills plugin paper plan <scenario-id> <version>`.
+The plan includes preflight and evidence. Preserve identifiers, paths and literals.
+Reply in the user's requested language.
 
 Report the target, evidence and remaining gaps. Distinguish descriptor checks and compilation
 from an actual server load and a test of the requested behavior.

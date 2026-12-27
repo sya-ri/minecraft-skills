@@ -89,6 +89,15 @@ describe("MCP server input and evaluation surface", () => {
     }
   });
 
+  it("guides clients to direct operations even without a skill prompt", async () => {
+    const client = await connectClient();
+    const instructions = client.getInstructions();
+    expect(instructions).toContain("validationTarget");
+    expect(instructions).toContain("get_pack_migration_plan");
+    expect(instructions).toContain("resolve_modrinth_compatibility");
+    expect(instructions).toContain("search_all");
+  });
+
   it("advertises management tools alongside normal tools and the actual package version", async () => {
     const client = await connectClient();
 
@@ -191,7 +200,13 @@ describe("MCP server input and evaluation surface", () => {
       ["search_paper_members", { kind: "invalid" }],
       ["latest_version", { edition: "invalid" }],
       ["suggest_minecraft_lookups", {}],
-      ["suggest_minecraft_lookups", { task: "check a datapack", validationTarget: "unknown" }],
+      ["suggest_minecraft_lookups", { validationTarget: "unknown" }],
+      ["suggest_minecraft_lookups", { task: "plugin.yml" }],
+      ["suggest_minecraft_lookups", { task: "check a data pack", validationTarget: "png" }],
+      ["suggest_minecraft_lookups", { validationTarget: "png", compact: true }],
+      ["suggest_minecraft_lookups", { validationTarget: "png", limit: 1 }],
+      ["get_pack_migration_plan", { domain: "datapack", task: "migrate from 1.21 to 26.2" }],
+      ["resolve_modrinth_compatibility", { query: "compare sodium and iris" }],
       ["validate_pack_files", { domain: "datapack" }],
       ["validate_pack_files", { domain: "datapack", files: "wrong-type" }],
       ["validate_pack_files", { domain: "datapack", files: [{ path: "pack.mcmeta" }] }],
@@ -244,12 +259,18 @@ describe("MCP server input and evaluation surface", () => {
       (await client.callTool({ name: "search_paper_members", arguments: filters })).isError,
     ).not.toBe(true);
     expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith("search_paper_members", filters);
-    const name = "suggest_minecraft_lookups";
-    for (const request of [
-      { validationTarget: "paper-jar" },
-      { task: "check a data pack" },
-      { task: "check a data pack", validationTarget: "png" },
-    ]) {
+    for (const [name, request] of [
+      ["suggest_minecraft_lookups", { validationTarget: "paper-jar" }],
+      [
+        "suggest_minecraft_lookups",
+        { validationTarget: "png", domain: "resourcepack", version: "1.21" },
+      ],
+      ["get_pack_migration_plan", { domain: "datapack", from: "1.20.6", to: "1.21" }],
+      [
+        "resolve_modrinth_compatibility",
+        { projects: ["sodium", "iris"], gameVersion: "1.21.11", loader: "fabric" },
+      ],
+    ] as const) {
       expect((await client.callTool({ name, arguments: request })).isError).not.toBe(true);
       expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith(name, request);
     }

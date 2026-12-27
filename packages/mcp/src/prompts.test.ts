@@ -39,11 +39,14 @@ describe("MCP prompts", () => {
   it("guides callers to use exact targets and preserve technical inputs", () => {
     for (const prompt of prompts) {
       const text = textFromPrompt(prompt.name);
-      expect(text).toContain("suggest_minecraft_lookups with validationTarget alone");
-      expect(text).toContain("No translation is needed");
-      expect(text).toContain("exact file names and identifiers in any language");
-      expect(text).toContain("namespace IDs, paths, project titles and content literals unchanged");
-      expect(text).toContain("retry with canonical English terms");
+      expect(text).toContain("Call a known tool directly");
+      expect(text).toContain("suggest_minecraft_lookups with the validationTarget ID");
+      expect(text).toContain("get_pack_migration_plan with domain, from and to");
+      expect(text).toContain(
+        "projects and any gameVersion or loader constraints to resolve_modrinth_compatibility",
+      );
+      expect(text).toContain("namespace IDs, paths, project titles and content literals");
+      expect(text).not.toContain("compact=true");
       expect(text).toContain("the user's requested language");
     }
   });

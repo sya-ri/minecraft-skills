@@ -398,34 +398,23 @@ describe("MCP tools", () => {
     }
   });
 
-  it("accepts literal search terms in any language and documents the broad search fallback", () => {
-    const semanticInputs = new Map([
-      ["search_authoring_scenarios", "query"],
-      ["search_catalog", "query"],
-      ["search_community_datasets", "query"],
-      ["search_all", "query"],
-      ["search_modrinth_projects", "query"],
-      ["find_datapack_entries", "query"],
-      ["find_resourcepack_assets", "query"],
-      ["suggest_minecraft_lookups", "task"],
-      ["search_paper_events", "query"],
-    ]);
-
-    for (const [name, propertyName] of semanticInputs) {
-      const tool = tools.find((candidate) => candidate.name === name);
-      const property = tool?.inputSchema.properties[propertyName] as
-        | Record<string, unknown>
-        | undefined;
-
-      expect(tool?.description).toContain("retry with canonical English terms");
-      expect(tool?.description).toContain("the user's requested language");
-      expect(property).toMatchObject({
-        type: "string",
-        description: expect.stringContaining("exact file names and identifiers in any language"),
-      });
-      expect(property).not.toHaveProperty("pattern");
-      expect(property).not.toHaveProperty("enum");
-    }
+  it.each([
+    "search_authoring_scenarios",
+    "search_catalog",
+    "search_community_datasets",
+    "search_all",
+    "search_modrinth_projects",
+    "find_datapack_entries",
+    "find_resourcepack_assets",
+    "search_paper_events",
+  ])("documents literal search terms on %s", (name) => {
+    const property = tools.find((tool) => tool.name === name)?.inputSchema.properties.query;
+    expect(property).toMatchObject({
+      type: "string",
+      description: expect.stringContaining("Preserve namespace IDs, paths, project titles"),
+    });
+    expect(property).not.toHaveProperty("pattern");
+    expect(property).not.toHaveProperty("enum");
   });
 
   it("publishes bounded metadata-only Velocity validator input", () => {
@@ -1027,7 +1016,7 @@ describe("MCP tools", () => {
     expect(inventory.content[0]?.text).toContain('"id": "paper-inventory-gui-interaction-review"');
   });
 
-  it("routes Paper plugin protocol tasks through authoring tools", async () => {
+  it("looks up Paper plugin protocol guidance by scenario ID", async () => {
     const scenarioSearch = await callMinecraftSkillsTool("search_authoring_scenarios", {
       query: "custom payload request correlation",
       domain: "paper-plugin",
@@ -1055,12 +1044,11 @@ describe("MCP tools", () => {
     expect(diagnostic.content[0]?.text).toContain("authenticated connection");
     expect(diagnostic.content[0]?.text).toContain("Messenger.MAX_MESSAGE_SIZE");
 
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "custom payload request correlation",
+    const plan = await callMinecraftSkillsTool("get_authoring_plan", {
+      scenario: "paper-plugin-protocol-safety-review",
       version: "1.21.11",
     });
-    expect(suggestions.content[0]?.text).toContain("plugin paper search");
-    expect(suggestions.content[0]?.text).toContain('"id": "paper-plugin-protocol-safety-review"');
+    expect(plan.content[0]?.text).toContain('"id": "paper-plugin-protocol-safety"');
   });
 
   it("serves domain-neutral Fabric client UI scale and clipping guidance", async () => {
@@ -1266,7 +1254,7 @@ describe("MCP tools", () => {
     expect(diagnostic.content[0]?.text).toContain("only persistent player key");
   });
 
-  it("calls and routes Paper ItemStack semantic identity guidance tools", async () => {
+  it("looks up Paper ItemStack semantic identity guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1310,17 +1298,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("possibly aliased ItemStack");
     expect(diagnostic.content[0]?.text).toContain("unrelated-state preservation");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "ItemStack PDC identity migration preserving enchantments and attributes",
-      version: "26.2",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain("plugin paper search");
-    expect(suggestions.content[0]?.text).toContain(
-      '"id": "paper-itemstack-semantic-identity-review"',
-    );
-    expect(suggestions.content[0]?.text).not.toContain("minecraft pack-format");
   });
 
   it("calls Paper player-session lifecycle safety guidance tools", async () => {
@@ -1456,7 +1433,7 @@ describe("MCP tools", () => {
     expect(catalog.content[0]?.text).toContain('"id": "paper-high-frequency-persistence"');
   });
 
-  it("calls and routes Paper persistent data contract guidance tools", async () => {
+  it("looks up Paper persistent data contract guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1497,14 +1474,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("set receives null as deletion");
     expect(diagnostic.content[0]?.text).toContain("unsupported-future record");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "migrate a PersistentDataContainer schema between holders",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain('"id": "paper-persistent-data-contract-review"');
-    expect(suggestions.content[0]?.text).not.toContain("minecraft pack-format");
   });
 
   it("calls Paper BossBar audience lifecycle guidance tools", async () => {
@@ -1586,14 +1555,6 @@ describe("MCP tools", () => {
       id: "paper-plugin-configuration-lifecycle-unsafe",
     });
     expect(diagnostic.content[0]?.text).toContain("older slow reload");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "Review a Paper plugin config hot reload transaction",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain(
-      "plugin paper plan paper-plugin-configuration-lifecycle-review 1.21.11",
-    );
   });
 
   it("calls Paper scheduled-task lifecycle safety guidance tools", async () => {
@@ -1638,7 +1599,7 @@ describe("MCP tools", () => {
     expect(catalog.content[0]?.text).toContain('"id": "paper-scheduled-task-lifecycle"');
   });
 
-  it("calls and routes Paper display interaction contract guidance tools", async () => {
+  it("looks up Paper display interaction contract guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1683,26 +1644,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("both parent and position-specific");
     expect(diagnostic.content[0]?.text).toContain("foreign Display or Interaction entities");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "align a Paper ItemDisplay and Interaction entity hitbox",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain(
-      '"id": "paper-display-interaction-contract-review"',
-    );
-    expect(suggestions.content[0]?.text).not.toContain("resourcepack assets");
-
-    const customModelSuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "ItemDisplay custom resource pack model with Interaction entity hitbox offset",
-      version: "1.21.11",
-    });
-    expect(customModelSuggestions.content[0]?.text).toContain("plugin paper search");
-    expect(customModelSuggestions.content[0]?.text).toContain("resourcepack assets find");
-    expect(customModelSuggestions.content[0]?.text).toContain(
-      '"id": "paper-display-interaction-contract-review"',
-    );
   });
 
   it("calls bounded server-backed paged Minecraft UI guidance tools", async () => {
@@ -2739,111 +2680,117 @@ describe("MCP tools", () => {
     expect(sparseJson.content[0]?.text).toContain('"maxContentNodes"');
   });
 
-  it("advertises all validation targets without requiring a task", () => {
-    const tool = tools.find(({ name }) => name === "suggest_minecraft_lookups");
-    expect(tool?.inputSchema.required ?? []).not.toContain("task");
-    expect(tool?.inputSchema.properties.validationTarget).toMatchObject({
-      type: "string",
-      enum: validationTargets,
+  it.each([
+    "search_catalog",
+    "search_authoring_scenarios",
+    "search_all",
+    "find_datapack_entries",
+    "find_resourcepack_assets",
+    "search_community_datasets",
+  ])("rejects validation selectors in %s even outside the MCP transport", async (name) => {
+    const result = await callMinecraftSkillsTool(name, {
+      query: "plugin.yml",
+      validationTarget: "paper-jar",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain("validationTarget");
+  });
+
+  it("requires a validation target and advertises only structured lookup arguments", () => {
+    const schema = tools.find(({ name }) => name === "suggest_minecraft_lookups")?.inputSchema;
+    expect(schema?.required).toEqual(["validationTarget"]);
+    expect(schema?.additionalProperties).toBe(false);
+    expect(Object.keys(schema?.properties ?? {}).sort()).toEqual([
+      "domain",
+      "edition",
+      "validationTarget",
+      "version",
+    ]);
+    expect(schema?.properties.validationTarget).toMatchObject({
+      enum: validationTargets.toSorted(),
     });
   });
 
   it.each([
-    ["datapack", "check a data pack for broken references", "validate_datapack_project"],
-    ["resourcepack", "check resourcepack references", "validate_resourcepack_project"],
-    [
-      "translations",
-      "check a resource pack for missing translations",
-      "validate_resourcepack_translations",
-    ],
-    ["png-alpha", "Check resource pack PNG transparency", "inspect_resourcepack_png_alpha_bounds"],
-    ["png", "Check a resourcepack PNG file", "validate_resourcepack_png"],
-    ["paper-jar", "verify Paper plugin jar", "validate_paper_plugin_jar"],
-    ["velocity-jar", "Velocity plugin JAR validation", "validate_velocity_plugin_jar"],
-    ["fabric-jar", "validate Fabric mod JAR", "validate_fabric_mod"],
-    ["mixin", "check Mixin config", "validate_mixin_config"],
-    ["server-properties", "check server.properties", "validate_server_properties"],
-    ["access-list", "check whitelist.json", "validate_server_access_list"],
-  ])("suggests a registered validator for %s", async (validationTarget, task, validator) => {
+    ["datapack", "validate_datapack_project"],
+    ["resourcepack", "validate_resourcepack_project"],
+    ["translations", "validate_resourcepack_translations"],
+    ["png-alpha", "inspect_resourcepack_png_alpha_bounds"],
+    ["png", "validate_resourcepack_png"],
+    ["paper-jar", "validate_paper_plugin_jar"],
+    ["velocity-jar", "validate_velocity_plugin_jar"],
+    ["fabric-jar", "validate_fabric_mod"],
+    ["mixin", "validate_mixin_config"],
+    ["server-properties", "validate_server_properties"],
+    ["access-list", "validate_server_access_list"],
+  ])("selects a registered validator for %s", async (validationTarget, validator) => {
     expect(tools.some((tool) => tool.name === validator)).toBe(true);
-    for (const input of [{ validationTarget }, { task }]) {
-      const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
-      const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
-      expect(suggestion.suggestedMcpTools).toEqual([validator]);
-      expect(suggestion.suggestedTools).toHaveLength(1);
-    }
+    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", { validationTarget });
+    const suggestion = JSON.parse(result.content[0]?.text ?? "{}");
+    expect(suggestion).toMatchObject({
+      schemaVersion: 2,
+      validationTarget,
+      suggestedMcpTools: [validator],
+    });
+    expect(suggestion.suggestedTools).toHaveLength(1);
+    expect(suggestion).not.toHaveProperty("task");
+    expect(suggestion).not.toHaveProperty("catalog");
+    expect(suggestion).not.toHaveProperty("scenarios");
   });
 
-  it.each([
-    "comprueba plugin.yml",
-    "plugin.yml を見て",
-  ])("matches the descriptor in compact suggestions and cross-search for %s", async (task) => {
+  it("selects the requested project check for a pinned version and domain", async () => {
     const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task,
-      compact: true,
-    });
-    const lookup = "plugin paper validate-jar <file.jar>";
-    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
-      task,
-      compact: true,
-      suggestedMcpTools: ["validate_paper_plugin_jar"],
-      suggestedTools: [{ tool: lookup }],
-    });
-    const search = await callMinecraftSkillsTool("search_all", { query: task, limit: 1 });
-    expect(JSON.parse(search.content[0]?.text ?? "{}")).toMatchObject({
-      query: task,
-      results: [{ lookup }],
-    });
-  });
-
-  it("keeps the selected target in compact output despite conflicting prose", async () => {
-    const task = "check a Paper plugin JAR and migrate a data pack";
-    const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      validationTarget: "png",
-      task,
-      compact: true,
+      validationTarget: "resourcepack",
+      domain: "resourcepack",
+      version: "1.21.11",
     });
     expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
-      compact: true,
-      task,
-      validationTarget: "png",
-      suggestedMcpTools: ["validate_resourcepack_png"],
-      suggestedTools: [{ tool: "resourcepack validate-png <file>" }],
+      domain: "resourcepack",
+      version: "1.21.11",
+      suggestedMcpTools: ["validate_resourcepack_project"],
+      suggestedTools: [{ tool: "resourcepack validate-project 1.21.11 <directory>" }],
     });
   });
 
   it.each([
     {},
-    { task: "  " },
-    { task: 42, validationTarget: "png" },
-    { task: "check a datapack", validationTarget: "unknown" },
-    { task: "check a datapack", validationTarget: null },
+    { task: "plugin.yml" },
+    { query: "verify a Fabric mod" },
+    { task: "migrate a data pack", validationTarget: "png" },
+    { validationTarget: "png", compact: true },
+    { validationTarget: "png", limit: 2 },
+    { validationTarget: "png", version: 26.2 },
+    { validationTarget: "png", edition: false },
     { validationTarget: "png", domain: "datapack" },
+    { validationTarget: "png", validationTargt: "png" },
+    { validationTarget: null },
+    { validationTarget: "unknown" },
   ])("rejects invalid lookup arguments %j", async (input) => {
     const result = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
     expect(result.isError).toBe(true);
   });
 
-  it("keeps the same ranked lookup IDs with compact output", async () => {
-    const input = { task: "inventory GUI shift-click drag", version: "1.21.11", limit: 3 };
-    const full = await callMinecraftSkillsTool("suggest_minecraft_lookups", input);
-    const compact = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      ...input,
-      compact: true,
-    });
-    const detail = JSON.parse(full.content[0]?.text ?? "{}");
-    const brief = JSON.parse(compact.content[0]?.text ?? "{}");
-    expect(brief.compact).toBe(true);
-    expect(detail).toMatchObject({
-      suggestedTools: brief.suggestedTools,
-      catalog: brief.catalog,
-      scenarios: brief.scenarios,
-    });
-    expect(brief.scenarios.results[0].scenario.id).toBe("paper-inventory-gui-interaction-review");
-    expect(brief.catalog.results[0]).not.toHaveProperty("item");
-    expect(brief.scenarios.results[0]).not.toHaveProperty("matches");
-    expect(detail.catalog.results[0]).toHaveProperty("item");
-    expect(JSON.stringify(brief).length).toBeLessThan(JSON.stringify(detail).length / 2);
+  it.each([
+    "plugin.yml",
+    "plugin.yml の説明をして",
+    "validate_paper_plugin_jar",
+    "migrate a data pack",
+    "Modrinth compatibility",
+  ])("keeps %s as search terms without selecting a tool", async (query) => {
+    const lookup = await callMinecraftSkillsTool("suggest_minecraft_lookups", { task: query });
+    expect(lookup.isError).toBe(true);
+    expect(lookup.content[0]?.text).toContain("search_all");
+    const search = await callMinecraftSkillsTool("search_all", { query, limit: 3 });
+    const results = JSON.parse(search.content[0]?.text ?? "{}");
+    expect(results.query).toBe(query);
+    expect(results).not.toHaveProperty("suggestedTools");
+    expect(results.results).not.toContainEqual(
+      expect.objectContaining({
+        lookup: expect.stringMatching(
+          /validate-jar|modrinth compatibility|pack-format|migration-plan/,
+        ),
+      }),
+    );
   });
 
   it("detects broken language files during a project check", async () => {
@@ -3767,6 +3714,23 @@ describe("MCP tools", () => {
     expect(unboundedPngContent.content[0]?.text).toContain("must use bounded contentBase64");
   });
 
+  it("rejects unstructured fields on migration and compatibility tools before performing a lookup", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const [name, input] of [
+      [
+        "get_pack_migration_plan",
+        { domain: "datapack", from: "1.20.6", to: "1.21", task: "migrate" },
+      ],
+      ["resolve_modrinth_compatibility", { projects: ["sodium", "iris"], query: "check these" }],
+    ] as const) {
+      const result = await callMinecraftSkillsTool(name, input);
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("unknown argument");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("calls get_pack_migration_plan", async () => {
     const result = await callMinecraftSkillsTool("get_pack_migration_plan", {
       domain: "resourcepack",
@@ -3887,7 +3851,7 @@ describe("MCP tools", () => {
   it("calls discovery-oriented search tools", async () => {
     const search = await callMinecraftSkillsTool("search_all", {
       version: "26.2",
-      query: "bundle item model",
+      query: "bundle",
       domain: "resourcepack",
       limit: 80,
     });
@@ -3916,82 +3880,6 @@ describe("MCP tools", () => {
       path: "assets/example/items/widget.json",
     });
     expect(explanation.content[0]?.text).toContain('"kind": "item-definition"');
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "26.2",
-      domain: "resourcepack",
-      task: "migrate resource pack item model",
-    });
-    expect(suggestions.content[0]?.text).toContain("resourcepack assets find");
-
-    const itemDelivery = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "handle full inventory reward leftovers",
-    });
-    expect(itemDelivery.content[0]?.text).toContain("plugin paper search");
-    expect(itemDelivery.content[0]?.text).toContain('"id": "paper-item-delivery-review"');
-    expect(itemDelivery.content[0]?.text).not.toContain("resourcepack assets find");
-
-    const itemModel = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "give an item model a custom texture",
-    });
-    const itemModelOutput = JSON.parse(itemModel.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      itemModelOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(false);
-
-    const experienceReward = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "reward a player with experience points",
-    });
-    const experienceRewardOutput = JSON.parse(experienceReward.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      experienceRewardOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(false);
-
-    const inventorySuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      domain: "paper-plugin",
-      task: "inventory GUI shift-click drag",
-    });
-    const inventoryOutput = JSON.parse(inventorySuggestions.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-      scenarios: { results: Array<{ scenario: { id: string } }> };
-    };
-    expect(
-      inventoryOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(true);
-    expect(
-      inventoryOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("minecraft pack-format"),
-      ),
-    ).toBe(false);
-    expect(inventoryOutput.scenarios.results[0]?.scenario.id).toBe(
-      "paper-inventory-gui-interaction-review",
-    );
-
-    const resourcepackSuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "design a resource pack inventory GUI texture",
-    });
-    const resourcepackOutput = JSON.parse(resourcepackSuggestions.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("resourcepack assets"),
-      ),
-    ).toBe(true);
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("plugin paper search"),
-      ),
-    ).toBe(false);
   });
 
   it("calls external resourcepack asset cache tools", async () => {

@@ -30,18 +30,27 @@ Node.js 22.12 or newer is required.
 
 ## Search inputs
 
-Paper types/members, registry entries, command paths, resource pack models, and asset paths use
-shared ArkType inputs before reading data. Unknown fields, wrong types, and invalid enum values
-are rejected. The first five searches require an integer `limit` from 1 to 500; asset paths retain
-their numeric slice limit. Omitted options use the documented defaults without modifying the caller's
-object. CLI flags are normalized before the same validation, and MCP input schemas are generated
-from these definitions.
+Use `searchAll`, `searchCatalog` or `searchAuthoringScenarios` to match indexed fields.
+Choose the operation explicitly. `suggestMinecraftLookups` requires a `validationTarget` and
+returns the corresponding CLI and MCP validator names in a schema version 2 result. For
+migrations, call `getPackMigrationPlan` with `domain`, `from` and `to`. For Modrinth compatibility,
+pass `projects` and any `gameVersion` or `loader` constraints to `resolveModrinthCompatibility`.
 
-Use `searchInputs.paperTypes.assert(rawInput)` to obtain typed, validated search options, or
-`searchInputJsonSchemas.paperTypes` to obtain the matching JSON Schema. Other keys are `paperMembers`,
-`registryEntries`, `commands`, `resourcepackModels`, and `resourcepackAssets`; the runtime
-`paperMembersWithData` schema includes the explicit recovery flag. Existing version resolution,
-source coverage, cache rules, and file safety checks still apply.
+CLI filters, MCP schemas and catalog calls share the same ArkType definitions. For example,
+`searchInputs.validationLookup.assert(rawInput)` checks a selector and applies defaults.
+`searchInputJsonSchemas.validationLookup` exposes its JSON Schema. Unknown fields, invalid
+enum values and wrong types are rejected before the lookup.
+
+| Schema keys | Accepted limit |
+| --- | --- |
+| `validationLookup` | One target per request. No limit argument. |
+| `authoringScenarios` | 1–100 |
+| `catalog`, `communityDatasets`, `crossSearch` | 1–200 |
+| `datapackEntries`, `resourcepackAssetFind`, `paperTypes`, `paperMembers`, `registryEntries`, `commands`, `resourcepackModels` | 1–500 |
+| `resourcepackAssets` | Numeric slice limit for the asset path index. |
+
+The runtime `paperMembersWithData` schema also accepts the explicit recovery flag. Version
+resolution, source coverage, cache rules and file safety checks still apply.
 
 ## Java target inspection
 
@@ -114,6 +123,7 @@ import {
   getModrinthResource,
   getMinecraftAssetsStatus,
   getPackFormat,
+  getPackMigrationPlan,
   getOutputRequirement,
   getPaperApiIndex,
   getPaperApiReference,
@@ -455,7 +465,11 @@ const assetFile = await fetchMinecraftAssetFile({
   version: "26.2",
   path: "assets/minecraft/models/item/diamond_sword.json",
 });
-const anyMinecraftMatches = searchAll({ version: "26.2", query: "bundle item model" });
+const bundleMatches = searchAll({
+  version: "26.2",
+  domain: "resourcepack",
+  query: "items/bundle.json",
+});
 const fabricToolchain = await getFabricToolchainCompatibility({
   gameVersion: "26.2",
   limit: 10,
@@ -533,21 +547,14 @@ const pathExplanation = explainPackPath({
   path: "assets/example/items/widget.json",
   domain: "resourcepack",
 });
-// A target alone selects the check. A task label in any language is optional.
+// Look up a validator only when you need its command or tool name.
 const validator = suggestMinecraftLookups({ validationTarget: "paper-jar" });
 // validator.suggestedMcpTools contains "validate_paper_plugin_jar".
-// A descriptor or a registered validator name also works inside the original request.
-const fromPath = suggestMinecraftLookups({ task: "🔎 src/main/resources/plugin.yml" });
-// fromPath.suggestedMcpTools contains the same tool.
-const lookupSuggestions = suggestMinecraftLookups({
-  version: "26.2",
-  task: "migrate resource pack item model",
+const migration = getPackMigrationPlan({
   domain: "resourcepack",
-});
-const inventoryLookupSuggestions = suggestMinecraftLookups({
-  version: "1.21.11",
-  task: "inventory GUI shift-click drag",
-  domain: "paper-plugin",
+  from: "1.21.11",
+  to: "26.2",
+  paths: ["assets/example/items/widget.json"],
 });
 const commands = searchCommands({ version: "26.2", prefix: "execute", limit: 10 });
 const commandDiff = compareCommands({ from: "1.20.6", to: "1.21", prefix: "attribute" });

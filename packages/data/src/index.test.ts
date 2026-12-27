@@ -1673,18 +1673,29 @@ describe("@minecraft-skills/data", () => {
     );
   });
 
-  it("keeps technical inputs intact and offers a fallback for broad scenario searches", () => {
-    for (const skill of [
-      "minecraft-datapacks",
-      "minecraft-resourcepacks",
-      "minecraft-paper-plugins",
-    ]) {
-      const content = readDataText(`skills/${skill}/SKILL.md`);
-      expect(content).toContain('search-scenarios "<task>" --limit 3');
-      expect(content).toContain("identifiers, namespace IDs, paths and content literals unchanged");
-      expect(content).toContain("retry with canonical English terms");
-      expect(content).toContain("the user's requested language");
+  it.each([
+    ["minecraft-datapacks", "datapack", "validate-project <version> <root>"],
+    ["minecraft-resourcepacks", "resourcepack", "validate-project <version> <root>"],
+    ["minecraft-paper-plugins", "plugin paper", "validate-jar <file.jar>"],
+  ])("uses direct checks and searchable scenario terms in %s", (skill, group, check) => {
+    const content = readDataText(`skills/${skill}/SKILL.md`);
+    const cli = `minecraft-skills ${group}`;
+    expect(content).toContain(`${cli} ${check}`);
+    if (group !== "plugin paper") {
+      expect(content).toContain(`${cli} migration-plan <from> <to>`);
     }
+    const term = content.split(`${cli} search-scenarios `)[1]?.split(" ")[0];
+    const { scenarios } = readDataJson<{ scenarios: Array<{ domains: string[]; title: string }> }>(
+      "authoring-scenarios.json",
+    );
+    const domain = group === "plugin paper" ? "paper-plugin" : group;
+    expect(
+      scenarios.some(
+        ({ domains, title }) =>
+          domains.includes(domain) && term && title.toLowerCase().includes(term.toLowerCase()),
+      ),
+    ).toBe(true);
+    expect(content).toContain(`${cli} plan <scenario-id> <version>`);
   });
 
   it("loads data manifest and resolves cache directories", async () => {

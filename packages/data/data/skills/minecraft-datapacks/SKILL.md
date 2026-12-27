@@ -26,11 +26,10 @@ multiple releases. For a migration, keep the source and destination separate.
   for changes, then validate the resulting files against the destination. Look up a specific
   JSON shape only if the task needs it.
 
-If the task is unclear, try `minecraft-skills datapack search-scenarios "<task>" --limit 3`.
-Keep identifiers, namespace IDs, paths and content literals unchanged in any language.
-If a broad search misses, retry with canonical English terms. Reply in the user's requested language.
-Use `minecraft-skills datapack plan <scenario-id> <version>` only for a matching scenario.
-The plan already includes preflight and evidence.
+To find a scenario ID, try `minecraft-skills datapack search-scenarios function --limit 3`.
+Choose a matching ID for `minecraft-skills datapack plan <scenario-id> <version>`.
+The plan includes preflight and evidence. Preserve identifiers, paths and literals.
+Reply in the user's requested language.
 
 Report the target, failing file and reference, and any checks that remain incomplete. Static
 checks cannot establish runtime success. When an authorized test world is available, reload

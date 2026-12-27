@@ -8,15 +8,20 @@ All notable changes to this project are documented here.
 
 - Offline `@minecraft-skills/lint` package and `minecraft-skills-lint` executable with text, JSON
   and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
-- Select a validator by target ID in the catalog, CLI and MCP, without a natural-language
-  query. Project checks now cover command names, recognized asset JSON, embedded dependencies
+- Project checks now cover command names, recognized asset JSON, embedded dependencies
   and paired texture metadata.
 
 ### Changed
 
-- Lookup suggestions and cross-search recognize descriptor filenames and registered validator
-  names inside multilingual requests. The skill linter checks local Markdown paths next to
-  Unicode punctuation and matches whole CLI command names.
+- **Breaking change** — `suggestMinecraftLookups`, `minecraft suggest-lookups` and
+  `suggest_minecraft_lookups` now require a [validation target](docs/USAGE.md#choosing-a-validator).
+  The version 2 response contains the selected validator's CLI and MCP names. Replace task-based
+  calls with [structured operations](docs/USAGE.md#choose-an-operation) for validation,
+  migration or compatibility. Search matches indexed fields without guessing intent.
+- The catalog, CLI and MCP share search filters and limits. Lookup commands reject unknown
+  and repeated options. A domain flag cannot override the CLI command group.
+- The skill linter checks local Markdown paths next to Unicode punctuation and matches whole
+  CLI command names.
 - Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
   Pack syntax errors omit parser excerpts that could contain file contents.
 - The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer

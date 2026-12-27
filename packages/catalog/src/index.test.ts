@@ -89,7 +89,6 @@ import {
   searchVanillaDatapackJsonContent,
   searchVanillaDatapackJsonFiles,
   searchVanillaPaths,
-  suggestMinecraftLookups,
   validateFabricMod,
   validateFabricModJar,
   validateModrinthPack,
@@ -917,7 +916,7 @@ describe("catalog", () => {
     );
   });
 
-  it("routes Fabric client UI scale and clipping through domain-neutral catalog guidance", () => {
+  it("finds domain-neutral Fabric client UI scale and clipping guidance", () => {
     const recipe = getAuthoringRecipe("fabric-client-ui-scale-clipping");
     expect(recipe.domains).toEqual([]);
     expect(recipe.steps.map((step) => step.id)).toContain("establish-one-scaled-coordinate-space");
@@ -1052,7 +1051,7 @@ describe("catalog", () => {
     );
   });
 
-  it("routes default-deny custom inventory GUI interaction safety", () => {
+  it("exposes default-deny custom inventory GUI interaction safety", () => {
     const recipe = getAuthoringRecipe("paper-inventory-gui-interactions");
     expect(recipe.steps.map((step) => step.id)).toEqual([
       "scope-and-default-deny-the-view",
@@ -1131,53 +1130,24 @@ describe("catalog", () => {
     expect(scenario.mustAvoid.join("\n")).toContain("deprecated InventoryClickEvent.setCursor");
   });
 
-  it("routes natural inventory GUI interaction tasks without pack false positives", () => {
-    for (const task of [
-      "inventory GUI shift-click drag",
-      "custom chest menu hotbar swap",
-      "protect a virtual inventory from double-click collect to cursor",
-      "custom inventory GUI command click",
-      "custom inventory GUI click sound",
-    ]) {
-      const suggestions = suggestMinecraftLookups({
-        version: "1.21.11",
-        task,
-      });
-      const tools = suggestions.suggestedTools.map((entry) => entry.tool);
-      expect(tools.some((tool) => tool.startsWith("plugin paper search"))).toBe(true);
-      expect(tools.some((tool) => tool.startsWith("resourcepack assets"))).toBe(false);
-      expect(tools.some((tool) => tool.startsWith("datapack find"))).toBe(false);
-      expect(tools.some((tool) => tool.startsWith("minecraft pack-format"))).toBe(false);
-      expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-        "paper-inventory-gui-interaction-review",
-      );
-    }
-
-    const scoped = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "inventory GUI shift-click drag",
-      domain: "paper-plugin",
-    });
-    expect(
-      scoped.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(true);
-
-    for (const task of [
-      "search vanilla inventory paths",
-      "design a resource pack inventory GUI texture",
-      "list items in the vanilla inventory",
-    ]) {
-      const suggestions = suggestMinecraftLookups({
-        version: "1.21.11",
-        task,
-      });
-      expect(
-        suggestions.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-      ).toBe(false);
+  it("uses only the supplied domain when searching across scenarios", () => {
+    const query = "Paper scoreboard datapack";
+    const all = searchAuthoringScenarios({ query, limit: 100 });
+    expect(all.domain).toBeUndefined();
+    for (const [domain, id] of [
+      ["datapack", "datapack-function-command-review"],
+      ["paper-plugin", "paper-scoreboard-ownership-lifecycle-review"],
+    ] as const) {
+      const scoped = searchAuthoringScenarios({ query, domain, limit: 100 });
+      expect(scoped.domain).toBe(domain);
+      expect(scoped.results.every((entry) => entry.scenario.domains.includes(domain))).toBe(true);
+      const match = scoped.results.find((entry) => entry.scenario.id === id);
+      expect(match?.matches.length).toBeGreaterThan(0);
+      expect(all.results.find((entry) => entry.scenario.id === id)).toEqual(match);
     }
   });
 
-  it("routes operable Paper administrative command guidance", () => {
+  it("exposes operable Paper administrative command guidance", () => {
     const recipe = getAuthoringRecipe("paper-administrative-command-operability");
     expect(recipe.steps.map((step) => step.id)).toEqual([
       "map-the-operational-surface",
@@ -1250,7 +1220,7 @@ describe("catalog", () => {
     );
   });
 
-  it("exposes and routes Paper player identity and display guidance", () => {
+  it("exposes Paper player identity and display guidance", () => {
     const recipe = getAuthoringRecipe("paper-player-identity-and-display");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -1298,7 +1268,7 @@ describe("catalog", () => {
     );
   });
 
-  it("exposes and routes Paper persistent data contract guidance", () => {
+  it("exposes Paper persistent data contract guidance", () => {
     const checklist = getAuthoringChecklist("paper-plugin");
     expect(checklist.steps.map((step) => step.id)).toContain("define-persistent-data-contract");
 
@@ -1354,48 +1324,6 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-persistent-data-contract-unsafe",
     );
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "migrate a PersistentDataContainer schema between holders",
-    });
-    expect(suggestions.domain).toBe("paper-plugin");
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      'plugin paper search "migrate a PersistentDataContainer schema between holders"',
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-persistent-data-contract-review",
-    );
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("minecraft pack-format")),
-    ).toBe(false);
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack assets")),
-    ).toBe(false);
-    expect(suggestions.suggestedTools.some((entry) => entry.tool.startsWith("datapack find"))).toBe(
-      false,
-    );
-
-    const nonPaper = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "Fabric persistent data container schema migration",
-    });
-    expect(nonPaper.domain).not.toBe("paper-plugin");
-    expect(
-      nonPaper.scenarios.results.some(
-        (entry) => entry.scenario.id === "paper-persistent-data-contract-review",
-      ),
-    ).toBe(false);
-
-    const itemIdentity = searchAuthoringScenarios({
-      query: "Paper ItemStack PDC identity lore migration",
-      domain: "paper-plugin",
-    });
-    expect(
-      itemIdentity.results.some(
-        (entry) => entry.scenario.id === "paper-persistent-data-contract-review",
-      ),
-    ).toBe(false);
   });
 
   it("exposes Paper ItemStack semantic identity and state-preserving update guidance", () => {
@@ -1464,7 +1392,7 @@ describe("catalog", () => {
     );
   });
 
-  it("routes Paper plugin configuration lifecycle guidance", () => {
+  it("exposes Paper plugin configuration lifecycle guidance", () => {
     const recipe = getAuthoringRecipe("paper-plugin-configuration-lifecycle");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -1511,18 +1439,9 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-plugin-configuration-lifecycle-unsafe",
     );
-
-    const suggestions = suggestMinecraftLookups({
-      task: "Review a Paper plugin config hot reload transaction",
-      version: "1.21.11",
-    });
-    expect(suggestions.domain).toBe("paper-plugin");
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "plugin paper plan paper-plugin-configuration-lifecycle-review 1.21.11",
-    );
   });
 
-  it("exposes and routes Paper display interaction contract guidance", () => {
+  it("exposes Paper display interaction contract guidance", () => {
     const checklist = getAuthoringChecklist("paper-plugin");
     expect(checklist.steps.map((step) => step.id)).toContain("define-display-interaction-contract");
 
@@ -1601,65 +1520,6 @@ describe("catalog", () => {
     const olderPlanRecipes = JSON.stringify(olderPlan.recipes);
     expect(olderPlanRecipes).toContain("Matching target-version Display and Interaction Javadocs");
     expect(olderPlanRecipes).not.toContain("jd.papermc.io/paper/1.21.11");
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "align a Paper ItemDisplay and Interaction entity hitbox",
-    });
-    expect(suggestions.domain).toBe("paper-plugin");
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      'plugin paper search "align a Paper ItemDisplay and Interaction entity hitbox"',
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-display-interaction-contract-review",
-    );
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack assets")),
-    ).toBe(false);
-    expect(suggestions.suggestedTools.some((entry) => entry.tool.startsWith("datapack find"))).toBe(
-      false,
-    );
-
-    const customModelSuggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "ItemDisplay custom resource pack model with Interaction entity hitbox offset",
-    });
-    expect(customModelSuggestions.domain).toBeUndefined();
-    expect(customModelSuggestions.suggestedTools.map((entry) => entry.tool)).toEqual(
-      expect.arrayContaining([
-        'plugin paper search "ItemDisplay custom resource pack model with Interaction entity hitbox offset"',
-        'resourcepack assets find "ItemDisplay custom resource pack model with Interaction entity hitbox offset" --version 1.21.11',
-      ]),
-    );
-    expect(customModelSuggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-display-interaction-contract-review",
-    );
-
-    for (const task of [
-      "Fabric TextDisplay client screen HUD overlay",
-      "resource pack ItemDisplay model pivot texture",
-      "Paper inventory GUI click Interaction entity",
-      "Paper BossBar click interaction",
-    ]) {
-      const unrelated = searchAuthoringScenarios({ query: task });
-      expect(
-        unrelated.results.some(
-          (entry) => entry.scenario.id === "paper-display-interaction-contract-review",
-        ),
-        task,
-      ).toBe(false);
-    }
-
-    const nonPaper = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "Fabric ItemDisplay interaction overlay",
-    });
-    expect(nonPaper.domain).not.toBe("paper-plugin");
-    expect(
-      nonPaper.scenarios.results.some(
-        (entry) => entry.scenario.id === "paper-display-interaction-contract-review",
-      ),
-    ).toBe(false);
   });
 
   it("matches Paper plugin runtime claims to sufficient test evidence", () => {
@@ -1711,42 +1571,9 @@ describe("catalog", () => {
     });
     expect(plan.recipes.map((entry) => entry.id)).toEqual(["paper-plugin-testing-evidence"]);
     expect(plan.diagnostics.map((entry) => entry.id)).toContain("paper-plugin-test-evidence-gap");
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "test a Paper plugin with MockBukkit and loaded server evidence",
-    });
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search ")),
-    ).toBe(true);
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-plugin-testing-evidence-review",
-    );
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack assets")),
-    ).toBe(false);
-
-    const mixedPackMigration = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Paper plugin migrate custom item resource pack model",
-    });
-    expect(
-      mixedPackMigration.suggestedTools.some((entry) =>
-        entry.tool.startsWith("minecraft pack-format"),
-      ),
-    ).toBe(true);
-    expect(
-      mixedPackMigration.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(true);
-    expect(
-      mixedPackMigration.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack ")),
-    ).toBe(true);
-    expect(suggestions.suggestedTools.some((entry) => entry.tool.startsWith("datapack find"))).toBe(
-      false,
-    );
   });
 
-  it("routes complete Fabric Client GameTest visual evidence guidance through the catalog", () => {
+  it("finds Fabric Client GameTest visual evidence guidance in the catalog", () => {
     const recipe = getAuthoringRecipe("fabric-client-gametest-visual-evidence");
     expect(recipe.domains).toEqual(["resourcepack"]);
     expect(recipe.steps.map((step) => step.id)).toEqual([
@@ -1938,58 +1765,22 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain("paper-world-operation-unbounded");
   });
 
-  it("routes only chunk-lifecycle or bounded world-mutation safety requests", () => {
-    expect(
-      searchAuthoringScenarios({
-        query: "paper-world-operation-safety-review",
-        domain: "paper-plugin",
-      }).results[0]?.scenario.id,
-    ).toBe("paper-world-operation-safety-review");
-
-    for (const task of [
-      "Paper bounded block edit batches across chunk boundaries",
-      "Bukkit load and unload chunks with plugin chunk tickets",
-      "plugin getChunkAtAsync generation policy and ticket cleanup",
-      "Paper entity removal batch during chunk unload and plugin disable",
-      "Paper teleport across unloaded chunks with idempotent retry",
-    ]) {
-      const suggestions = suggestMinecraftLookups({ version: "26.2", task });
-      expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-        `plugin paper search ${JSON.stringify(task)}`,
-      );
-      expect(
-        suggestions.suggestedTools.some((entry) =>
-          entry.tool.startsWith("resourcepack assets find"),
-        ),
-      ).toBe(false);
-      expect(
-        suggestions.suggestedTools.some((entry) => entry.tool.startsWith("datapack find")),
-      ).toBe(false);
-      expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-        "paper-world-operation-safety-review",
-      );
-    }
-
-    for (const task of ["Paper entity update", "Paper teleport player"]) {
-      const search = searchAuthoringScenarios({ query: task, domain: "paper-plugin" });
-      expect(search.results[0]?.scenario.id).not.toBe("paper-world-operation-safety-review");
-    }
-
-    for (const task of [
-      "resource pack animated chunk texture",
-      "datapack fill blocks across loaded chunks",
-      "Fabric chunk loading and entity scheduler",
-    ]) {
-      const suggestions = suggestMinecraftLookups({ version: "26.2", task });
-      expect(
-        suggestions.scenarios.results.some(
-          (entry) => entry.scenario.id === "paper-world-operation-safety-review",
-        ),
-      ).toBe(false);
-    }
+  it("scores an exact scenario ID even in a query about a different platform", () => {
+    const id = "paper-world-operation-safety-review";
+    const result = searchAuthoringScenarios({
+      query: `Fabric ${id}`,
+      domain: "paper-plugin",
+    });
+    const match = result.results.find((entry) => entry.scenario.id === id);
+    expect(match?.matches).toContainEqual(
+      expect.objectContaining({
+        field: "id",
+        matchedTokens: [id],
+      }),
+    );
   });
 
-  it("routes Paper custom recipe ownership and reload guidance", () => {
+  it("exposes Paper custom recipe ownership and reload guidance", () => {
     const checklist = getAuthoringChecklist("paper-plugin");
     expect(checklist.steps.map((step) => step.id)).toContain("own-custom-recipe-keys-and-matching");
 
@@ -5408,7 +5199,7 @@ describe("catalog", () => {
   it("searches across Minecraft surfaces", () => {
     const result = searchAll({
       version: "26.2",
-      query: "find item model for bundle",
+      query: "items/bundle.json",
       domain: "resourcepack",
       limit: 80,
     });
@@ -5422,7 +5213,7 @@ describe("catalog", () => {
 
     const lime = searchAll({
       version: "26.2",
-      query: "lime model",
+      query: "models lime",
       domain: "resourcepack",
       limit: 200,
     });
@@ -5430,7 +5221,7 @@ describe("catalog", () => {
 
     const itemModels = searchAll({
       version: "26.2",
-      query: "item model",
+      query: "assets/minecraft/items/",
       domain: "resourcepack",
       limit: 200,
     });
@@ -5465,263 +5256,65 @@ describe("catalog", () => {
     expect(large.results.length).toBeLessThanOrEqual(large.limit);
   });
 
-  it("routes natural-language Fabric toolchain queries to the live lookup", () => {
-    const search = searchAll({
-      version: "1.21.11",
-      query: "Which Fabric Loader and Yarn versions should I use?",
-    });
-    expect(search.results[0]).toMatchObject({
-      surface: "fabric-meta",
-      lookup: 'fabric toolchain "1.21.11"',
-    });
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "set up Fabric Intermediary mappings",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      'fabric toolchain "1.21.11"',
-    );
-
-    const contextualYarn = searchAll({
-      version: "1.21.11",
-      query: "Which Yarn toolchain should this Minecraft project use?",
-    });
-    expect(contextualYarn.results.some((entry) => entry.surface === "fabric-meta")).toBe(true);
-  });
-
-  it("routes Fabric client rendering API discovery to bounded versioned Javadoc searches", () => {
-    const query = "Fabric client rendering API for world player head rendering";
-    const search = searchAll({ version: "26.2", query });
-    expect(search.results[0]).toMatchObject({
-      surface: "fabric-api-rendering",
-      lookup: 'fabric api types "26.2"',
-    });
-    const suggestions = suggestMinecraftLookups({ version: "26.2", task: query });
-    const commands = suggestions.suggestedTools.map((entry) => entry.tool);
-    expect(commands).toContain('fabric api types "26.2"');
-    expect(commands).toContain('fabric api members "26.2"');
-    expect(commands.some((command) => command.startsWith("plugin paper"))).toBe(false);
-    expect(
-      searchAll({ version: "26.2", query: "Paper rendering API" }).results.some(
-        (entry) => entry.surface === "fabric-api-rendering",
-      ),
-    ).toBe(false);
-    expect(
-      searchAll({ version: "26.2", query, domain: "paper-plugin" }).results.some(
-        (entry) => entry.surface === "fabric-api-rendering",
-      ),
-    ).toBe(false);
-  });
-
-  it("retains Paper suggestions when Fabric rendering discovery explicitly compares platforms", () => {
-    for (const task of [
-      "Compare Paper and Fabric rendering APIs",
-      "Compare Bukkit and Fabric rendering APIs for a resourcepack",
-      "Compare Spigot and Fabric rendering APIs for a datapack",
-    ]) {
-      const suggestions = suggestMinecraftLookups({ version: "26.2", task });
-      expect(
-        suggestions.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper types")),
-      ).toBe(true);
+  it.each([
+    "plugin.yml",
+    "plugin.ymlの説明をして",
+    "Explícame plugin.yml",
+    "check a Paper plugin JAR",
+    "validate_fabric_mod",
+    "audit a datapack project",
+    "inspect packet.mixins.json",
+    "server.properties",
+    "check my banned-players.json file",
+    "migrate a resource pack from 1.20.6 to 1.21",
+    "Modrinth modpack compatibility",
+    "Fabric Loader toolchain Yarn",
+    "Fabric API rendering",
+    "Velocity API dependency Java",
+    "analyze TPS and MSPT performance time series",
+    "inspect an UnsupportedClassVersionError",
+    "compare duplicate plugin JARs",
+    "analyze latest.log",
+  ])("does not inject a tool into search results for %s", (query) => {
+    const result = searchAll({ version: "26.2", query });
+    expect(result.query).toBe(query);
+    expect(result.domain).toBeUndefined();
+    for (const entry of result.results) {
+      expect([
+        "catalog",
+        "commands",
+        "registry-entries",
+        "datapack-schema",
+        "vanilla-paths",
+        "resourcepack-models",
+        "minecraft-assets-cache",
+        "paper-api-types",
+        "paper-api-members",
+      ]).toContain(entry.surface);
+      expect(entry.matches.length).toBeGreaterThan(0);
     }
   });
 
   it.each([
-    "Find Fabric API networking members for custom payload registration",
-    "Find Fabric client GameTest keyboard methods",
-    "Search Fabric API type signatures",
-  ])("discovers public Fabric API searches beyond rendering: %s", (task) => {
-    const search = searchAll({ version: "26.2", query: task });
-    expect(search.results[0]).toMatchObject({
-      surface: "fabric-api-rendering",
-      title: "Public Fabric API types and declared members",
-      lookup: 'fabric api types "26.2"',
-    });
-    const suggestions = suggestMinecraftLookups({ version: "26.2", task });
-    const commands = suggestions.suggestedTools.map((entry) => entry.tool);
-    expect(commands).toContain('fabric api types "26.2"');
-    expect(commands).toContain('fabric api members "26.2"');
-    expect(commands.some((command) => command.startsWith("plugin paper"))).toBe(false);
-  });
-
-  it.each([
-    "Paper networking APIs",
-    "Minecraft GameTest",
-    "Fabric Loader installation",
-  ])("does not route unrelated discovery to Fabric API: %s", (query) => {
-    expect(
-      searchAll({ version: "26.2", query }).results.some(
-        (entry) => entry.surface === "fabric-api-rendering",
-      ),
-    ).toBe(false);
-  });
-
-  it("discovers bounded server.properties validation without domain false positives", () => {
-    const search = searchAll({
-      version: "1.21.11",
-      query: "validate this server.properties file",
-    });
-    expect(search.results[0]).toMatchObject({
-      surface: "server-properties-tools",
-      kind: "bounded-validator",
-      lookup: "server validate-properties server.properties --version 1.21.11",
-    });
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "check enable-rcon in the server configuration",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "server validate-properties server.properties --version 1.21.11",
+    undefined,
+    "paper-plugin",
+    "resourcepack",
+  ] as const)("keeps the explicit domain on shared catalog records (%s)", (domain) => {
+    const query = "1.21.11";
+    const result = searchAll({ query, version: "26.2", ...(domain ? { domain } : {}) });
+    const support = result.results.find(
+      (entry) => entry.kind === "version-support" && entry.title === query,
     );
-
-    const scoped = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "validate server properties",
-      domain: "paper-plugin",
-    });
-    expect(
-      scoped.suggestedTools.some((entry) => entry.tool.startsWith("server validate-properties")),
-    ).toBe(false);
-
-    const unrelated = searchAll({
-      version: "1.21.11",
-      query: "inspect Java object properties",
-    });
-    expect(unrelated.results.some((entry) => entry.surface === "server-properties-tools")).toBe(
-      false,
-    );
-
-    for (const query of ["server properties validation", "server properties validator"]) {
-      expect(
-        searchAll({ version: "1.21.11", query }).results.some(
-          (entry) => entry.surface === "server-properties-tools",
-        ),
-      ).toBe(true);
-      expect(
-        suggestMinecraftLookups({ version: "1.21.11", task: query }).suggestedTools.some((entry) =>
-          entry.tool.startsWith("server validate-properties"),
-        ),
-      ).toBe(true);
-    }
-  });
-
-  it("does not route Fabric API-only or general Yarn package-manager queries", () => {
-    for (const query of [
-      "Which Fabric API version should I use?",
-      "How do I install dependencies with Yarn?",
-    ]) {
-      const search = searchAll({ version: "1.21.11", query });
-      expect(search.results.some((entry) => entry.surface === "fabric-meta")).toBe(false);
-
-      const suggestions = suggestMinecraftLookups({ version: "1.21.11", task: query });
-      expect(
-        suggestions.suggestedTools.some((entry) => entry.tool.startsWith("fabric toolchain")),
-      ).toBe(false);
-    }
-  });
-
-  it("routes Velocity dependency and Java queries to the official live resolver", () => {
-    const search = searchAll({
-      version: "1.21.11",
-      query: "Which Velocity API Maven coordinate and Java version should I use?",
-    });
-    expect(search.results[0]).toMatchObject({
-      surface: "velocity-toolchain",
-      lookup: "velocity toolchain",
-    });
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "set up a Velocity plugin dependency",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain("velocity toolchain");
-
-    for (const task of [
-      "Which Velocity API version should I use?",
-      "What Java does Velocity require?",
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", task });
-      expect(result.suggestedTools.map((entry) => entry.tool)).toContain("velocity toolchain");
-    }
-  });
-
-  it("does not route unrelated uses of velocity to the toolchain resolver", () => {
-    for (const query of [
-      "measure player velocity in a Fabric mod",
-      "use the player velocity API in a Paper plugin",
-      "call setVelocity from Java after knockback",
-    ]) {
-      const search = searchAll({ version: "1.21.11", query });
-      expect(search.results.some((entry) => entry.surface === "velocity-toolchain")).toBe(false);
-
-      const suggestions = suggestMinecraftLookups({ version: "1.21.11", task: query });
-      expect(suggestions.suggestedTools.some((entry) => entry.tool === "velocity toolchain")).toBe(
-        false,
-      );
-    }
-  });
-
-  it("routes English Fabric artifact validation queries to the offline JAR validator", () => {
-    const search = searchAll({
-      version: "1.21.11",
-      query: "validate a Fabric mod JAR and fabric.mod.json",
-    });
-    expect(search.results[0]).toMatchObject({
-      surface: "fabric-mod-validation",
-      lookup: "fabric validate-mod <file.jar>",
-    });
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "check a Fabric mod artifact before publishing",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "fabric validate-mod <file.jar>",
-    );
-
-    const toolchain = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "select a Fabric Loader and Yarn toolchain",
-    });
-    expect(toolchain.suggestedTools.map((entry) => entry.tool)).not.toContain(
-      "fabric validate-mod <file.jar>",
-    );
-  });
-
-  it("routes English Velocity artifact validation queries without hijacking API questions", () => {
-    for (const query of [
-      "Validate this Velocity plugin JAR",
-      "Check velocity-plugin.json and the Java target",
-      "Inspect Velocity entrypoint classfile metadata",
-    ]) {
-      const search = searchAll({ version: "26.2", query });
-      expect(search.results).toContainEqual(
-        expect.objectContaining({
-          surface: "velocity-plugin-validator",
-          lookup: "plugin velocity validate-jar <file.jar>",
-        }),
-      );
-      const suggestions = suggestMinecraftLookups({ version: "26.2", task: query });
-      expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-        "plugin velocity validate-jar <file.jar>",
-      );
-    }
-
-    const unrelated = searchAll({
-      version: "26.2",
-      query: "How do I register a Velocity event listener?",
-    });
-    expect(unrelated.results.some((entry) => entry.surface === "velocity-plugin-validator")).toBe(
-      false,
+    expect(support?.domain).toBe(domain ?? "minecraft");
+    expect(support?.lookup).toBe(
+      `minecraft search "1.21.11" --kind version-support${domain ? ` --domain ${domain}` : ""}`,
     );
   });
 
   it("finds resourcepack assets from all available indexes", () => {
     const result = findResourcepackAssets({
       version: "26.2",
-      query: "resourcepack Diamond Sword",
+      query: "DIAMOND_SWORD.json",
       kind: "item-definition",
     });
     expect(
@@ -5734,7 +5327,7 @@ describe("catalog", () => {
   it("finds datapack entries", () => {
     const result = findDatapackEntries({
       version: "26.2",
-      query: "search for datapack execute command",
+      query: "execute",
       limit: 10,
     });
     expect(result.sections.find((section) => section.source === "commands")?.total).toBeGreaterThan(
@@ -5752,260 +5345,23 @@ describe("catalog", () => {
     expect(result.nextLookups.join("\n")).toContain("resourcepack file-schema");
   });
 
-  it("suggests lookup tools from task text", () => {
-    const result = suggestMinecraftLookups({
+  it("preserves search terms and punctuation without translating them to synonyms", () => {
+    const commands = (query: string) =>
+      findDatapackEntries({ version: "26.2", query }).sections.find(
+        (section) => section.source === "commands",
+      )?.total;
+    expect(commands("EXECUTE")).toBeGreaterThan(0);
+    expect(commands("please execute")).toBe(0);
+    expect(commands("execute!")).toBe(0);
+    const images = findResourcepackAssets({
       version: "26.2",
-      task: "migrate resource pack item model",
-      domain: "resourcepack",
+      query: "diamond_sword.png image",
+      kind: "texture",
     });
-    expect(result.suggestedTools.map((entry) => entry.tool).join("\n")).toContain(
-      "resourcepack assets find",
-    );
-    expect(result.catalog.results.length).toBeGreaterThan(0);
+    expect(images.sections.every((section) => section.total === 0)).toBe(true);
   });
 
-  it("discovers the Modrinth compatibility resolver from natural language", () => {
-    const suggestions = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Find compatible Modrinth mod versions that work together",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
-    );
-
-    const search = searchAll({
-      version: "26.2",
-      query: "Find compatible Modrinth mods",
-      limit: 20,
-    });
-    expect(search.results).toContainEqual(
-      expect.objectContaining({
-        surface: "modrinth-tools",
-        kind: "compatibility-resolver",
-      }),
-    );
-
-    const generalLoaderQuestion = searchAll({
-      version: "26.2",
-      query: "Which loaders work with Minecraft?",
-    });
-    expect(generalLoaderQuestion.results.some((entry) => entry.surface === "modrinth-tools")).toBe(
-      false,
-    );
-
-    const pluralModpackQuestion = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Find compatible Modpacks",
-    });
-    expect(
-      pluralModpackQuestion.suggestedTools.some((entry) =>
-        entry.tool.startsWith("modrinth compatibility"),
-      ),
-    ).toBe(true);
-
-    for (const domain of ["datapack", "resourcepack", "paper-plugin"] as const) {
-      const scopedSuggestions = suggestMinecraftLookups({
-        version: "26.2",
-        task: "Find compatible Modrinth mods",
-        domain,
-      });
-      expect(
-        scopedSuggestions.suggestedTools.some((entry) =>
-          entry.tool.startsWith("modrinth compatibility"),
-        ),
-      ).toBe(false);
-
-      const scopedSearch = searchAll({
-        version: "26.2",
-        query: "Find compatible Modrinth mods",
-        domain,
-        limit: 20,
-      });
-      expect(scopedSearch.results.some((entry) => entry.surface === "modrinth-tools")).toBe(false);
-    }
-  });
-
-  it("routes exact vanilla datapack content questions to cached JSON search", () => {
-    const result = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Which vanilla recipes reference minecraft:diamond?",
-      domain: "datapack",
-    });
-    expect(result.suggestedTools.map((entry) => entry.tool)).toContain(
-      'datapack vanilla-json search "minecraft:diamond" --version 26.2 --kind recipe',
-    );
-  });
-
-  it("uses kind-specific vanilla JSON file discovery when no concrete term remains", () => {
-    const recipes = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Show vanilla recipes",
-      domain: "datapack",
-    });
-    expect(recipes.suggestedTools.map((entry) => entry.tool)).toContain(
-      "datapack vanilla-json files 26.2 --kind recipe",
-    );
-
-    const loot = suggestMinecraftLookups({
-      version: "26.2",
-      task: "Inspect official loot table JSON",
-      domain: "datapack",
-    });
-    expect(loot.suggestedTools.map((entry) => entry.tool)).toContain(
-      "datapack vanilla-json files 26.2 --kind loot_table",
-    );
-  });
-  it("routes full-inventory item delivery tasks to Paper authoring guidance", () => {
-    const result = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "handle full inventory reward leftovers",
-    });
-
-    expect(
-      result.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(true);
-    expect(
-      result.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack assets find")),
-    ).toBe(false);
-    expect(result.scenarios.results[0]?.scenario.id).toBe("paper-item-delivery-review");
-  });
-
-  it("does not route item-model or datapack-command wording to Paper delivery guidance", () => {
-    for (const task of [
-      "give an item model a custom texture",
-      "design a player reward item model",
-      "write a datapack give command",
-      "reward a player with experience points",
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", task });
-      expect(
-        result.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-      ).toBe(false);
-    }
-  });
-
-  it("routes administrative command wording to Paper guidance without broad false positives", () => {
-    for (const request of [
-      {
-        task: "reload configuration from console and report status",
-        domain: "paper-plugin" as const,
-      },
-      { task: "add a configuration command", domain: "paper-plugin" as const },
-      { task: "create a ban command", domain: "paper-plugin" as const },
-      { task: "Paper admin command permission and offline target" },
-      { task: "admin command with explicit target and status" },
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", ...request });
-      expect(result.suggestedTools.map((entry) => entry.tool)).toContain(
-        `plugin paper search ${JSON.stringify(request.task)}`,
-      );
-    }
-
-    for (const request of [
-      { task: "render a custom item texture", domain: "paper-plugin" as const },
-      { task: "grant an advancement with a command" },
-      { task: "reset a datapack scoreboard objective command" },
-    ]) {
-      const unrelated = suggestMinecraftLookups({ version: "1.21.11", ...request });
-      expect(unrelated.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper "))).toBe(
-        false,
-      );
-    }
-  });
-
-  it("routes Paper player identity wording without claiming unrelated player rendering tasks", () => {
-    for (const request of [
-      {
-        task: "persist UUID identity but show a readable player display name after rename",
-        domain: "paper-plugin" as const,
-      },
-      { task: "Paper OfflinePlayer profile lookup and name cache" },
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", ...request });
-      expect(result.suggestedTools.map((entry) => entry.tool)).toContain(
-        `plugin paper search ${JSON.stringify(request.task)}`,
-      );
-    }
-
-    const inferredPaper = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "Paper OfflinePlayer profile lookup and name cache",
-    });
-    expect(inferredPaper.catalog.domain).toBe("paper-plugin");
-    expect(inferredPaper.scenarios.domain).toBe("paper-plugin");
-    expect(inferredPaper.domain).toBe("paper-plugin");
-
-    const inferredDatapack = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "data-pack function command",
-    });
-    expect(inferredDatapack.catalog.domain).toBe("datapack");
-    expect(inferredDatapack.scenarios.domain).toBe("datapack");
-    expect(inferredDatapack.domain).toBe("datapack");
-
-    const fabricResult = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "render a Fabric player nameplate",
-    });
-    expect(
-      fabricResult.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(false);
-    expect(
-      fabricResult.catalog.results.some(
-        (entry) =>
-          entry.domains.length > 0 && entry.domains.every((domain) => domain === "paper-plugin"),
-      ),
-    ).toBe(false);
-    expect(
-      fabricResult.scenarios.results.some((entry) =>
-        entry.scenario.domains.every((domain) => domain === "paper-plugin"),
-      ),
-    ).toBe(false);
-
-    const resourcepackResult = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "resource pack player head texture",
-    });
-    expect(
-      resourcepackResult.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(false);
-    expect(resourcepackResult.catalog.domain).toBe("resourcepack");
-    expect(resourcepackResult.scenarios.domain).toBe("resourcepack");
-    expect(resourcepackResult.domain).toBe("resourcepack");
-    expect(resourcepackResult.catalog.results.length).toBeGreaterThan(0);
-    expect(resourcepackResult.scenarios.results.length).toBeGreaterThan(0);
-    expect(
-      resourcepackResult.catalog.results.every((entry) => entry.domains.includes("resourcepack")),
-    ).toBe(true);
-    expect(
-      resourcepackResult.scenarios.results.every((entry) =>
-        entry.scenario.domains.includes("resourcepack"),
-      ),
-    ).toBe(true);
-
-    for (const [task, expectedDomain] of [
-      ["resource pack model for the minecraft:paper item", "resourcepack"],
-      ["data pack recipe using the minecraft:paper item", "datapack"],
-    ] as const) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", task });
-      expect(result.domain).toBe(expectedDomain);
-      expect(result.catalog.results.length).toBeGreaterThan(0);
-      expect(result.scenarios.results.length).toBeGreaterThan(0);
-      expect(result.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper "))).toBe(
-        false,
-      );
-      expect(
-        result.catalog.results.every(
-          (entry) => entry.domains.length === 0 || entry.domains.includes(expectedDomain),
-        ),
-      ).toBe(true);
-      expect(
-        result.scenarios.results.every((entry) => entry.scenario.domains.includes(expectedDomain)),
-      ).toBe(true);
-    }
-  });
-
-  it("routes ItemStack identity and migration wording without stealing pack item-model tasks", () => {
+  it("searches ItemStack identity and migration in Paper recipes and scenarios", () => {
     for (const query of [
       "ItemStack PDC semantic identity schema migration preserve lore",
       "Paper custom item identity refresh display name without losing damage",
@@ -6025,78 +5381,9 @@ describe("catalog", () => {
     expect(catalog.results[0]).toEqual(
       expect.objectContaining({ id: "paper-itemstack-semantic-identity" }),
     );
-
-    const task = "ItemStack PDC identity migration preserving enchantments and attributes";
-    const suggestions = suggestMinecraftLookups({ version: "26.2", task });
-    expect(suggestions.domain).toBe("paper-plugin");
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      `plugin paper search ${JSON.stringify(task)}`,
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-itemstack-semantic-identity-review",
-    );
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("minecraft pack-format")),
-    ).toBe(false);
-    expect(
-      suggestions.suggestedTools.some((entry) => entry.tool.startsWith("resourcepack assets")),
-    ).toBe(false);
-
-    for (const [unrelatedTask, expectedDomain] of [
-      ["migrate resource pack item model", "resourcepack"],
-      ["data pack custom item schema recipe", "datapack"],
-    ] as const) {
-      const unrelated = suggestMinecraftLookups({ version: "26.2", task: unrelatedTask });
-      expect(unrelated.domain).toBe(expectedDomain);
-      expect(unrelated.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper "))).toBe(
-        false,
-      );
-      expect(
-        unrelated.scenarios.results.some(
-          (entry) => entry.scenario.id === "paper-itemstack-semantic-identity-review",
-        ),
-      ).toBe(false);
-    }
-
-    for (const unrelatedTask of [
-      "Fabric custom item schema migration",
-      "Forge ItemStack identity migration",
-      "NeoForge custom item lore update",
-    ]) {
-      const unrelated = suggestMinecraftLookups({ version: "26.2", task: unrelatedTask });
-      expect(unrelated.domain, unrelatedTask).not.toBe("paper-plugin");
-      expect(
-        unrelated.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-        unrelatedTask,
-      ).toBe(false);
-      expect(
-        unrelated.scenarios.results.some(
-          (entry) => entry.scenario.id === "paper-itemstack-semantic-identity-review",
-        ),
-        unrelatedTask,
-      ).toBe(false);
-    }
-
-    const ambiguous = suggestMinecraftLookups({
-      version: "26.2",
-      task: "custom item identity schema migration",
-    });
-    expect(ambiguous.domain).not.toBe("paper-plugin");
-    expect(ambiguous.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper "))).toBe(
-      false,
-    );
-
-    const domainScoped = suggestMinecraftLookups({
-      version: "26.2",
-      domain: "paper-plugin",
-      task: "refresh custom item lore while preserving enchantments",
-    });
-    expect(domainScoped.scenarios.results[0]?.scenario.id).toBe(
-      "paper-itemstack-semantic-identity-review",
-    );
   });
 
-  it("routes Paper plugin protocol tasks to strict transport safety guidance", () => {
+  it("finds strict transport safety guidance for Paper plugin protocol tasks", () => {
     const recipe = getAuthoringRecipe("paper-plugin-protocol-safety");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6148,17 +5435,9 @@ describe("catalog", () => {
       });
       expect(catalogSearch.results[0]?.id, query).toBe("paper-plugin-protocol-safety");
     }
-
-    const suggestions = suggestMinecraftLookups({ task: "custom payload request correlation" });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContainEqual(
-      expect.stringContaining("plugin paper search"),
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-plugin-protocol-safety-review",
-    );
   });
 
-  it("exposes and routes Paper player-session lifecycle safety guidance", () => {
+  it("exposes Paper player-session lifecycle safety guidance", () => {
     const recipe = getAuthoringRecipe("paper-player-session-lifecycle");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6225,25 +5504,9 @@ describe("catalog", () => {
       "paper-player-session-lifecycle-unsafe",
     );
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-api-surface");
-
-    const task = "Paper player reconnect leaves an old async callback and leaked session task";
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      `plugin paper search ${JSON.stringify(task)}`,
-    );
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-player-session-lifecycle",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-player-session-lifecycle-review",
-    );
   });
 
-  it("exposes and routes Paper scheduled-task lifecycle safety guidance", () => {
+  it("exposes Paper scheduled-task lifecycle safety guidance", () => {
     const recipe = getAuthoringRecipe("paper-scheduled-task-lifecycle");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6312,22 +5575,9 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-scheduled-task-lifecycle-unsafe",
     );
-
-    const task = "Paper repeating scheduler task survives disable and leaks a custom executor";
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-scheduled-task-lifecycle",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-scheduled-task-lifecycle-review",
-    );
   });
 
-  it("exposes and routes Paper high-frequency persistence contention guidance", () => {
+  it("exposes Paper high-frequency persistence contention guidance", () => {
     const recipe = getAuthoringRecipe("paper-high-frequency-persistence");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6413,26 +5663,9 @@ describe("catalog", () => {
       "paper-high-frequency-persistence-unsafe",
     );
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-api-surface");
-
-    const task =
-      "Review a Paper high-frequency counter with delta coalescing, partial flushes, and transaction contention";
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      `plugin paper search ${JSON.stringify(task)}`,
-    );
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-high-frequency-persistence",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-high-frequency-persistence-review",
-    );
   });
 
-  it("routes Model Engine runtime binding tasks to fail-closed ownership guidance", () => {
+  it("finds fail-closed Model Engine runtime binding ownership guidance", () => {
     const recipe = getAuthoringRecipe("paper-modelengine-runtime-binding");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6487,19 +5720,6 @@ describe("catalog", () => {
         kind: "authoring-recipe",
       }),
     );
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "ModelEngine carrier attach animation ownership reload cleanup",
-      domain: "paper-plugin",
-    });
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-modelengine-runtime-binding-review",
-    );
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-modelengine-runtime-binding",
-    );
-
     const plan = getAuthoringPlan({
       scenario: "paper-modelengine-runtime-binding-review",
       version: "1.21.11",
@@ -6511,7 +5731,7 @@ describe("catalog", () => {
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-api-surface");
   });
 
-  it("exposes and routes bounded server-backed paged Minecraft UI guidance", () => {
+  it("exposes bounded server-backed paged Minecraft UI guidance", () => {
     const recipe = getAuthoringRecipe("paper-server-backed-paged-ui");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6592,22 +5812,9 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-server-backed-paged-ui-unsafe",
     );
-
-    const task = "Paper paged inventory appends a stale duplicate cursor response after reconnect";
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-server-backed-paged-ui",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-server-backed-paged-ui-review",
-    );
   });
 
-  it("exposes and routes Paper death and respawn handoff guidance", () => {
+  it("exposes Paper death and respawn handoff guidance", () => {
     const recipe = getAuthoringRecipe("paper-death-respawn-handoff");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6665,21 +5872,9 @@ describe("catalog", () => {
       "paper-death-respawn-handoff-unsafe",
     );
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-event-search");
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "settle Paper death drops and experience before respawn without replay on reconnect",
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-death-respawn-handoff",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-death-respawn-handoff-review",
-    );
   });
 
-  it("exposes and routes Paper scoreboard ownership lifecycle guidance", () => {
+  it("exposes Paper scoreboard ownership lifecycle guidance", () => {
     const recipe = getAuthoringRecipe("paper-scoreboard-ownership-lifecycle");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6777,103 +5972,38 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-scoreboard-ownership-lifecycle-unsafe",
     );
-    const task =
-      "Paper sidebar late hide restores over a foreign scoreboard after rapid replacement";
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
+  });
+
+  it("scores each distinct matched term once without a command-specific bonus", () => {
+    const score = (query: string) =>
+      searchCatalog({
+        query,
+        domain: "datapack",
+        kind: "authoring-recipe",
+        limit: 200,
+      }).results.find((entry) => entry.id === "datapack-function-command")?.score ?? 0;
+    const terms = ["/scoreboard", "players", "set", "datapack"];
+    const individual = terms.reduce((sum, term) => sum + score(term), 0);
+    expect(individual).toBeGreaterThan(0);
+    expect(score(terms.join(" "))).toBe(individual);
+    expect(score("DATAPACK set players /scoreboard set")).toBe(individual);
+  });
+
+  it("keeps the caller's domain when command terms occur in Paper guidance", () => {
+    const query = "scoreboard players set datapack";
+    const paper = searchCatalog({ query, domain: "paper-plugin", kind: "authoring-recipe" });
+    expect(paper.results.map((entry) => entry.id)).toContain(
       "paper-scoreboard-ownership-lifecycle",
     );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-scoreboard-ownership-lifecycle-review",
-    );
-
-    const commandQuery = "use /scoreboard players set in a datapack";
-    const commandScenarioSearch = searchAuthoringScenarios({ query: commandQuery });
-    expect(commandScenarioSearch.results[0]?.scenario.id).toBe("datapack-function-command-review");
-    const commandCatalogSearch = searchCatalog({
-      query: commandQuery,
-      kind: "authoring-recipe",
-    });
-    expect(commandCatalogSearch.results[0]?.id).toBe("datapack-function-command");
-
-    for (const paperQuery of [
-      "Paper plugin sidebar scoreboard objective lifecycle",
-      "Paper plugin sidebar mirrors a datapack scoreboard objective",
-    ]) {
-      expect(searchAuthoringScenarios({ query: paperQuery }).results[0]?.scenario.id).toBe(
-        "paper-scoreboard-ownership-lifecycle-review",
-      );
-      expect(searchCatalog({ query: paperQuery, kind: "authoring-recipe" }).results[0]?.id).toBe(
-        "paper-scoreboard-ownership-lifecycle",
-      );
-    }
-  });
-
-  it("routes classfile target and Multi-Release JAR questions to whole-JAR inspection", () => {
-    for (const task of [
-      "inspect an UnsupportedClassVersionError",
-      "check this plugin JAR Java version compatibility",
-      "inspect Multi-Release JAR selection",
-      "scan bytecode targets",
-    ]) {
-      expect(suggestMinecraftLookups({ task }).suggestedTools.map((entry) => entry.tool)).toContain(
-        "minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]",
-      );
-    }
+    expect(paper.results.some((entry) => entry.id === "datapack-function-command")).toBe(false);
+    const commands = searchCatalog({ query, domain: "datapack", kind: "authoring-recipe" });
+    expect(commands.results.map((entry) => entry.id)).toContain("datapack-function-command");
     expect(
-      suggestMinecraftLookups({ task: "find Java edition block models" })
-        .suggestedTools.map((entry) => entry.tool)
-        .join(" "),
-    ).not.toContain("inspect-java-targets");
+      commands.results.some((entry) => entry.id === "paper-scoreboard-ownership-lifecycle"),
+    ).toBe(false);
   });
 
-  it("routes installed plugin JAR comparisons without matching inventory GUI tasks", () => {
-    for (const task of [
-      "compare plugin JAR hashes",
-      "inventory installed mods",
-      "find duplicate JAR identities",
-    ]) {
-      expect(suggestMinecraftLookups({ task }).suggestedTools.map((entry) => entry.tool)).toContain(
-        "minecraft jars inventory <directory>",
-      );
-    }
-    expect(
-      suggestMinecraftLookups({ task: "Paper plugin inventory GUI" })
-        .suggestedTools.map((entry) => entry.tool)
-        .join(" "),
-    ).not.toContain("minecraft jars");
-  });
-
-  it("routes Java log and crash analysis tasks to the bounded log analyzer", () => {
-    for (const task of [
-      "analyze this Minecraft server log",
-      "find the deepest Caused by in this Java stack trace",
-      "inspect a Mixin apply crash report",
-      "inspect a NoClassDefFoundError",
-      "compare ClassNotFoundException evidence",
-      "understand a Could not initialize class failure",
-      "triage class loading failures",
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21.11", task });
-      expect(result.suggestedTools.map((entry) => entry.tool)).toContain(
-        "minecraft analyze-log <log-file>",
-      );
-    }
-
-    const unrelated = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "find a Minecraft item model",
-    });
-    expect(unrelated.suggestedTools.map((entry) => entry.tool)).not.toContain(
-      "minecraft analyze-log <log-file>",
-    );
-  });
-
-  it("exposes and routes Paper BossBar audience lifecycle guidance", () => {
+  it("exposes Paper BossBar audience lifecycle guidance", () => {
     const recipe = getAuthoringRecipe("paper-bossbar-audience-lifecycle");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -6960,25 +6090,9 @@ describe("catalog", () => {
       "paper-bossbar-audience-lifecycle-unsafe",
     );
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-api-surface");
-
-    const task = "Paper BossBar viewers flicker and leak after replacement and reconnect";
-    const suggestions = suggestMinecraftLookups({
-      version: "26.2",
-      task,
-      domain: "paper-plugin",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      `plugin paper search ${JSON.stringify(task)}`,
-    );
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-bossbar-audience-lifecycle",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-bossbar-audience-lifecycle-review",
-    );
   });
 
-  it("exposes and routes Paper attribute and effect ownership guidance", () => {
+  it("exposes Paper attribute and effect ownership guidance", () => {
     const recipe = getAuthoringRecipe("paper-attribute-effect-ownership");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -7038,21 +6152,9 @@ describe("catalog", () => {
     expect(plan.diagnostics.map((entry) => entry.id)).toContain(
       "paper-attribute-effect-ownership-unsafe",
     );
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "Paper attribute modifier and potion effect ownership after reload",
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-attribute-effect-ownership",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-attribute-effect-ownership-review",
-    );
   });
 
-  it("exposes and routes Paper mob navigation ownership guidance", () => {
+  it("exposes Paper mob navigation ownership guidance", () => {
     const recipe = getAuthoringRecipe("paper-mob-navigation-ownership");
     expect(recipe.steps.map((step) => step.id)).toEqual(
       expect.arrayContaining([
@@ -7111,21 +6213,9 @@ describe("catalog", () => {
       "paper-mob-navigation-ownership-unsafe",
     );
     expect(plan.factSurfaces.map((entry) => entry.id)).toContain("paper-event-search");
-
-    const suggestions = suggestMinecraftLookups({
-      version: "1.21.11",
-      task: "bound Paper mob path retries and reject stale Pathfinder results",
-      domain: "paper-plugin",
-    });
-    expect(suggestions.catalog.results.map((entry) => entry.id)).toContain(
-      "paper-mob-navigation-ownership",
-    );
-    expect(suggestions.scenarios.results[0]?.scenario.id).toBe(
-      "paper-mob-navigation-ownership-review",
-    );
   });
 
-  it("routes generic Paper region protection policy reviews", () => {
+  it("exposes generic Paper region protection policy reviews", () => {
     const checklist = getAuthoringChecklist("paper-plugin");
     expect(checklist.steps.map((step) => step.id)).toContain("design-region-protection-policy");
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   defaultDatapackProjectValidationLimits,
   resolveDatapackProjectValidationLimits,
-  suggestMinecraftLookups,
   validateDatapackProject,
 } from "./index.js";
 
@@ -723,20 +722,5 @@ describe("datapack project validation", () => {
     expect(resolved.maxFiles).toBe(defaultDatapackProjectValidationLimits.maxFiles);
     expect(resolved.maxGraphOperations).toBe(25);
     expect(resolved.maxContentDepth).toBe(defaultDatapackProjectValidationLimits.maxContentDepth);
-  });
-
-  it("routes datapack project validation wording to the new tool", () => {
-    for (const task of [
-      "validate this datapack project",
-      "verify data-pack references",
-      "check a missing function tag reference",
-      "audit an advancement parent cycle",
-    ]) {
-      const result = suggestMinecraftLookups({ version: "1.21", task });
-      expect(result.suggestedTools).toContainEqual({
-        tool: "datapack validate-project 1.21 <directory>",
-        reason: "Validate a complete datapack directory, including local and vanilla references.",
-      });
-    }
   });
 });

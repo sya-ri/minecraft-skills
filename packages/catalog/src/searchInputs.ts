@@ -1,4 +1,6 @@
 import { type } from "arktype";
+import { DomainId, Edition } from "./schemas.js";
+import { validationTargets } from "./validationLookups.js";
 
 const searchFields = {
   version: "string = 'latest'",
@@ -43,7 +45,74 @@ const resourcepackAssets = type({
   force: "boolean = false",
 });
 
+const versioned = {
+  edition: Edition.default("java"),
+  version: "string >= 1 = 'latest'",
+} as const;
+const scopedQuery = {
+  "+": "reject",
+  query: "string >= 1",
+  "domain?": DomainId,
+} as const;
+const packQuery = {
+  "+": "reject",
+  ...versioned,
+  query: "string >= 1",
+  limit: "number.integer >= 1 & number <= 500 = 25",
+} as const;
+
+const catalogKind = type.enumerated(
+  "skill",
+  "reference",
+  "fact-surface",
+  "authoring-checklist",
+  "authoring-recipe",
+  "authoring-scenario",
+  "authoring-guardrail",
+  "authoring-diagnostic",
+  "claim-policy",
+  "output-requirement",
+  "response-pattern",
+  "intent-lookup",
+  "source-tier",
+  "community-dataset",
+  "version-support",
+);
+const assetKind = type.enumerated(
+  "model",
+  "item-definition",
+  "texture",
+  "sound",
+  "language",
+  "blockstate",
+  "atlas",
+  "font",
+  "any",
+);
+
+const catalog = type({
+  ...scopedQuery,
+  "kind?": catalogKind,
+  limit: "number.integer >= 1 & number <= 200 = 10",
+});
+
 export const searchInputs = {
+  authoringScenarios: type({ ...scopedQuery, limit: "number.integer >= 1 & number <= 100 = 10" }),
+  catalog,
+  communityDatasets: catalog.omit("kind"),
+  crossSearch: type({
+    ...scopedQuery,
+    ...versioned,
+    limit: "number.integer >= 1 & number <= 200 = 20",
+  }),
+  datapackEntries: type(packQuery),
+  resourcepackAssetFind: type({ ...packQuery, kind: assetKind.default("any") }),
+  validationLookup: type({
+    "+": "reject",
+    ...versioned,
+    validationTarget: type.enumerated(...validationTargets),
+    "domain?": DomainId,
+  }),
   paperTypes,
   paperMembers,
   paperMembersWithData: paperMemberSearchWithFetchInput.omit("fetch"),
@@ -100,6 +169,13 @@ function inputJsonSchema(input: Pick<typeof paperTypes, "toJsonSchema">): Search
 }
 
 export const searchInputJsonSchemas = {
+  authoringScenarios: inputJsonSchema(searchInputs.authoringScenarios),
+  catalog: inputJsonSchema(searchInputs.catalog),
+  communityDatasets: inputJsonSchema(searchInputs.communityDatasets),
+  crossSearch: inputJsonSchema(searchInputs.crossSearch),
+  datapackEntries: inputJsonSchema(searchInputs.datapackEntries),
+  resourcepackAssetFind: inputJsonSchema(searchInputs.resourcepackAssetFind),
+  validationLookup: inputJsonSchema(searchInputs.validationLookup),
   paperTypes: inputJsonSchema(searchInputs.paperTypes),
   paperMembers: inputJsonSchema(searchInputs.paperMembersWithData),
   registryEntries: inputJsonSchema(searchInputs.registryEntries),

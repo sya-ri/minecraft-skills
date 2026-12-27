@@ -120,7 +120,6 @@ import {
   prepareDatapackTagResolution,
   resolveDatapackTagGraph,
 } from "./datapackTag.js";
-import { discoveryHints, normalizeSearchText, separateWords } from "./discoveryHints.js";
 import { inspectModrinthArchive } from "./modrinthZip.js";
 import {
   fetchPaperMemberDetails,
@@ -246,11 +245,7 @@ import {
   type VersionIndexData,
   type VersionSummaryData,
 } from "./schemas.js";
-import {
-  type ValidationLookup,
-  type ValidationTarget,
-  validationLookup,
-} from "./validationLookups.js";
+import { type ValidationTarget, validationLookup } from "./validationLookups.js";
 
 export * from "./blockbenchProject.js";
 export { getCliCommand, listCliCommands } from "./cliCommands.js";
@@ -364,7 +359,6 @@ export { vorbisIdentificationPageBytes } from "./resourcepackSound.js";
 export * from "./serverAccessList.js";
 export * from "./serverProperties.js";
 export {
-  parseValidationTarget,
   type ValidationTarget,
   validationTargets,
 } from "./validationLookups.js";
@@ -578,11 +572,7 @@ export type AuthoringScenarioQuery = {
   domain?: string;
 };
 
-export type AuthoringScenarioSearchOptions = {
-  query: string;
-  domain?: string;
-  limit?: number;
-};
+export type AuthoringScenarioSearchOptions = typeof searchInputs.authoringScenarios.inferIn;
 
 export type AuthoringScenarioSearchMatch = {
   source: "scenario" | "recipe" | "intent";
@@ -606,29 +596,8 @@ export type AuthoringScenarioSearchResults = {
   results: AuthoringScenarioSearchResult[];
 };
 
-export type CatalogSearchKind =
-  | "skill"
-  | "reference"
-  | "fact-surface"
-  | "authoring-checklist"
-  | "authoring-recipe"
-  | "authoring-scenario"
-  | "authoring-guardrail"
-  | "authoring-diagnostic"
-  | "claim-policy"
-  | "output-requirement"
-  | "response-pattern"
-  | "intent-lookup"
-  | "source-tier"
-  | "community-dataset"
-  | "version-support";
-
-export type CatalogSearchOptions = {
-  query: string;
-  domain?: string;
-  kind?: CatalogSearchKind;
-  limit?: number;
-};
+export type CatalogSearchOptions = typeof searchInputs.catalog.inferIn;
+export type CatalogSearchKind = NonNullable<CatalogSearchOptions["kind"]>;
 
 export type CatalogSearchMatch = {
   field: string;
@@ -655,13 +624,7 @@ export type CatalogSearchResults = {
   results: CatalogSearchResult[];
 };
 
-export type CrossSearchOptions = {
-  query: string;
-  edition?: string;
-  version?: string;
-  domain?: "datapack" | "resourcepack" | "paper-plugin";
-  limit?: number;
-};
+export type CrossSearchOptions = typeof searchInputs.crossSearch.inferIn;
 
 export type CrossSearchEntry = {
   surface: string;
@@ -695,22 +658,7 @@ export type CrossSearchResults = {
   gaps: string[];
 };
 
-export type ResourcepackAssetFindOptions = {
-  query: string;
-  edition?: string;
-  version?: string;
-  kind?:
-    | "model"
-    | "item-definition"
-    | "texture"
-    | "sound"
-    | "language"
-    | "blockstate"
-    | "atlas"
-    | "font"
-    | "any";
-  limit?: number;
-};
+export type ResourcepackAssetFindOptions = typeof searchInputs.resourcepackAssetFind.inferIn;
 
 export type ResourcepackAssetFindResult = {
   schemaVersion: 1;
@@ -727,12 +675,7 @@ export type ResourcepackAssetFindResult = {
   }>;
 };
 
-export type DatapackEntryFindOptions = {
-  query: string;
-  edition?: string;
-  version?: string;
-  limit?: number;
-};
+export type DatapackEntryFindOptions = typeof searchInputs.datapackEntries.inferIn;
 
 export type DatapackEntryFindResult = {
   schemaVersion: 1;
@@ -766,32 +709,17 @@ export type PackPathExplanation = {
   notes: string[];
 };
 
-export type LookupSuggestionOptions = {
-  edition?: string;
-  version?: string;
-  domain?: "datapack" | "resourcepack" | "paper-plugin";
-  limit?: number;
-} & (
-  | { task: string; validationTarget?: ValidationTarget }
-  | { validationTarget: ValidationTarget; task?: string }
-);
+export type LookupSuggestionOptions = typeof searchInputs.validationLookup.inferIn;
 
 export type LookupSuggestionResult = {
-  schemaVersion: 1;
-  task: string;
-  /** A caller-selected check. Free-text hints do not set this field. */
-  validationTarget?: ValidationTarget;
+  schemaVersion: 2;
+  validationTarget: ValidationTarget;
   edition: EditionData;
   version: string;
-  domain?: "datapack" | "resourcepack" | "paper-plugin";
-  suggestedTools: Array<{
-    tool: string;
-    reason: string;
-  }>;
-  /** Direct validators for supplied data. Use CLI suggestions for local files and binary JARs. */
-  suggestedMcpTools?: string[];
-  catalog: CatalogSearchResults;
-  scenarios: AuthoringScenarioSearchResults;
+  domain?: DomainIdData;
+  suggestedTools: Array<{ tool: string; reason: string }>;
+  /** Use the CLI for local files and binary JARs. MCP accepts supplied data. */
+  suggestedMcpTools: string[];
 };
 
 export type AuthoringGuardrailQuery = {
@@ -1924,519 +1852,45 @@ export function getAuthoringScenario(id: string): AuthoringScenarioData {
   return AuthoringScenario.assert(found);
 }
 
-const scenarioSearchStopWords = new Set([
-  "and",
-  "for",
-  "the",
-  "that",
-  "this",
-  "with",
-  "from",
-  "into",
-  "when",
-  "what",
-  "which",
-  "create",
-  "review",
-  "write",
-  "generate",
-]);
-
-function tokenizeScenarioSearch(value: string): string[] {
-  const tokens = separateWords(value)
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}\p{M}_.-]+/u)
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 3 && !scenarioSearchStopWords.has(token));
-  return [...new Set(tokens)];
+// Queries are literal search terms. The caller chooses the operation and scope.
+// Preserve punctuation in paths, tool names, namespace IDs and API signatures.
+function searchText(value: string): string {
+  return value.normalize("NFC").toLowerCase();
 }
 
-const discoverySearchStopWords = new Set([
-  ...scenarioSearchStopWords,
-  "find",
-  "get",
-  "list",
-  "lookup",
-  "need",
-  "please",
-  "search",
-  "show",
-  "use",
-  "using",
-  "want",
-]);
-
-const contextualDiscoveryIntentWords = new Set(["handler", "listener"]);
-
-function tokenizeDiscoveryQuery(query: string): string[] {
-  const tokens = [
-    ...new Set(
-      normalizeSearchText(separateWords(query))
-        .split(/\s+/)
-        .filter((token) => token && !discoverySearchStopWords.has(token)),
-    ),
-  ];
-  const specificTokens = tokens.filter((token) => !contextualDiscoveryIntentWords.has(token));
-  return specificTokens.length > 0 ? specificTokens : tokens;
+function searchTerms(query: string): string[] {
+  return [...new Set(searchText(query).split(/\s+/u).filter(Boolean))];
 }
 
-const discoveryFillerTokens = new Set([
-  "api",
-  "asset",
-  "audio",
-  "block",
-  "command",
-  "data",
-  "datapack",
-  "definition",
-  "field",
-  "image",
-  "item",
-  "language",
-  "member",
-  "model",
-  "pack",
-  "paper",
-  "path",
-  "plugin",
-  "resource",
-  "resourcepack",
-  "schema",
-  "sound",
-  "state",
-  "texture",
-  "translation",
-  "type",
-]);
-
-function primaryDiscoveryTerm(query: string): string {
-  const tokens = tokenizeDiscoveryQuery(query);
-  const searchableTokens = tokens.filter((token) => !discoveryFillerTokens.has(token));
-  return searchableTokens.reduce(
-    (longest, token) => (token.length > longest.length ? token : longest),
-    searchableTokens[0] ?? "",
-  );
-}
-
-const vanillaJsonDiscoveryFillerTokens = new Set([
-  "advancement",
-  "advancements",
-  "built",
-  "builtin",
-  "official",
-  "json",
-  "inspect",
-  "loot",
-  "contain",
-  "contains",
-  "content",
-  "file",
-  "files",
-  "predicate",
-  "predicates",
-  "recipe",
-  "recipes",
-  "reference",
-  "references",
-  "table",
-  "tables",
-  "tag",
-  "tags",
-  "vanilla",
-  "worldgen",
-]);
-
-function vanillaJsonDiscoveryTerm(query: string): string {
-  const tokens = tokenizeDiscoveryQuery(query).filter(
-    (token) => !discoveryFillerTokens.has(token) && !vanillaJsonDiscoveryFillerTokens.has(token),
-  );
-  return tokens.reduce(
-    (longest, token) => (token.length > longest.length ? token : longest),
-    tokens[0] ?? "",
-  );
-}
-
-function vanillaJsonDiscoveryKind(query: string): string | undefined {
-  if (/\badvancements?\b/.test(query)) return "advancement";
-  if (/\bloot(?:[ -]+tables?)?\b/.test(query)) return "loot_table";
-  if (/\brecipes?\b/.test(query)) return "recipe";
-  if (/\bpredicates?\b/.test(query)) return "predicate";
-  if (/\btags?\b/.test(query)) return "tag";
-  if (/\bworldgen\b/.test(query)) return "worldgen";
-  return undefined;
-}
-
-function discoveryContainsOption(term: string): string {
-  return term ? ` --contains ${JSON.stringify(term)}` : "";
-}
-
-function matchesDiscoveryQuery(query: string, ...values: string[]): boolean {
-  const tokens = tokenizeDiscoveryQuery(query);
-  const haystack = normalizeSearchText(values.join(" "));
-  return tokens.length > 0 && tokens.every((token) => haystack.includes(token));
-}
-
-function isFabricToolchainDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  if (/\b(loader|intermediary|mapping|mappings)\b/.test(normalized)) {
-    return true;
+// Raw paths, registry entries and API members must contain every term.
+// Exact field matches outrank substrings regardless of the source or language.
+function scoreIndexedFields(terms: string[], ...fields: string[]): number {
+  const values = fields.map(searchText);
+  let score = 0;
+  for (const term of terms) {
+    if (values.includes(term)) score += 6;
+    else if (values.some((value) => value.includes(term))) score += 2;
+    else return 0;
   }
-  const hasMinecraftOrFabricContext = /\b(minecraft|fabric)\b/.test(normalized);
-  return hasMinecraftOrFabricContext && /\b(yarn|toolchain)\b/.test(normalized);
+  return score * catalogSearchTokenScale;
 }
 
-function isFabricApiDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  return (
-    /\bfabric\b/.test(normalized) &&
-    /\b(api|apis|type|types|member|members|method|methods|networking|payload|gametest|game test|render|renderer|rendering|levelrenderevents|armorrenderer|hudelementregistry)\b/.test(
-      normalized,
-    )
-  );
-}
-
-function isMinecraftPerformanceAnalysisQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasAnalysisIntent =
-    /\b(analyze|analyse|check|compare|diagnose|inspect|investigate|measure|review|trend|verify)\b/.test(
-      normalized,
-    );
-  const hasPerformanceSeries =
-    /\b(tps|mspt|tick lag|tick time|server performance|minecraft performance|performance regression|performance time series|performance timeseries)\b/.test(
-      normalized,
-    );
-  return hasAnalysisIntent && hasPerformanceSeries;
-}
-
-function isPaperItemDeliveryDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasItemContext = /\b(inventory|item|items|itemstack|stack|stacks)\b/.test(normalized);
-  const hasOverflowContext =
-    /\b(full inventory|inventory (?:is )?full|overflow|leftover|leftovers|uninserted|did not fit|does not fit|cannot fit|item loss|lost item|lost items)\b/.test(
-      normalized,
-    );
-  if (hasItemContext && hasOverflowContext) {
-    return true;
-  }
-  if (
-    /\b(resource ?pack|asset|blockstate|font|model|sound|texture|translation)\b/.test(normalized)
-  ) {
-    return false;
-  }
-  const hasDeliveryAction = /\b(award|deliver|give|grant|refund|restore|reward)\b/.test(normalized);
-  const hasRecipientContext = /\b(inventory|player|recipient)\b/.test(normalized);
-  return hasDeliveryAction && hasItemContext && hasRecipientContext;
-}
-
-function isDatapackScoreboardCommandQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasScoreboardCommand = /\bscoreboard\b/.test(normalized);
-  const hasDatapackContext =
-    /\b(data ?pack|mcfunction|function file|vanilla command|command syntax)\b/.test(normalized);
-  const hasPaperContext = /\b(paper|bukkit|spigot|plugin|sidebar|scoreboard api)\b/.test(
-    normalized,
-  );
-  return hasScoreboardCommand && hasDatapackContext && !hasPaperContext;
-}
-
-function isPaperInventoryGuiDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasPaperContext =
-    /\b(paper|bukkit|spigot|plugin|inventoryclickevent|inventorydragevent)\b/.test(normalized);
-  const hasExplicitPackContext =
-    /\b(resource ?pack|data ?pack|asset|blockstate|font|model|texture|translation|mcfunction|worldgen)\b/.test(
-      normalized,
-    );
-  if (hasExplicitPackContext && !hasPaperContext) {
-    return false;
-  }
-  const hasInventoryContext =
-    /\b(inventory|inventories|inventoryview|inventoryclickevent|inventorydragevent|gui|menu|shop|selector|chest interface|virtual inventory)\b/.test(
-      normalized,
-    );
-  const hasInteractionContext =
-    /\b(click|shift click|drag|hotbar|number key|offhand|double click|collect to cursor|swap|transfer|allowed slot|cancel|close|reopen)\b/.test(
-      normalized,
-    );
-  const hasCustomContext =
-    hasPaperContext || /\b(custom|gui|menu|shop|selector|virtual|protected)\b/.test(normalized);
-  return hasInventoryContext && hasInteractionContext && hasCustomContext;
-}
-
-function isPaperDisplayInteractionContractDiscoveryQuery(
-  query: string,
-  domain?: DomainIdData,
-): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasExplicitPaperContext = /\b(paper|bukkit|spigot|paper plugin)\b/.test(normalized);
-  const hasExplicitNonPaperPlatform = /\b(fabric|forge|neoforge|quilt|sponge)\b/.test(normalized);
-  if (hasExplicitNonPaperPlatform && !hasExplicitPaperContext) {
-    return false;
-  }
-  const hasExplicitPackContext =
-    /\b(resource ?pack|data ?pack|asset|blockstate|texture|mcfunction|worldgen)\b/.test(normalized);
-  const hasExcludedUiContext =
-    /\b(inventory ?gui|inventoryclickevent|inventorydragevent|boss ?bar|bossbar|client screen|hud|overlay)\b/.test(
-      normalized,
-    );
-  const hasDisplayContext =
-    /\b(display entit(?:y|ies)|textdisplay|text display|itemdisplay|item display|blockdisplay|block display|hologram|in world (?:ui|control|surface)|world space (?:ui|control|surface))\b/.test(
-      normalized,
-    );
-  const hasInteractionEntityContext =
-    /\b(interaction entit(?:y|ies)|playerinteractentityevent|player interact entity event|playerinteractatentityevent|player interact at entity event)\b/.test(
-      normalized,
-    );
-  const hasExplicitClassPair = hasDisplayContext && hasInteractionEntityContext;
-  if (hasExplicitPackContext && !hasExplicitPaperContext && !hasExplicitClassPair) {
-    return false;
-  }
-  const hasInputGeometryContext =
-    /\b(click|clickable|right click|hit ?box|hit target|interaction target|interact(?:ion|ive)|input)\b/.test(
-      normalized,
-    );
-  const hasContractContext =
-    /\b(align(?:ed|ment)?|anchor|billboard|bound(?:ary|aries|s)?|cleanup|coordinate|duplicate|generation|geometry|interpolat(?:e|ed|es|ing|ion)|layout|leak|lifecycle|offset|origin|owner(?:ship)?|pair|pivot|refresh|reload|remove|replace|rotation|scale|stale|transform(?:ation)?)\b/.test(
-      normalized,
-    );
-  if (hasExcludedUiContext && !hasExplicitClassPair) {
-    return false;
-  }
-  const hasClickableDisplay =
-    hasDisplayContext && hasInputGeometryContext && (hasContractContext || hasExplicitPaperContext);
-  const hasOwnedInteractionTarget =
-    hasInteractionEntityContext &&
-    hasContractContext &&
-    (hasDisplayContext || hasExplicitPaperContext || domain === "paper-plugin");
-  return (
-    (domain === "paper-plugin" || hasExplicitPaperContext || hasExplicitClassPair) &&
-    (hasExplicitClassPair || hasClickableDisplay || hasOwnedInteractionTarget)
-  );
-}
-
-function shouldSuppressPaperDisplayInteractionContractQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasExplicitPaperContext = /\b(paper|bukkit|spigot|paper plugin)\b/.test(normalized);
-  const hasForeignPlatformOrPackContext =
-    /\b(fabric|forge|neoforge|quilt|sponge|resource ?pack|data ?pack|mcfunction|worldgen)\b/.test(
-      normalized,
-    );
-  const hasExcludedUiContext =
-    /\b(inventory ?gui|inventoryclickevent|inventorydragevent|boss ?bar|bossbar|client screen|hud|overlay)\b/.test(
-      normalized,
-    );
-  const hasExplicitClassPair =
-    /\b(display entit(?:y|ies)|textdisplay|text display|itemdisplay|item display|blockdisplay|block display)\b/.test(
-      normalized,
-    ) &&
-    /\b(interaction entit(?:y|ies)|playerinteractentityevent|player interact entity event|playerinteractatentityevent|player interact at entity event)\b/.test(
-      normalized,
-    );
-  return (
-    (!hasExplicitPaperContext && hasForeignPlatformOrPackContext && !hasExplicitClassPair) ||
-    (hasExcludedUiContext && !hasExplicitClassPair)
-  );
-}
-
-function isPaperItemIdentityOrPresentationDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  return (
-    /\b(itemstack|item stack|itemmeta|item meta|custom item|plugin item)\b/.test(normalized) &&
-    /\b(display|identity|item model|lore|presentation|recogniz(?:e|es|ed|ing)|similar|similarity|stackability|tooltip)\b/.test(
-      normalized,
-    )
-  );
-}
-
-function isPaperPersistentDataContractDiscoveryQuery(
-  query: string,
-  domain?: DomainIdData,
-): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasExplicitPaperContext = /\b(paper|bukkit|spigot|paper plugin)\b/.test(normalized);
-  const hasExplicitNonPaperPlatform = /\b(fabric|forge|neoforge|quilt|sponge)\b/.test(normalized);
-  if (hasExplicitNonPaperPlatform && !hasExplicitPaperContext) {
-    return false;
-  }
-  const hasExplicitPackContext =
-    /\b(resource ?pack|data ?pack|asset|blockstate|texture|mcfunction|worldgen)\b/.test(normalized);
-  if (hasExplicitPackContext && !hasExplicitPaperContext) {
-    return false;
-  }
-  const hasPersistentDataApiContext =
-    /\b(persistentdatacontainer|persistent data container|persistentdatatype|persistent data type|persistentdataholder|persistent data holder|pdc)\b/.test(
-      normalized,
-    );
-  const hasNamespacedStorageContext =
-    /\b(namespacedkey|namespaced key)\b/.test(normalized) &&
-    /\b(data|metadata|persist|persistence|schema|storage|store|type|version)\b/.test(normalized);
-  const hasStorageContractContext =
-    /\b(bound|codec|container|copy|holder|lifetime|malformed|migrat(?:e|es|ed|ing|ion)|namespace|nested|primitive|reload|remove|replace|restart|schema|storage|store|transfer|type|version)\b/.test(
-      normalized,
-    );
-  return (
-    !isPaperItemIdentityOrPresentationDiscoveryQuery(query) &&
-    (hasPersistentDataApiContext || hasNamespacedStorageContext) &&
-    hasStorageContractContext &&
-    (domain === "paper-plugin" || hasExplicitPaperContext || hasPersistentDataApiContext)
-  );
-}
-
-function isPaperItemStackSemanticIdentityDiscoveryQuery(
-  query: string,
-  domain?: DomainIdData,
-): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasExplicitPaperContext = /\b(paper|bukkit|spigot|paper plugin)\b/.test(normalized);
-  const hasBukkitItemApiContext =
-    /\b(itemmeta|item meta|persistentdatacontainer|persistent data container|pdc|namespacedkey|namespaced key)\b/.test(
-      normalized,
-    );
-  const hasExplicitNonPaperPlatform = /\b(fabric|forge|neoforge|quilt|sponge)\b/.test(normalized);
-  if (hasExplicitNonPaperPlatform && !hasExplicitPaperContext) {
-    return false;
-  }
-  const hasExplicitPackContext =
-    /\b(resource ?pack|data ?pack|asset|blockstate|texture|mcfunction|worldgen)\b/.test(normalized);
-  if (hasExplicitPackContext && !hasExplicitPaperContext && !hasBukkitItemApiContext) {
-    return false;
-  }
-  const hasItemContext =
-    /\b(itemstack|item stack|itemmeta|item meta|custom item|plugin item|persistentdatacontainer|persistent data container|pdc)\b/.test(
-      normalized,
-    );
-  const hasSemanticOrUpdateContext =
-    /\b(identity|identifier|identify|recognize|recognition|semantic|schema|migrat(?:e|es|ed|ing|ion)|versioned|display name|custom name|item name|lore|item model|custom model data|metadata|preserv(?:e|es|ed|ing|ation)|clone|alias|similar|similarity|stackability|refresh|update)\b/.test(
-      normalized,
-    );
-  return (
-    hasItemContext &&
-    hasSemanticOrUpdateContext &&
-    (domain === "paper-plugin" || hasExplicitPaperContext || hasBukkitItemApiContext)
-  );
-}
-
-function isPaperPluginConfigurationLifecycleQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const hasPaperContext =
-    /\b(paper|bukkit|spigot|javaplugin|paper plugin|bukkit plugin|spigot plugin)\b/.test(
-      normalized,
-    );
-  const hasConfigurationContext =
-    /\b(config|configuration|config yml|yaml|reloadconfig|saveconfig|savedefaultconfig)\b/.test(
-      normalized,
-    );
-  const hasLifecycleContext =
-    /\b(startup|enable|disable|load|reload|hot reload|save|migration|migrate|atomic|transaction|rollback|last known good|generation|restart required)\b/.test(
-      normalized,
-    );
-  return hasPaperContext && hasConfigurationContext && hasLifecycleContext;
-}
-
-function isVelocityToolchainDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  const describesMotion =
-    /\b(?:entity|player) velocity\b|\bvelocity (?:vector|vectors)\b|\b(?:get|set) velocity\b|\b(?:getvelocity|setvelocity|knockback|motion|movement|physics|speed)\b/.test(
-      normalized,
-    );
-  if (describesMotion) {
-    return false;
-  }
-  return (
-    /\bvelocity\b/.test(normalized) &&
-    /\b(artifact|coordinate|dependencies|dependency|gradle|java|jdk|latest|maven|release|snapshot|toolchain|versions?)\b/.test(
-      normalized,
-    )
-  );
-}
-
-function isPaperWorldOperationSafetyDiscoveryQuery(query: string): boolean {
-  const normalized = normalizeSearchText(query);
-  if (/\bpaper world operation safety(?: review)?\b/.test(normalized)) {
-    return true;
-  }
-  const hasPaperContext =
-    /\b(paper|bukkit|spigot|plugin|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
-      normalized,
-    ) || /\bplugin chunk tickets?\b/.test(normalized);
-  const hasExplicitPackContext =
-    /\b(resource ?pack|data ?pack|asset|blockstate|font|model|texture|translation|mcfunction|worldgen)\b/.test(
-      normalized,
-    );
-  const hasExplicitNonPaperPlatform = /\b(fabric|forge|neoforge|quilt)\b/.test(normalized);
-  if (hasExplicitPackContext || hasExplicitNonPaperPlatform) {
-    return false;
-  }
-
-  const hasChunkLifecycleContext =
-    /\b(chunk|chunks|getchunkatasync|chunkunloadevent)\b/.test(normalized) &&
-    /\b(load|loading|loaded|unload|unloading|unloaded|generate|generation|ticket|tickets|pin|pinned|residency|lease|border|boundary|boundaries|cross chunk|crossing chunks)\b/.test(
-      normalized,
-    );
-  const hasWorldTarget = /\b(block|blocks|entity|entities|world|location|region|chunks?)\b/.test(
-    normalized,
-  );
-  const hasMutation =
-    /\b(edit|update|mutate|mutation|set|replace|scan|drop|spawn|remove|delete|move|moving|teleport|process|operation)\b/.test(
-      normalized,
-    );
-  const hasBoundedLifecycleIntent =
-    /\b(bounded|limit|limited|batch|per tick|time budget|cross chunk|chunk boundary|chunk boundaries|region boundary|region boundaries|regionscheduler|entityscheduler|folia region|unload race|disable race|plugin disable|stale|idempotent|reconcile|reconciliation|partial retry|ticket leak)\b/.test(
-      normalized,
-    );
-  const hasBoundedWorldMutationContext = hasWorldTarget && hasMutation && hasBoundedLifecycleIntent;
-
-  return hasPaperContext && (hasChunkLifecycleContext || hasBoundedWorldMutationContext);
-}
-
-function scoreDiscoveryMatch(query: string, actual: string[], semantic: string[] = []): number {
-  const actualText = normalizeSearchText(actual.join(" "));
-  const semanticText = normalizeSearchText(semantic.join(" "));
-  return tokenizeDiscoveryQuery(query).reduce((score, token) => {
-    if (actualText.includes(token)) return score + 20;
-    if (semanticText.includes(token)) return score + 25;
-    return score;
-  }, 0);
-}
-
-function resourcepackDiscoveryTerms(path: string): string {
-  const terms = ["resourcepack resource pack", "asset"];
-  if (path.includes("/items/")) terms.push("item item definition model");
-  if (path.includes("/models/")) terms.push("model");
-  if (path.includes("/textures/") || path.endsWith(".png")) terms.push("texture image");
-  if (path.includes("/sounds/") || path.endsWith(".ogg")) terms.push("sound audio");
-  if (path.includes("/lang/")) terms.push("language translation");
-  if (path.includes("/blockstates/")) terms.push("block state");
-  if (path.includes("/atlases/")) terms.push("atlas");
-  if (path.includes("/font/")) terms.push("font");
-  return terms.join(" ");
-}
-
-function scoreScenarioSearchText(
-  options: {
-    source: AuthoringScenarioSearchMatch["source"];
-    id: string;
-    field: string;
-    text: string;
-    weight: number;
-  },
-  tokens: string[],
-): { score: number; match?: AuthoringScenarioSearchMatch } {
-  const haystack = options.text.toLowerCase();
-  const matchedTokens = tokens.filter((token) => haystack.includes(token));
-  if (matchedTokens.length === 0) {
-    return { score: 0 };
-  }
-  return {
-    score: matchedTokens.length * options.weight,
-    match: {
-      source: options.source,
-      id: options.id,
-      field: options.field,
-      text: options.text,
-      matchedTokens,
-    },
-  };
+function scoreSearchFields<T extends { text: string; weight: number }>(
+  fields: T[],
+  terms: string[],
+) {
+  // Count each term once, in its strongest matching field.
+  const weights = new Map<string, number>();
+  const matches = fields.flatMap(({ weight, ...field }) => {
+    const text = searchText(field.text);
+    const matchedTokens = terms.filter((term) => text.includes(term));
+    for (const term of matchedTokens) {
+      weights.set(term, Math.max(weights.get(term) ?? 0, weight));
+    }
+    return matchedTokens.length ? [{ ...field, matchedTokens }] : [];
+  });
+  const score = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+  return { score, matches };
 }
 
 function collectScenarioSearchTexts(
@@ -2524,76 +1978,18 @@ function collectScenarioSearchTexts(
 export function searchAuthoringScenarios(
   options: AuthoringScenarioSearchOptions,
 ): AuthoringScenarioSearchResults {
-  const query = options.query.trim();
-  if (!query) {
-    throw new Error("Authoring scenario search requires a non-empty query");
-  }
-  const limit = normalizeLimit(options.limit, 10, 100);
-  const domain = options.domain ? DomainId.assert(options.domain) : undefined;
-  const tokens = tokenizeScenarioSearch(query);
-  const datapackScoreboardCommandQuery = isDatapackScoreboardCommandQuery(query);
-  const paperItemDeliveryQuery = isPaperItemDeliveryDiscoveryQuery(query);
-  const paperInventoryGuiQuery = isPaperInventoryGuiDiscoveryQuery(query);
-  const paperDisplayInteractionContractQuery = isPaperDisplayInteractionContractDiscoveryQuery(
-    query,
-    domain,
-  );
-  const suppressPaperDisplayInteractionContractQuery =
-    shouldSuppressPaperDisplayInteractionContractQuery(query);
-  const paperWorldOperationQuery = isPaperWorldOperationSafetyDiscoveryQuery(query);
-  const paperItemStackSemanticIdentityQuery = isPaperItemStackSemanticIdentityDiscoveryQuery(
-    query,
-    domain,
-  );
-  const paperPersistentDataContractQuery = isPaperPersistentDataContractDiscoveryQuery(
-    query,
-    domain,
-  );
-  const paperItemIdentityOrPresentationQuery =
-    isPaperItemIdentityOrPresentationDiscoveryQuery(query);
+  const { query: input, domain, limit } = searchInputs.authoringScenarios.assert(options);
+  const query = input.trim();
+  if (!query) throw new Error("searchAuthoringScenarios requires a non-empty query");
+  const terms = searchTerms(query);
   const scenarios = listAuthoringScenarios(domain ? { domain } : {});
   const recipes = new Map(listAuthoringRecipes().map((recipe) => [recipe.id, recipe]));
   const intents = new Map(listIntentLookups().map((intent) => [intent.id, intent]));
   const scored = scenarios
-    .map((scenario) => {
-      if (
-        suppressPaperDisplayInteractionContractQuery &&
-        scenario.id === "paper-display-interaction-contract-review"
-      ) {
-        return { scenario, score: 0, matches: [] };
-      }
-      if (scenario.id === "paper-world-operation-safety-review" && !paperWorldOperationQuery) {
-        return { scenario, score: 0, matches: [] };
-      }
-      if (
-        paperItemIdentityOrPresentationQuery &&
-        scenario.id === "paper-persistent-data-contract-review"
-      ) {
-        return { scenario, score: 0, matches: [] };
-      }
-      let score =
-        (datapackScoreboardCommandQuery && scenario.id === "datapack-function-command-review") ||
-        (paperItemDeliveryQuery && scenario.id === "paper-item-delivery-review") ||
-        (paperInventoryGuiQuery && scenario.id === "paper-inventory-gui-interaction-review") ||
-        (paperDisplayInteractionContractQuery &&
-          scenario.id === "paper-display-interaction-contract-review") ||
-        (paperWorldOperationQuery && scenario.id === "paper-world-operation-safety-review") ||
-        (paperItemStackSemanticIdentityQuery &&
-          scenario.id === "paper-itemstack-semantic-identity-review") ||
-        (paperPersistentDataContractQuery &&
-          scenario.id === "paper-persistent-data-contract-review")
-          ? 1_000
-          : 0;
-      const matches: AuthoringScenarioSearchMatch[] = [];
-      for (const text of collectScenarioSearchTexts(scenario, recipes, intents)) {
-        const result = scoreScenarioSearchText(text, tokens);
-        score += result.score;
-        if (result.match) {
-          matches.push(result.match);
-        }
-      }
-      return { scenario, score, matches };
-    })
+    .map((scenario) => ({
+      scenario,
+      ...scoreSearchFields(collectScenarioSearchTexts(scenario, recipes, intents), terms),
+    }))
     .filter((result) => result.score > 0)
     .sort(
       (left, right) =>
@@ -2757,23 +2153,6 @@ export function getIntentLookup(id: string): IntentLookupData {
   return IntentLookup.assert(found);
 }
 
-const catalogSearchKinds = new Set<CatalogSearchKind>([
-  "skill",
-  "reference",
-  "fact-surface",
-  "authoring-checklist",
-  "authoring-recipe",
-  "authoring-scenario",
-  "authoring-guardrail",
-  "authoring-diagnostic",
-  "claim-policy",
-  "output-requirement",
-  "response-pattern",
-  "intent-lookup",
-  "source-tier",
-  "community-dataset",
-  "version-support",
-]);
 const catalogSearchTokenScale = 10;
 
 type CatalogSearchCandidate = {
@@ -2784,13 +2163,6 @@ type CatalogSearchCandidate = {
   fields: Array<{ field: string; text: string; weight: number }>;
   item: unknown;
 };
-
-function parseCatalogSearchKind(kind: string): CatalogSearchKind {
-  if (catalogSearchKinds.has(kind as CatalogSearchKind)) {
-    return kind as CatalogSearchKind;
-  }
-  throw new Error(`Unknown catalog search kind: ${kind}`);
-}
 
 function candidateDomains(value: { domain?: string; domains?: string[] }): DomainIdData[] {
   if (value.domain) {
@@ -3126,15 +2498,10 @@ function collectCatalogSearchCandidates(): CatalogSearchCandidate[] {
 }
 
 export function searchCatalog(options: CatalogSearchOptions): CatalogSearchResults {
-  const query = options.query.trim();
-  if (!query) {
-    throw new Error("Catalog search requires a non-empty query");
-  }
-  const limit = normalizeLimit(options.limit, 10, 200);
-  const domain = options.domain ? DomainId.assert(options.domain) : undefined;
-  const kind = options.kind ? parseCatalogSearchKind(options.kind) : undefined;
-  const tokens = tokenizeScenarioSearch(query);
-  const datapackScoreboardCommandQuery = isDatapackScoreboardCommandQuery(query);
+  const { query: input, domain, kind, limit } = searchInputs.catalog.assert(options);
+  const query = input.trim();
+  if (!query) throw new Error("searchCatalog requires a non-empty query");
+  const terms = searchTerms(query);
   const scored = collectCatalogSearchCandidates()
     .filter((candidate) => !kind || candidate.kind === kind)
     .filter(
@@ -3142,31 +2509,8 @@ export function searchCatalog(options: CatalogSearchOptions): CatalogSearchResul
         !domain || candidate.domains.length === 0 || candidate.domains.includes(domain),
     )
     .map((candidate) => {
-      const tokenWeights = new Map<string, number>();
-      const matches: CatalogSearchMatch[] = [];
-      for (const field of candidate.fields) {
-        const haystack = field.text.toLowerCase();
-        const matchedTokens = tokens.filter((token) => haystack.includes(token));
-        if (matchedTokens.length === 0) {
-          continue;
-        }
-        for (const token of matchedTokens) {
-          tokenWeights.set(token, Math.max(tokenWeights.get(token) ?? 0, field.weight));
-        }
-        matches.push({ field: field.field, text: field.text, matchedTokens });
-      }
-      const routeBoost =
-        datapackScoreboardCommandQuery &&
-        ((candidate.kind === "authoring-recipe" && candidate.id === "datapack-function-command") ||
-          (candidate.kind === "authoring-scenario" &&
-            candidate.id === "datapack-function-command-review"))
-          ? 1_000
-          : 0;
-      const score =
-        routeBoost +
-        [...tokenWeights.values()].reduce((total, weight) => total + weight, 0) *
-          catalogSearchTokenScale;
-      return { candidate, score, matches };
+      const { score, matches } = scoreSearchFields(candidate.fields, terms);
+      return { candidate, score: score * catalogSearchTokenScale, matches };
     })
     .filter((result) => result.score > 0)
     .sort(
@@ -6159,359 +5503,22 @@ export function explainPackPath(options: PackPathExplanationOptions): PackPathEx
 }
 
 export function suggestMinecraftLookups(options: LookupSuggestionOptions): LookupSuggestionResult {
-  const task = options.task?.trim() || options.validationTarget;
-  if (!task) {
-    throw new Error("suggestMinecraftLookups requires a non-empty task or validationTarget");
-  }
-  const edition = Edition.assert(options.edition ?? "java");
-  const version = resolveVersion(edition, options.version ?? "latest");
-  const limit = normalizeLimit(options.limit, 8, 50);
-  const validationResult = (validators: ValidationLookup[]): LookupSuggestionResult => {
-    const domain = validators.length === 1 ? validators[0]?.domain : undefined;
-    const scope = domain && domain !== "minecraft" ? { domain } : {};
-    const section = { query: task, ...scope, limit, truncated: false };
-    return {
-      schemaVersion: 1,
-      task,
-      edition,
-      version,
-      ...scope,
-      suggestedTools: validators.length
-        ? validators.map(({ lookup: tool, reason }) => ({ tool, reason }))
-        : [
-            {
-              tool: "minecraft suggest-lookups --validation-target <id>",
-              reason:
-                "The filename and domain do not identify one check. Specify the artifact type.",
-            },
-          ],
-      ...(validators.length ? { suggestedMcpTools: validators.map(({ mcpTool }) => mcpTool) } : {}),
-      catalog: { ...section, results: [] },
-      scenarios: { ...section, results: [] },
-    };
-  };
-  // A target is an instruction. Optional task text is only a label, in any language.
-  if (options.validationTarget !== undefined) {
-    const validator = validationLookup(options.validationTarget, version, options.domain);
-    return { ...validationResult([validator]), validationTarget: options.validationTarget };
-  }
-  const hints = discoveryHints(task, options.domain);
-  const validators = Array.from(hints.targets, (target) => validationLookup(target, version));
-  if (hints.standalone) return validationResult(validators);
-  // Folder names such as plugins/inventory/installed are not extra requests.
-  const intent = validators.length ? hints.surroundingText : task;
-  const lower = intent.toLowerCase();
-  const normalizedTask = normalizeSearchText(intent);
-  const paperItemDeliveryTask = isPaperItemDeliveryDiscoveryQuery(task);
-  const paperInventoryGuiTask = isPaperInventoryGuiDiscoveryQuery(task);
-  const paperDisplayInteractionContractTask = isPaperDisplayInteractionContractDiscoveryQuery(
-    task,
-    options.domain,
-  );
-  const paperWorldOperationTask = isPaperWorldOperationSafetyDiscoveryQuery(task);
-  const paperItemStackSemanticIdentityTask = isPaperItemStackSemanticIdentityDiscoveryQuery(
-    task,
-    options.domain,
-  );
-  const paperPersistentDataContractTask = isPaperPersistentDataContractDiscoveryQuery(
-    task,
-    options.domain,
-  );
-  const paperConfigurationLifecycleTask = isPaperPluginConfigurationLifecycleQuery(task);
-  const explicitDatapackTask =
-    /\b(data ?pack|mcfunction|advancement|loot table|predicate|worldgen)\b/.test(normalizedTask);
-  const explicitResourcepackTask =
-    /\b(resource ?pack|asset|blockstate|font|model|texture|translation)\b/.test(normalizedTask);
-  const hasDatapackContext = hints.datapack;
-  const hasResourcepackContext = hints.resourcepack;
-  const hasExplicitPaperContext =
-    /\b(?:bukkit|spigot|offlineplayer|playerprofile|getchunkatasync|chunkunloadevent|regionscheduler|entityscheduler)\b/.test(
-      lower,
-    ) ||
-    hints.paperPlugin ||
-    /\bplugin chunk tickets?\b/.test(lower) ||
-    (/\bpaper\b/.test(lower) && !hasDatapackContext && !hasResourcepackContext) ||
-    paperDisplayInteractionContractTask ||
-    paperItemStackSemanticIdentityTask ||
-    paperPersistentDataContractTask;
-  const inferredDomains = [
-    hasDatapackContext ? "datapack" : undefined,
-    hasResourcepackContext ? "resourcepack" : undefined,
-    hasExplicitPaperContext ? "paper-plugin" : undefined,
-  ].filter((domain): domain is NonNullable<LookupSuggestionOptions["domain"]> => Boolean(domain));
-  const inferredDomain = inferredDomains.length === 1 ? inferredDomains[0] : undefined;
-  const searchDomain = options.domain ?? inferredDomain;
-  const isPaperProtocolTask =
-    /\b(?:plugin[-\s]+messag(?:e|ing)|custom[-\s]+payload|rpc|codec|request[-\s]+correlation|chunked[-\s]+upload)\b/.test(
-      lower,
-    );
-  const validation = validators.length ? validationResult(validators) : undefined;
-  const suggestedTools: LookupSuggestionResult["suggestedTools"] = validation?.suggestedTools ?? [];
-  const add = (tool: string, reason: string) => {
-    if (!suggestedTools.some((entry) => entry.tool === tool)) {
-      suggestedTools.push({ tool, reason });
-    }
-  };
-
-  if (!validation) {
-    add(
-      `minecraft search-all ${JSON.stringify(task)} --version ${version}`,
-      "Start with a cross-domain search.",
-    );
-    if (/\b(block ?state|blockdata|block propert(?:y|ies))\b/.test(normalizedTask)) {
-      add(
-        `minecraft block-state ${version} <block-id>`,
-        "Read official block properties, allowed values, and default states; use registry search to select the block ID.",
-      );
-    }
-  }
-  if (
-    /\b(unsupportedclassversionerror|class[ -]?file versions?|bytecode targets?|java targets?|multi-release jar)\b/.test(
-      lower,
-    ) ||
-    (/\bjar\b/.test(lower) &&
-      /\b(java|jdk|jvm)\b/.test(lower) &&
-      /\b(compatib|release|version|preview|requir)/.test(lower))
-  ) {
-    add(
-      "minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]",
-      "Inspect all bounded JAR classfiles and standard multi-release selection for supplied Java and preview settings; this does not prove runtime or linkage compatibility.",
-    );
-  }
-  if (
-    /\b(inventory|compare|diff|duplicates?|sha256|hashes)\b/.test(lower) &&
-    (/\b(jars?|plugin artifacts?|mod artifacts?)\b/.test(lower) ||
-      (/\b(plugins?|mods?)\b/.test(lower) &&
-        /\b(installed|deployment|directory|directories)\b/.test(lower)))
-  ) {
-    add(
-      "minecraft jars inventory <directory>",
-      "Collect bounded direct Fabric, Paper/Bukkit and Velocity archive identities and SHA-256 values with explicit duplicates and unknown metadata.",
-    );
-    add(
-      "minecraft jars diff <left-directory> <right-directory>",
-      "Compare exact platform/ID inventories without promoting missing hashes or incomplete scans into content changes or absence claims.",
-    );
-  }
-  if (
-    /\b(crash report|stack ?trace|latest\.log|debug\.log|server log|minecraft log|java exception|caused by|mixin apply|noclassdeffounderror|classnotfoundexception|could not initialize class|class[ -]?loading failures?)\b/.test(
-      lower,
-    )
-  ) {
-    add(
-      "minecraft analyze-log <log-file>",
-      "Extract bounded events, explicit exception branches and class-loading failure evidence, crash metadata, and referenced artifacts before diagnosing the log.",
-    );
-  }
-  if (!options.domain && isMinecraftPerformanceAnalysisQuery(intent)) {
-    add(
-      "minecraft analyze-performance <file>",
-      "Analyze a bounded normalized Minecraft performance time series without inferring a root cause.",
-    );
-  }
-  if (
-    hints.migration &&
-    !paperInventoryGuiTask &&
-    !paperPersistentDataContractTask &&
-    (!paperItemStackSemanticIdentityTask || hasDatapackContext || hasResourcepackContext)
-  ) {
-    if (searchDomain === "datapack" || (!searchDomain && hasDatapackContext)) {
-      add(`minecraft pack-format ${version} datapack`, "Check target data pack format.");
-    }
-    if (searchDomain === "resourcepack" || (!searchDomain && hasResourcepackContext)) {
-      add(`minecraft pack-format ${version} resourcepack`, "Check target resource pack format.");
-    }
-  }
-  if (validation) return validation;
-  if (!searchDomain || searchDomain === "datapack") {
-    if (
-      /(command|execute|function|advancement|loot|recipe|predicate|tag|datapack|data pack)/.test(
-        lower,
-      ) &&
-      (options.domain === "datapack" ||
-        explicitDatapackTask ||
-        (!paperInventoryGuiTask &&
-          !paperWorldOperationTask &&
-          !paperDisplayInteractionContractTask))
-    ) {
-      add(
-        `datapack find ${JSON.stringify(task)} --version ${version}`,
-        "Search datapack commands, schemas, and vanilla data paths.",
-      );
-      add(`datapack context ${version}`, "Load datapack authoring guidance and evidence rules.");
-    }
-    if (
-      /(vanilla|official|built[ -]?in)/.test(lower) &&
-      /(advancement|loot|recipe|predicate|tag|worldgen|json)/.test(lower)
-    ) {
-      const resourceId = task.match(/\b[a-z0-9_.-]+:[a-z0-9_./-]+\b/i)?.[0];
-      const kind = vanillaJsonDiscoveryKind(lower);
-      const kindOption = kind ? ` --kind ${kind}` : "";
-      const contentQuery = resourceId ?? vanillaJsonDiscoveryTerm(task);
-      if (contentQuery) {
-        add(
-          `datapack vanilla-json search ${JSON.stringify(contentQuery)} --version ${version}${kindOption}`,
-          "Search parsed vanilla datapack JSON keys and values in the cached official server jar.",
-        );
-      } else {
-        add(
-          `datapack vanilla-json files ${version}${kindOption}`,
-          "List exact vanilla datapack JSON files in the cached official server jar.",
-        );
-      }
-    }
-  }
-  if (!searchDomain || searchDomain === "resourcepack") {
-    if (
-      /(resource|asset|model|texture|item|blockstate|sound|font|lang|resource pack)/.test(lower) &&
-      (options.domain === "resourcepack" ||
-        explicitResourcepackTask ||
-        (!paperItemDeliveryTask &&
-          !paperInventoryGuiTask &&
-          !paperWorldOperationTask &&
-          !paperDisplayInteractionContractTask))
-    ) {
-      add(
-        `resourcepack assets find ${JSON.stringify(task)} --version ${version}`,
-        "Search resourcepack paths, model summaries, and cached asset indexes.",
-      );
-      add(
-        `resourcepack context ${version}`,
-        "Load resourcepack authoring guidance and validation limits.",
-      );
-    }
-  }
-  if (
-    searchDomain === "paper-plugin" ||
-    (!searchDomain && (!isFabricApiDiscoveryQuery(task) || /\b(paper|bukkit|spigot)\b/.test(lower)))
-  ) {
-    const paperApiTask = /(paper|plugin|event|listener|bukkit|spigot|api|method|class|member)/.test(
-      lower,
-    );
-    const commandTask = /\b(command|subcommand)\b/.test(lower);
-    const administrativeRoleTask =
-      /\b(admin|administrator|administrative|moderator|operator|maintenance|configuration)\b/.test(
-        lower,
-      );
-    const administrativeOperationTask =
-      /\b(permission|console|sender|reload|status|repair|reset|remove|ban|grant|revoke|recovery)\b/.test(
-        lower,
-      );
-    const administrativeCommandTask =
-      (options.domain === "paper-plugin" && (commandTask || administrativeOperationTask)) ||
-      (!options.domain && commandTask && administrativeRoleTask);
-    const playerIdentityTask =
-      /(player|offlineplayer|playerprofile|gameprofile|uuid)/.test(lower) &&
-      /(identity|name|display|profile|lookup|resolve|rename|offline|cache)/.test(lower) &&
-      (searchDomain === "paper-plugin" ||
-        /(paper|bukkit|spigot|offlineplayer|playerprofile)/.test(lower));
-    if (
-      paperItemDeliveryTask ||
-      paperInventoryGuiTask ||
-      paperDisplayInteractionContractTask ||
-      paperWorldOperationTask ||
-      paperItemStackSemanticIdentityTask ||
-      paperPersistentDataContractTask ||
-      paperApiTask ||
-      administrativeCommandTask ||
-      playerIdentityTask ||
-      isPaperProtocolTask ||
-      paperConfigurationLifecycleTask
-    ) {
-      add(
-        `plugin paper search ${JSON.stringify(task)}`,
-        "Search Paper plugin recipes, diagnostics, and source guidance.",
-      );
-      add(
-        `plugin paper types ${version} --contains ${JSON.stringify(task)}`,
-        "Search Paper API type names.",
-      );
-      add(
-        `plugin paper members ${version} --contains ${JSON.stringify(task)}`,
-        "Search Paper API member names.",
-      );
-    }
-    if (paperConfigurationLifecycleTask) {
-      add(
-        `plugin paper plan paper-plugin-configuration-lifecycle-review ${version}`,
-        "Resolve lifecycle-safe startup, transactional reload, persistence, observability, and test guidance.",
-      );
-    }
-  }
-  if (!searchDomain && isFabricToolchainDiscoveryQuery(task)) {
-    add(
-      `fabric toolchain ${JSON.stringify(version)}`,
-      "Look up official live Fabric Loader, Intermediary, and Yarn candidates for the target game version.",
-    );
-  }
-  if (!searchDomain && isFabricApiDiscoveryQuery(task)) {
-    add(
-      `fabric api types ${JSON.stringify(version)}`,
-      "Find exact-version public Fabric API type names in official Javadoc indexes, then narrow with --query or --package-prefix.",
-    );
-    add(
-      `fabric api members ${JSON.stringify(version)}`,
-      "Verify declaring types and overload-specific Javadoc URL signatures; narrow with --type and --query. Mojang client APIs and runtime behavior remain outside this lookup.",
-    );
-  }
-  if (!searchDomain && isVelocityToolchainDiscoveryQuery(task)) {
-    add(
-      "velocity toolchain",
-      "Resolve the current official velocity-api coordinate, repository, documentation, and applicable Java requirement.",
-    );
-  }
-  if (!options.domain && hints.modrinth) {
-    add(
-      "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
-      "Resolve common game-version/loader metadata pairs and concrete project version candidates.",
-    );
-  }
-
-  const explicitNonPaperPlatform =
-    !searchDomain && /\b(?:fabric|forge|neoforge|quilt|velocity)\b/.test(lower);
-  const catalogSearchLimit = explicitNonPaperPlatform ? 200 : limit;
-  const scenarioSearchLimit = explicitNonPaperPlatform ? 100 : limit;
-
-  let catalog = searchCatalog({
-    query: task,
-    ...(searchDomain ? { domain: searchDomain } : {}),
-    limit: catalogSearchLimit,
-  });
-  let scenarios = searchAuthoringScenarios({
-    query: task,
-    ...(searchDomain ? { domain: searchDomain } : {}),
-    limit: scenarioSearchLimit,
-  });
-  if (explicitNonPaperPlatform) {
-    const catalogResults = catalog.results.filter(
-      (entry) =>
-        entry.domains.length === 0 || entry.domains.some((domain) => domain !== "paper-plugin"),
-    );
-    const scenarioResults = scenarios.results.filter((entry) =>
-      entry.scenario.domains.some((domain) => domain !== "paper-plugin"),
-    );
-    catalog = {
-      ...catalog,
-      limit,
-      truncated: catalog.truncated || catalogResults.length > limit,
-      results: catalogResults.slice(0, limit),
-    };
-    scenarios = {
-      ...scenarios,
-      limit,
-      truncated: scenarios.truncated || scenarioResults.length > limit,
-      results: scenarioResults.slice(0, limit),
-    };
-  }
+  const {
+    validationTarget,
+    edition,
+    version: requestedVersion,
+    domain: scope,
+  } = searchInputs.validationLookup.assert(options);
+  const version = resolveVersion(edition, requestedVersion);
+  const { domain, lookup, reason, mcpTool } = validationLookup(validationTarget, version, scope);
   return {
-    schemaVersion: 1,
-    task,
+    schemaVersion: 2,
+    validationTarget,
     edition,
     version,
-    ...(searchDomain ? { domain: searchDomain } : {}),
-    suggestedTools,
-    catalog,
-    scenarios,
+    ...(domain === "minecraft" ? {} : { domain }),
+    suggestedTools: [{ tool: lookup, reason }],
+    suggestedMcpTools: [mcpTool],
   };
 }
 
@@ -7035,40 +6042,23 @@ export function getVanillaDatapackJson(
   };
 }
 
-function addCrossResult(
-  results: CrossSearchEntry[],
-  entry: Omit<CrossSearchEntry, "score"> & { score?: number },
-): void {
-  results.push({ ...entry, score: entry.score ?? entry.matches.length });
-}
-
-const genericRegistryDiscoveryTerms = new Set(["entries", "entry", "registries", "registry"]);
-const dedicatedToolRouteScore = Number.MAX_SAFE_INTEGER;
-
-function matchesRegistryDiscoveryPrefilter(entry: RegistryEntry, term: string): boolean {
-  if (!term || genericRegistryDiscoveryTerms.has(term)) {
-    return true;
-  }
-  return (
-    entry.registryId.toLowerCase().includes(term) || entry.entryId.toLowerCase().includes(term)
-  );
-}
-
 export function searchAll(options: CrossSearchOptions): CrossSearchResults {
-  const query = options.query.trim();
-  if (!query) {
-    throw new Error("searchAll requires a non-empty query");
-  }
-  const edition = Edition.assert(options.edition ?? "java");
-  const version = resolveVersion(edition, options.version ?? "latest");
-  const limit = normalizeLimit(options.limit, 20, 200);
+  const {
+    query: input,
+    edition,
+    version: requestedVersion,
+    domain,
+    limit,
+  } = searchInputs.crossSearch.assert(options);
+  const query = input.trim();
+  if (!query) throw new Error("searchAll requires a non-empty query");
+  const version = resolveVersion(edition, requestedVersion);
   const results: CrossSearchEntry[] = [];
   const gaps: string[] = [];
   const unavailableSurfaces: CrossSearchUnavailableSurface[] = [];
   let sourceTruncated = false;
-  const discoveryTerm = primaryDiscoveryTerm(query);
-  const include = (domain: DomainIdData | "minecraft") =>
-    !options.domain || domain === options.domain || domain === "minecraft";
+  const terms = searchTerms(query);
+  const include = (scope: DomainIdData) => !domain || scope === domain;
   const available = (
     surface: "datapack-schema" | "paper-api",
     kind: string,
@@ -7092,137 +6082,53 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     return false;
   };
 
-  const hints = discoveryHints(query, options.domain);
-  for (const target of hints.targets) {
-    const { mcpTool: _tool, reason: _reason, ...entry } = validationLookup(target, version);
-    addCrossResult(results, { ...entry, score: dedicatedToolRouteScore });
-  }
-
-  if (!options.domain && isMinecraftPerformanceAnalysisQuery(query)) {
-    addCrossResult(results, {
-      surface: "performance-analysis-tools",
-      domain: "minecraft",
-      kind: "offline-analyzer",
-      title: "Analyze normalized Minecraft performance time series",
-      score: dedicatedToolRouteScore,
-      matches: [
-        "TPS and MSPT threshold windows",
-        "coverage, trend, before/after comparison, and aligned association",
-        "bounded privacy-preserving input",
-      ],
-      lookup: "minecraft analyze-performance <file>",
-    });
-  }
-
-  if (!options.domain && hints.modrinth) {
-    addCrossResult(results, {
-      surface: "modrinth-tools",
-      domain: "minecraft",
-      kind: "compatibility-resolver",
-      title: "Resolve common Modrinth project version metadata",
-      score: dedicatedToolRouteScore,
-      matches: ["Modrinth project compatibility", "common game-version and loader pairs"],
-      lookup: "modrinth compatibility <project-id-or-slug> <project-id-or-slug> [more projects]",
-    });
-  }
-
   const catalog = searchCatalog({
     query,
-    ...(options.domain ? { domain: options.domain } : {}),
+    ...(domain ? { domain } : {}),
     limit,
   });
   sourceTruncated ||= catalog.truncated;
   for (const item of catalog.results) {
-    addCrossResult(results, {
+    const scope =
+      domain && item.domains.includes(domain)
+        ? domain
+        : item.domains.length === 1
+          ? item.domains[0]
+          : undefined;
+    results.push({
       surface: "catalog",
-      domain: item.domains[0] ?? "minecraft",
+      domain: scope ?? "minecraft",
       kind: item.kind,
       title: item.title,
       score: item.score,
       matches: item.matches.map((match) => `${match.field}: ${match.text}`),
-      lookup: `minecraft search ${JSON.stringify(query)}`,
-    });
-  }
-
-  if (!options.domain && isFabricToolchainDiscoveryQuery(query)) {
-    addCrossResult(results, {
-      surface: "fabric-meta",
-      domain: "minecraft",
-      kind: "live-toolchain-lookup",
-      title: "Fabric Loader + Intermediary + Yarn candidates",
-      score: dedicatedToolRouteScore,
-      matches: ["Fabric Loader", "Intermediary", "Yarn", "official Fabric Meta v2"],
-      lookup: `fabric toolchain ${JSON.stringify(version)}`,
-    });
-  }
-
-  if (!options.domain && isFabricApiDiscoveryQuery(query)) {
-    addCrossResult(results, {
-      // Preserve the original discovery surface identifier for existing consumers.
-      surface: "fabric-api-rendering",
-      domain: "minecraft",
-      kind: "live-javadoc-search",
-      title: "Public Fabric API types and declared members",
-      score: dedicatedToolRouteScore,
-      matches: [
-        "Fabric API packages, including rendering, networking, and GameTest",
-        "exact-version Javadoc URL signatures",
-        "official Fabric Maven",
-      ],
-      lookup: `fabric api types ${JSON.stringify(version)}`,
-    });
-  }
-
-  if (!options.domain && isVelocityToolchainDiscoveryQuery(query)) {
-    addCrossResult(results, {
-      surface: "velocity-toolchain",
-      domain: "minecraft",
-      kind: "live-toolchain-resolution",
-      title: "Velocity API dependency and Java requirement",
-      score: dedicatedToolRouteScore,
-      matches: ["velocity-api", "PaperMC Maven", "Velocity development docs", "Java requirement"],
-      lookup: "velocity toolchain",
+      lookup: `minecraft search ${JSON.stringify(item.id)} --kind ${item.kind}${scope ? ` --domain ${scope}` : ""}`,
     });
   }
 
   if (include("datapack")) {
-    const commands = filterCommandPaths(readCommandPathList(edition, version), {
-      contains: discoveryTerm,
-    });
-    for (const path of commands.filter((entry) =>
-      matchesDiscoveryQuery(query, entry, "datapack data pack command path"),
-    )) {
-      addCrossResult(results, {
+    for (const path of readCommandPathList(edition, version)) {
+      const score = scoreIndexedFields(terms, path);
+      if (!score) continue;
+      results.push({
         surface: "commands",
         domain: "datapack",
         kind: "command-path",
         title: path,
-        score: scoreDiscoveryMatch(query, [path], ["datapack data pack command path"]),
+        score,
         matches: [path],
         lookup: `datapack commands ${version} --contains ${JSON.stringify(path)} --limit 1`,
       });
     }
-    const registryEntries = registryEntryState(edition, version, {}).entries.filter(
-      (candidate) =>
-        matchesRegistryDiscoveryPrefilter(candidate, discoveryTerm) &&
-        matchesDiscoveryQuery(
-          query,
-          candidate.entryId,
-          candidate.registryId,
-          "minecraft registry registries entry entries identifier",
-        ),
-    );
-    for (const entry of registryEntries) {
-      addCrossResult(results, {
+    for (const entry of registryEntryState(edition, version, {}).entries) {
+      const score = scoreIndexedFields(terms, entry.entryId, entry.registryId);
+      if (!score) continue;
+      results.push({
         surface: "registry-entries",
         domain: "datapack",
         kind: entry.registryId,
         title: entry.entryId,
-        score: scoreDiscoveryMatch(
-          query,
-          [entry.entryId, entry.registryId],
-          ["minecraft registry registries entry entries identifier"],
-        ),
+        score,
         matches: [
           entry.registryId,
           entry.entryId,
@@ -7233,49 +6139,37 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
         )} --exact ${JSON.stringify(entry.entryId)} --limit 1`,
       });
     }
-    const schema = (
-      available(
-        "datapack-schema",
-        "datapack-schema-surface",
-        `${edition}/datapack-schema-surfaces/${version}.json`,
-      )
-        ? flattenDatapackFields(getDatapackSchemaSurface(edition, version))
-        : []
-    ).filter(
-      (field) =>
-        (field.kind.toLowerCase().includes(discoveryTerm) ||
-          field.path.toLowerCase().includes(discoveryTerm)) &&
-        matchesDiscoveryQuery(query, field.kind, field.path, "datapack data pack schema field"),
-    );
+    const schema = available(
+      "datapack-schema",
+      "datapack-schema-surface",
+      `${edition}/datapack-schema-surfaces/${version}.json`,
+    )
+      ? flattenDatapackFields(getDatapackSchemaSurface(edition, version))
+      : [];
     for (const field of schema) {
-      addCrossResult(results, {
+      const score = scoreIndexedFields(terms, field.kind, field.path);
+      if (!score) continue;
+      results.push({
         surface: "datapack-schema",
         domain: "datapack",
         kind: field.kind,
         title: field.path,
-        score: scoreDiscoveryMatch(
-          query,
-          [field.path, field.kind],
-          ["datapack data pack schema field"],
-        ),
+        score,
         matches: [field.path, field.kind],
         lookup: `datapack search-schema ${version} --kind ${JSON.stringify(
           field.kind,
         )} --path ${JSON.stringify(field.path)} --limit 1`,
       });
     }
-    const paths = filterVanillaPaths(readVanillaPathList(edition, version, "datapack"), {
-      contains: discoveryTerm,
-    });
-    for (const path of paths.filter((entry) =>
-      matchesDiscoveryQuery(query, entry, "datapack data pack path"),
-    )) {
-      addCrossResult(results, {
+    for (const path of readVanillaPathList(edition, version, "datapack")) {
+      const score = scoreIndexedFields(terms, path);
+      if (!score) continue;
+      results.push({
         surface: "vanilla-paths",
         domain: "datapack",
         kind: "path",
         title: path,
-        score: scoreDiscoveryMatch(query, [path], ["datapack data pack path"]),
+        score,
         matches: [path],
         lookup: `datapack vanilla-paths ${version} --prefix ${JSON.stringify(path)} --limit 1`,
       });
@@ -7284,35 +6178,29 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
 
   if (include("resourcepack")) {
     const resourcepackPaths = readVanillaPathList(edition, version, "resourcepack");
-    const paths = filterVanillaPaths(resourcepackPaths, {
-      contains: discoveryTerm,
-    });
-    for (const path of paths.filter((entry) =>
-      matchesDiscoveryQuery(query, entry, resourcepackDiscoveryTerms(entry)),
-    )) {
-      addCrossResult(results, {
+    for (const path of resourcepackPaths) {
+      const score = scoreIndexedFields(terms, path);
+      if (!score) continue;
+      results.push({
         surface: "vanilla-paths",
         domain: "resourcepack",
         kind: "path",
         title: path,
-        score: scoreDiscoveryMatch(query, [path], [resourcepackDiscoveryTerms(path)]),
+        score,
         matches: [path],
         lookup: `resourcepack vanilla-paths ${version} --prefix ${JSON.stringify(path)} --limit 1`,
       });
     }
-    const models = filterResourcepackModelPaths(resourcepackPaths, {
-      contains: discoveryTerm,
-    });
-    for (const path of models.filter((entry) =>
-      matchesDiscoveryQuery(query, entry, resourcepackDiscoveryTerms(entry)),
-    )) {
+    for (const path of filterResourcepackModelPaths(resourcepackPaths, {})) {
       const kind = path.includes("/items/") ? "item-definition" : "model";
-      addCrossResult(results, {
+      const score = scoreIndexedFields(terms, path);
+      if (!score) continue;
+      results.push({
         surface: "resourcepack-models",
         domain: "resourcepack",
         kind,
         title: path,
-        score: scoreDiscoveryMatch(query, [path], [resourcepackDiscoveryTerms(path)]) + 5,
+        score,
         matches: [path],
         lookup: `resourcepack search-models ${version} --kind ${kind} --prefix ${JSON.stringify(
           path,
@@ -7320,18 +6208,15 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
       });
     }
     try {
-      const assets = readMinecraftAssetsIndex(version).paths.filter(
-        (entry) =>
-          entry.includes(discoveryTerm) &&
-          matchesDiscoveryQuery(query, entry, resourcepackDiscoveryTerms(entry)),
-      );
-      for (const path of assets) {
-        addCrossResult(results, {
+      for (const path of readMinecraftAssetsIndex(version).paths) {
+        const score = scoreIndexedFields(terms, path);
+        if (!score) continue;
+        results.push({
           surface: "minecraft-assets-cache",
           domain: "resourcepack",
           kind: "asset",
           title: path,
-          score: scoreDiscoveryMatch(query, [path], [resourcepackDiscoveryTerms(path)]),
+          score,
           matches: [path],
           lookup: `resourcepack assets search ${version} --prefix ${JSON.stringify(path)} --limit 1`,
         });
@@ -7357,53 +6242,30 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
       available("paper-api", "paper-api-surface", `java/paper-api-surfaces/${version}.json`)
         ? getPaperApiSurface(version)
         : { types: [], members: [] };
-    const types = surface.types.filter(
-      (entry) =>
-        (entry.name.toLowerCase().includes(discoveryTerm) ||
-          entry.qualifiedName.toLowerCase().includes(discoveryTerm)) &&
-        matchesDiscoveryQuery(query, entry.name, entry.qualifiedName, "paper plugin api type"),
-    );
-    for (const type of types) {
-      addCrossResult(results, {
+    for (const type of surface.types) {
+      const score = scoreIndexedFields(terms, type.name, type.qualifiedName);
+      if (!score) continue;
+      results.push({
         surface: "paper-api-types",
         domain: "paper-plugin",
         kind: "type",
         title: type.qualifiedName,
-        score: scoreDiscoveryMatch(
-          query,
-          [type.name, type.qualifiedName],
-          ["paper plugin api type"],
-        ),
+        score,
         matches: [type.qualifiedName],
         lookup: `plugin paper types ${version} --contains ${JSON.stringify(
           type.qualifiedName,
         )} --limit 1`,
       });
     }
-    const members = surface.members.filter(
-      (entry) =>
-        (entry.name.toLowerCase().includes(discoveryTerm) ||
-          entry.label.toLowerCase().includes(discoveryTerm) ||
-          entry.qualifiedTypeName.toLowerCase().includes(discoveryTerm)) &&
-        matchesDiscoveryQuery(
-          query,
-          entry.name,
-          entry.label,
-          entry.qualifiedTypeName,
-          "paper plugin api member",
-        ),
-    );
-    for (const member of members) {
-      addCrossResult(results, {
+    for (const member of surface.members) {
+      const score = scoreIndexedFields(terms, member.name, member.label, member.qualifiedTypeName);
+      if (!score) continue;
+      results.push({
         surface: "paper-api-members",
         domain: "paper-plugin",
         kind: member.kind,
         title: `${member.qualifiedTypeName}.${member.name}`,
-        score: scoreDiscoveryMatch(
-          query,
-          [member.name, member.label, member.qualifiedTypeName],
-          ["paper plugin api member"],
-        ),
+        score,
         matches: [member.name, member.qualifiedTypeName],
         lookup: `plugin paper members ${version} --type ${JSON.stringify(
           member.qualifiedTypeName,
@@ -7424,7 +6286,7 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
     query,
     edition,
     version,
-    ...(options.domain ? { domain: options.domain } : {}),
+    ...(domain ? { domain } : {}),
     limit,
     truncated: sourceTruncated || sorted.length > limit,
     searchComplete: unavailableSurfaces.length === 0,
@@ -7434,79 +6296,42 @@ export function searchAll(options: CrossSearchOptions): CrossSearchResults {
   };
 }
 
-function resourcepackKindFilters(kind: NonNullable<ResourcepackAssetFindOptions["kind"]>): {
-  prefix?: string;
-  extension?: string;
-  modelKind?: "model" | "item-definition";
-} {
-  if (kind === "model") return { prefix: "assets/", extension: "json", modelKind: "model" };
-  if (kind === "item-definition")
-    return { prefix: "assets/", extension: "json", modelKind: "item-definition" };
-  if (kind === "texture") return { prefix: "assets/", extension: "png" };
-  if (kind === "sound") return { prefix: "assets/", extension: "ogg" };
-  if (kind === "language") return { prefix: "assets/", extension: "json" };
-  if (kind === "blockstate") return { prefix: "assets/", extension: "json" };
-  if (kind === "atlas") return { prefix: "assets/", extension: "json" };
-  if (kind === "font") return { prefix: "assets/", extension: "json" };
-  return {};
-}
-
 export function findResourcepackAssets(
   options: ResourcepackAssetFindOptions,
 ): ResourcepackAssetFindResult {
-  const query = options.query.trim();
+  const {
+    query: input,
+    edition,
+    version: requestedVersion,
+    kind,
+    limit,
+  } = searchInputs.resourcepackAssetFind.assert(options);
+  const query = input.trim();
   if (!query) throw new Error("findResourcepackAssets requires a non-empty query");
-  const edition = Edition.assert(options.edition ?? "java");
-  const version = resolveVersion(edition, options.version ?? "latest");
-  const limit = normalizeLimit(options.limit, 25, 500);
-  const kind = options.kind ?? "any";
-  const filters = resourcepackKindFilters(kind);
-  const discoveryTerm = primaryDiscoveryTerm(query);
+  const version = resolveVersion(edition, requestedVersion);
+  const terms = searchTerms(query);
+  const matches = (path: string) => {
+    if (!scoreIndexedFields(terms, path)) return false;
+    if (kind === "any") return true;
+    const file = classifyResourcepackPath(path);
+    if (kind === "texture") return file?.schemaKind === "texture" && file.extension === "png";
+    if (kind === "sound") return file?.kind === "sound-asset" && file.extension === "ogg";
+    return file?.kind === kind && file.extension === "json";
+  };
   const sections: ResourcepackAssetFindResult["sections"] = [];
-  const vanilla = filterVanillaPaths(readVanillaPathList(edition, version, "resourcepack"), {
-    contains: discoveryTerm,
-    ...(filters.prefix ? { prefix: filters.prefix } : {}),
-    ...(filters.extension ? { extension: filters.extension } : {}),
-  }).filter((path) => matchesDiscoveryQuery(query, path, resourcepackDiscoveryTerms(path)));
-  sections.push({
-    source: "vanilla-paths",
-    total: vanilla.length,
-    truncated: vanilla.length > limit,
-    paths: vanilla.slice(0, limit),
-  });
-  const models = filterResourcepackModelPaths(
-    readVanillaPathList(edition, version, "resourcepack"),
-    {
-      contains: discoveryTerm,
-      ...(filters.prefix ? { prefix: filters.prefix } : {}),
-      ...(filters.modelKind ? { kind: filters.modelKind } : {}),
-    },
-  ).filter((path) => matchesDiscoveryQuery(query, path, resourcepackDiscoveryTerms(path)));
-  sections.push({
-    source: "resourcepack-models",
-    total: models.length,
-    truncated: models.length > limit,
-    paths: models.slice(0, limit),
-  });
-  try {
-    const extension = filters.extension
-      ? filters.extension.startsWith(".")
-        ? filters.extension
-        : `.${filters.extension}`
-      : undefined;
-    const paths = readMinecraftAssetsIndex(version).paths.filter(
-      (path) =>
-        (!filters.prefix || path.startsWith(filters.prefix)) &&
-        path.includes(discoveryTerm) &&
-        (!extension || path.endsWith(extension)) &&
-        matchesDiscoveryQuery(query, path, resourcepackDiscoveryTerms(path)),
-    );
+  const add = (source: string, paths: string[]) => {
     sections.push({
-      source: "minecraft-assets-cache",
+      source,
       total: paths.length,
       truncated: paths.length > limit,
       paths: paths.slice(0, limit),
     });
+  };
+  const vanilla = readVanillaPathList(edition, version, "resourcepack").filter(matches);
+  add("vanilla-paths", vanilla);
+  add("resourcepack-models", filterResourcepackModelPaths(vanilla, {}));
+  try {
+    add("minecraft-assets-cache", readMinecraftAssetsIndex(version).paths.filter(matches));
   } catch (error) {
     sections.push({
       source: "minecraft-assets-cache",
@@ -7520,24 +6345,26 @@ export function findResourcepackAssets(
 }
 
 export function findDatapackEntries(options: DatapackEntryFindOptions): DatapackEntryFindResult {
-  const query = options.query.trim();
+  const {
+    query: input,
+    edition,
+    version: requestedVersion,
+    limit,
+  } = searchInputs.datapackEntries.assert(options);
+  const query = input.trim();
   if (!query) throw new Error("findDatapackEntries requires a non-empty query");
-  const edition = Edition.assert(options.edition ?? "java");
-  const version = resolveVersion(edition, options.version ?? "latest");
-  const limit = normalizeLimit(options.limit, 25, 500);
-  const discoveryTerm = primaryDiscoveryTerm(query);
-  const commands = filterCommandPaths(readCommandPathList(edition, version), {
-    contains: discoveryTerm,
-  }).filter((path) => matchesDiscoveryQuery(query, path, "datapack data pack command path"));
-  const schema = flattenDatapackFields(getDatapackSchemaSurface(edition, version)).filter(
-    (field) =>
-      (field.kind.toLowerCase().includes(discoveryTerm) ||
-        field.path.toLowerCase().includes(discoveryTerm)) &&
-      matchesDiscoveryQuery(query, field.kind, field.path, "datapack data pack schema field"),
+  const version = resolveVersion(edition, requestedVersion);
+  const terms = searchTerms(query);
+  const commands = readCommandPathList(edition, version).filter((path) =>
+    scoreIndexedFields(terms, path),
   );
-  const paths = filterVanillaPaths(readVanillaPathList(edition, version, "datapack"), {
-    contains: discoveryTerm,
-  }).filter((path) => matchesDiscoveryQuery(query, path, "datapack data pack path"));
+  const schema = flattenDatapackFields(getDatapackSchemaSurface(edition, version)).filter((field) =>
+    scoreIndexedFields(terms, field.kind, field.path),
+  );
+  const paths = readVanillaPathList(edition, version, "datapack").filter((path) =>
+    scoreIndexedFields(terms, path),
+  );
+  const contains = terms.length === 1 ? ` --contains ${JSON.stringify(terms[0])}` : "";
   return {
     schemaVersion: 1,
     query,
@@ -7549,21 +6376,21 @@ export function findDatapackEntries(options: DatapackEntryFindOptions): Datapack
         total: commands.length,
         truncated: commands.length > limit,
         entries: commands.slice(0, limit),
-        lookup: `datapack commands ${version}${discoveryContainsOption(discoveryTerm)}`,
+        lookup: `datapack commands ${version}${contains}`,
       },
       {
         source: "datapack-schema",
         total: schema.length,
         truncated: schema.length > limit,
         entries: schema.slice(0, limit),
-        lookup: `datapack search-schema ${version}${discoveryContainsOption(discoveryTerm)}`,
+        lookup: `datapack search-schema ${version}${contains}`,
       },
       {
         source: "vanilla-paths",
         total: paths.length,
         truncated: paths.length > limit,
         entries: paths.slice(0, limit),
-        lookup: `datapack vanilla-paths ${version}${discoveryContainsOption(discoveryTerm)}`,
+        lookup: `datapack vanilla-paths ${version}${contains}`,
       },
     ],
   };

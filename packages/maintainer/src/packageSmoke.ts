@@ -216,6 +216,8 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
             `const sourceDataRoot = ${JSON.stringify(sourceDataRoot)};`,
             'const localFetch = async (url) => { const path = new URL(url).pathname.split("/packages/data/data/").at(1); if (!path) return new Response("missing path", { status: 404, statusText: "Not Found" }); const body = readFileSync(join(sourceDataRoot, path), "utf8").replaceAll("\\r\\n", "\\n"); return new Response(body, { status: 200, statusText: "OK" }); };',
             "cleanCachedData();",
+            'const lookup = suggestMinecraftLookups({ validationTarget: "paper-jar" });',
+            'if (lookup.schemaVersion !== 2 || lookup.suggestedMcpTools[0] !== "validate_paper_plugin_jar" || lookup.suggestedTools[0]?.tool !== "plugin paper validate-jar <file.jar>") throw new Error("bad validator mapping");',
             'const partial = searchAll({ query: "Minecraft client ServerList swap replace save hidden servers", version: "26.2", limit: 3 });',
             'if (partial.searchComplete || !partial.unavailableSurfaces.some((entry) => entry.surface === "datapack-schema") || !partial.unavailableSurfaces.some((entry) => entry.surface === "paper-api") || partial.results.length > 3) throw new Error("fresh-cache cross-search must return explicit partial results");',
             'const partialCommands = searchAll({ query: "give", version: "26.2", domain: "datapack" });',
@@ -373,7 +375,9 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
       ),
     );
     if (!commands.at(-1)?.stdout.includes("paper-event-listener-review")) {
-      throw new Error("minecraft-skills authoring-scenario-search did not route listener task");
+      throw new Error(
+        "minecraft-skills authoring-scenario-search did not find the listener scenario",
+      );
     }
     if (!commands.at(-1)?.stdout.includes("matchedTokens")) {
       throw new Error("minecraft-skills authoring-scenario-search did not include match evidence");

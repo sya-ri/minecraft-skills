@@ -6,7 +6,6 @@ import {
   analyzeMinecraftLog,
   analyzeMinecraftPerformance,
   blockbenchProjectInspectionLimits,
-  type CatalogSearchKind,
   type CommandComparisonOptions,
   classifyPackFiles,
   cleanCachedData,
@@ -129,7 +128,6 @@ import {
   normalizeMigrationBlockStates,
   type PlayerSkinSourceRectangleInput,
   paperPluginJarValidationLimits,
-  parseValidationTarget,
   playerSkinLayoutValidationLimits,
   type RegistryEntryComparisonOptions,
   type ResourcepackPngAlphaBoundsLimits,
@@ -148,6 +146,7 @@ import {
   searchDatapackSchema,
   searchFabricApiMembers,
   searchFabricApiTypes,
+  searchInputJsonSchemas,
   searchInputs,
   searchMinecraftAssets,
   searchModrinthProjects,
@@ -786,6 +785,17 @@ function positionalArgsWithOptions(
   return positional;
 }
 
+function lookupArguments(args: string[], values: string[]): string[] {
+  const positional = positionalArgsWithOptions(args, { values });
+  if (args.includes("")) throw new Error("Lookup arguments must not be empty");
+  for (const option of ["--edition", ...values]) {
+    if (args.indexOf(option) !== args.lastIndexOf(option)) {
+      throw new Error(`Option must not be repeated: ${option}`);
+    }
+  }
+  return positional;
+}
+
 function parseBlockbenchInspectionArgs(args: string[]): {
   filePath: string;
   requiredAnimations: string[];
@@ -875,44 +885,25 @@ function readIntegerArg(value: string | undefined, label: string): number {
   return Number(value);
 }
 
-function readOptionalAuthoringDomain(
-  value: string,
-): "datapack" | "resourcepack" | "paper-plugin" | undefined {
-  if (!value) {
-    return undefined;
+// Literal searches share the catalog's allowed filters, defaults and limits.
+function keywordSearchArguments(
+  args: string[],
+  schema: { properties: Record<string, unknown> },
+): Record<string, unknown> {
+  const names = Object.keys(schema.properties).filter((name) => name !== "query");
+  if (args.includes("--edition") && !names.includes("edition")) {
+    throw new Error("Unknown option: --edition");
   }
-  if (value === "datapack" || value === "resourcepack" || value === "paper-plugin") {
-    return value;
+  const flags = names.map((name) => `--${name}`);
+  const query = lookupArguments(args, flags).join(" ");
+  const input: Record<string, unknown> = { query };
+  for (const name of names) {
+    const flag = `--${name}`;
+    if (!args.includes(flag)) continue;
+    const value = readOption(args, flag, "");
+    input[name] = name === "limit" ? Number(value) : value;
   }
-  throw new Error("domain must be datapack, resourcepack, or paper-plugin");
-}
-
-function readResourcepackAssetKind(
-  value: string,
-):
-  | "model"
-  | "item-definition"
-  | "texture"
-  | "sound"
-  | "language"
-  | "blockstate"
-  | "atlas"
-  | "font"
-  | "any" {
-  if (
-    value === "model" ||
-    value === "item-definition" ||
-    value === "texture" ||
-    value === "sound" ||
-    value === "language" ||
-    value === "blockstate" ||
-    value === "atlas" ||
-    value === "font" ||
-    value === "any"
-  ) {
-    return value;
-  }
-  throw new Error("resourcepack assets find --kind is invalid");
+  return input;
 }
 
 function packRelativePath(filePath: string, packRoot: string): string {
@@ -932,7 +923,12 @@ function normalizeSubcommands(argv: string[]): string[] {
   if (!route) return argv;
   const rest = argv.slice(twoWord ? 2 : 3);
   if (route.domain && route.positionalDomain) return [route.action, route.domain, ...rest];
-  if (route.domain && !rest.includes("--domain")) rest.push("--domain", route.domain);
+  if (route.domain) {
+    if (!rest.includes("--domain")) rest.push("--domain", route.domain);
+    else if (readOption(rest, "--domain", "") !== route.domain) {
+      throw new Error(`--domain must match the command group (${route.domain})`);
+    }
+  }
   return [route.action, ...rest];
 }
 
@@ -1118,9 +1114,10 @@ function printHelp(output: Output, command: string[] = []): void {
 Version-aware Minecraft authoring facts for AI agents and pack/plugin authors.
 All fact commands print JSON unless noted. Treat missing, unknown, or not-extracted fields as gaps,
 not permission to guess.
-For a known check, use minecraft suggest-lookups --validation-target <id> without task text.
-Use exact file names and identifiers in any language. Keep namespace IDs, paths, project titles
-and content literals unchanged. If a broad search misses, retry with canonical English terms.
+Choose the command from the user's goal and supply its arguments directly. To identify a
+validator, use minecraft suggest-lookups --validation-target <id>. Use the pack's migration-plan
+with source and destination versions, or modrinth compatibility with project IDs or slugs.
+Use search-all for literal terms. Preserve exact identifiers, paths and content in any language.
 Reply in the user's requested language.
 
 Usage:
@@ -1136,7 +1133,7 @@ Start here:
   minecraft-skills datapack search-scenarios <query>
   minecraft-skills resourcepack search-scenarios <query>
   minecraft-skills plugin paper search-scenarios <query>
-      Route a user task to existing scenarios using scenario, recipe, and intent text.
+      Search scenario, recipe and intent text by keyword. Use a matching scenario ID for plan.
   minecraft-skills datapack search <query> [--kind kind] [--limit 10]
   minecraft-skills resourcepack search <query> [--kind kind] [--limit 10]
   minecraft-skills plugin paper search <query> [--kind kind] [--limit 10]
@@ -1361,9 +1358,7 @@ Grouped commands:
   minecraft-skills minecraft search <query> [--domain datapack|resourcepack|paper-plugin] [--kind kind] [--limit 10]
   minecraft-skills minecraft search-all <query...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 20]
   minecraft-skills minecraft explain-path [version] <path> [--domain datapack|resourcepack]
-  minecraft-skills minecraft suggest-lookups --validation-target ${validationTargets.join("|")} [--version latest]
-  minecraft-skills minecraft suggest-lookups <task...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 8]
-      A validation target selects a check directly. Task wording is optional and does not affect that selection.
+  minecraft-skills minecraft suggest-lookups --validation-target ${validationTargets.join("|")} [--domain datapack|resourcepack|paper-plugin] [--version latest]
   minecraft-skills minecraft analyze-log <file> [--max-input-bytes bytes] [--max-characters chars] [--max-lines count] [--max-line-characters chars] [--max-events count] [--max-exception-chains count] [--max-mixin-failures count] [--max-class-loading-failures count] [--max-exception-depth count] [--max-exception-entries count] [--max-stack-frames count]
   minecraft-skills minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]
     [--max-platforms count] [--max-artifacts count] [--max-components count] [--max-text-characters chars] [--max-retained-text-characters chars]
@@ -1579,23 +1574,23 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 1;
     }
   }
-  const normalizedArgv = normalizeSubcommands(argv);
-  if (commandGroups.has(argv[0] ?? "") && hasSubcommand && normalizedArgv === argv) {
-    if (argv[0] === "plugin" && argv[1] === "paper" && argv[2] && !argv[2].startsWith("-")) {
-      output.error(`Unknown subcommand: plugin paper ${argv[2]}`);
-      return 1;
-    }
-    if (argv[0] === "plugin" && argv[1] === "velocity" && argv[2] && !argv[2].startsWith("-")) {
-      output.error(`Unknown subcommand: plugin velocity ${argv[2]}`);
-      return 1;
-    }
-    output.error(`Unknown subcommand: ${argv[0]} ${argv[1]}`);
-    return 1;
-  }
-  const [command, ...args] = normalizedArgv;
-  const edition = readOption(args, "--edition", "java");
-
   try {
+    const normalizedArgv = normalizeSubcommands(argv);
+    if (commandGroups.has(argv[0] ?? "") && hasSubcommand && normalizedArgv === argv) {
+      if (argv[0] === "plugin" && argv[1] === "paper" && argv[2] && !argv[2].startsWith("-")) {
+        output.error(`Unknown subcommand: plugin paper ${argv[2]}`);
+        return 1;
+      }
+      if (argv[0] === "plugin" && argv[1] === "velocity" && argv[2] && !argv[2].startsWith("-")) {
+        output.error(`Unknown subcommand: plugin velocity ${argv[2]}`);
+        return 1;
+      }
+      output.error(`Unknown subcommand: ${argv[0]} ${argv[1]}`);
+      return 1;
+    }
+    const [command, ...args] = normalizedArgv;
+    const edition = readOption(args, "--edition", "java");
+
     if (!command || command === "help" || command === "--help" || command === "-h") {
       printHelp(output);
       return 0;
@@ -1737,18 +1732,8 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "authoring-scenario-search") {
-      const query = positionalArgs(args).join(" ");
-      if (!query) {
-        throw new Error("authoring-scenario-search command requires a query");
-      }
-      printJson(
-        output,
-        searchAuthoringScenarios({
-          query,
-          ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
-          ...(args.includes("--limit") ? { limit: Number(readOption(args, "--limit", "10")) } : {}),
-        }),
-      );
+      const input = keywordSearchArguments(args, searchInputJsonSchemas.authoringScenarios);
+      printJson(output, searchAuthoringScenarios(searchInputs.authoringScenarios.assert(input)));
       return 0;
     }
 
@@ -2674,7 +2659,7 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return result.status === "equal" ? 0 : 1;
     }
     if (command === "migration-plan") {
-      const [from, to, ...paths] = positionalArgs(args);
+      const [from, to, ...paths] = lookupArguments(args, ["--domain", "--limit"]);
       if (!from || !to) {
         throw new Error("migration-plan command requires <from> and <to>");
       }
@@ -2697,19 +2682,8 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "datapack-find") {
-      const query = positionalArgs(args).join(" ");
-      if (!query) {
-        throw new Error("datapack find command requires a query");
-      }
-      printJson(
-        output,
-        findDatapackEntries({
-          edition,
-          version: readOption(args, "--version", "latest"),
-          query,
-          limit: Number(readOption(args, "--limit", "25")),
-        }),
-      );
+      const input = keywordSearchArguments(args, searchInputJsonSchemas.datapackEntries);
+      printJson(output, findDatapackEntries(searchInputs.datapackEntries.assert(input)));
       return 0;
     }
 
@@ -2861,20 +2835,8 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "resourcepack-assets-find") {
-      const query = positionalArgs(args).join(" ");
-      if (!query) {
-        throw new Error("resourcepack assets find command requires a query");
-      }
-      printJson(
-        output,
-        findResourcepackAssets({
-          edition,
-          version: readOption(args, "--version", "latest"),
-          query,
-          kind: readResourcepackAssetKind(readOption(args, "--kind", "any")),
-          limit: Number(readOption(args, "--limit", "25")),
-        }),
-      );
+      const input = keywordSearchArguments(args, searchInputJsonSchemas.resourcepackAssetFind);
+      printJson(output, findResourcepackAssets(searchInputs.resourcepackAssetFind.assert(input)));
       return 0;
     }
 
@@ -3277,42 +3239,14 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "catalog-search") {
-      const query = positionalArgs(args).join(" ");
-      if (!query) {
-        throw new Error("search command requires a query");
-      }
-      printJson(
-        output,
-        searchCatalog({
-          query,
-          ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
-          ...(args.includes("--kind")
-            ? { kind: readOption(args, "--kind", "") as CatalogSearchKind }
-            : {}),
-          ...(args.includes("--limit") ? { limit: Number(readOption(args, "--limit", "10")) } : {}),
-        }),
-      );
+      const input = keywordSearchArguments(args, searchInputJsonSchemas.catalog);
+      printJson(output, searchCatalog(searchInputs.catalog.assert(input)));
       return 0;
     }
 
     if (command === "search-all") {
-      const query = positionalArgs(args).join(" ");
-      if (!query) {
-        throw new Error("search-all command requires a query");
-      }
-      const domain = args.includes("--domain")
-        ? readOptionalAuthoringDomain(readOption(args, "--domain", ""))
-        : undefined;
-      printJson(
-        output,
-        searchAll({
-          edition,
-          version: readOption(args, "--version", "latest"),
-          query,
-          ...(domain ? { domain } : {}),
-          limit: Number(readOption(args, "--limit", "20")),
-        }),
-      );
+      const input = keywordSearchArguments(args, searchInputJsonSchemas.crossSearch);
+      printJson(output, searchAll(searchInputs.crossSearch.assert(input)));
       return 0;
     }
 
@@ -3725,31 +3659,19 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "suggest-lookups") {
-      const values = ["--validation-target", "--domain", "--version", "--limit"];
-      const task = positionalArgsWithOptions(args, { values }).join(" ");
-      for (const option of ["--edition", ...values]) {
-        if (args.indexOf(option) !== args.lastIndexOf(option)) {
-          throw new Error(`suggest-lookups option must not be repeated: ${option}`);
-        }
+      const extra = lookupArguments(args, ["--validation-target", "--domain", "--version"]);
+      if (extra.length || !args.includes("--validation-target")) {
+        throw new Error(
+          "suggest-lookups requires --validation-target <id> and accepts no positional arguments. Use minecraft search-all for text.",
+        );
       }
-      const validationTarget = args.includes("--validation-target")
-        ? parseValidationTarget(readOption(args, "--validation-target", ""))
-        : undefined;
-      if (!validationTarget && !task.trim()) {
-        throw new Error("suggest-lookups requires a task or --validation-target");
-      }
-      const domain = readOptionalAuthoringDomain(readOption(args, "--domain", ""));
-      printJson(
-        output,
-        suggestMinecraftLookups({
-          edition,
-          version: readOption(args, "--version", "latest"),
-          task,
-          ...(validationTarget ? { validationTarget } : {}),
-          ...(domain ? { domain } : {}),
-          limit: Number(readOption(args, "--limit", "8")),
-        }),
-      );
+      const input = searchInputs.validationLookup.assert({
+        edition,
+        version: readOption(args, "--version", "latest"),
+        validationTarget: readOption(args, "--validation-target", ""),
+        ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
+      });
+      printJson(output, suggestMinecraftLookups(input));
       return 0;
     }
 

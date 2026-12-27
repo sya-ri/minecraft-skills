@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   missing: new Set<string>(),
   corrupt: new Set<string>(),
   assetsUnavailable: false,
+  assetPaths: [] as string[],
   reads: new Map<string, number>(),
   manifestReads: 0,
   fetch: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("@minecraft-skills/data", async (importOriginal) => {
     },
     readMinecraftAssetsIndex: () => {
       if (state.assetsUnavailable) throw new Error("Private cache path must not leak");
-      return { paths: [] };
+      return { paths: state.assetPaths };
     },
     fetchData: state.fetch,
   };
@@ -41,6 +42,7 @@ beforeEach(async () => {
   state.missing.clear();
   state.corrupt.clear();
   state.assetsUnavailable = false;
+  state.assetPaths.length = 0;
   state.reads.clear();
   state.manifestReads = 0;
   state.fetch.mockClear();
@@ -124,6 +126,42 @@ describe("offline pack validation", () => {
 });
 
 describe("cross-search availability", () => {
+  it("matches normalized Unicode terms while preserving the query and indexed path", () => {
+    const path = "assets/example/textures/café/案内.png";
+    state.assetPaths.push(path, "assets/example/textures/cafe/案内.png");
+    const query = "CAFE\u0301\u3000案内.png";
+    const result = catalog.searchAll({ version: "26.2", query, domain: "resourcepack" });
+    expect(result.query).toBe(query);
+    expect(result.results.filter((item) => item.surface === "minecraft-assets-cache")).toEqual([
+      expect.objectContaining({ title: path, matches: [path] }),
+    ]);
+  });
+
+  it.each([
+    ["item-definition", "assets/minecraft/items/diamond_sword.json"],
+    ["model", "assets/minecraft/models/item/diamond_sword.json"],
+    ["texture", "assets/minecraft/textures/item/diamond_sword.png"],
+  ] as const)("applies the requested %s kind to every index", (kind, path) => {
+    state.assetPaths.push(
+      "assets/minecraft/items/diamond_sword.json",
+      "assets/minecraft/models/item/diamond_sword.json",
+      "assets/minecraft/textures/item/diamond_sword.png",
+      "assets/minecraft/textures/item/diamond_sword.png.mcmeta",
+      "assets/minecraft/textures/item/iron_sword.png",
+    );
+    const { sections } = catalog.findResourcepackAssets({
+      query: "diamond_sword",
+      version: "26.2",
+      kind,
+    });
+    expect(sections).toMatchObject([
+      { source: "vanilla-paths", paths: [path] },
+      { source: "resourcepack-models", paths: kind === "texture" ? [] : [path] },
+      { source: "minecraft-assets-cache", paths: [path] },
+    ]);
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
   it("preserves bundled command matches when the downloadable schema is absent", () => {
     state.missing.add(schemaPath);
     const result = catalog.searchAll({ query: "give", version: "26.2", domain: "datapack" });

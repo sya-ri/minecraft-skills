@@ -18,6 +18,28 @@ coverage gaps, not permission to guess.
 | [Package APIs](#package-apis) | Calling the same catalog, validation, data, or RCON capabilities from TypeScript. |
 | [Agent Skills](#agent-skills) | Teaching compatible agents the lookup order, evidence rules, and authoring workflow for a domain. |
 
+## Choose an operation
+
+The agent chooses the operation and supplies its arguments. Call a known tool directly.
+Use search to look up indexed terms, paths or API names, then choose a matching record by ID.
+Search never selects a validator or infers migration versions or compatible projects.
+
+| Goal | CLI after `minecraft-skills` | MCP tool and arguments |
+| --- | --- | --- |
+| Find the Paper JAR validator | `minecraft suggest-lookups --validation-target paper-jar` | `suggest_minecraft_lookups` with `{"validationTarget":"paper-jar"}` |
+| Plan a resource pack migration | `resourcepack migration-plan 1.21.11 26.2` | `get_pack_migration_plan` with `{"domain":"resourcepack","from":"1.21.11","to":"26.2"}` |
+| Compare published Modrinth versions | `modrinth compatibility sodium iris --loader fabric` | `resolve_modrinth_compatibility` with `{"projects":["sodium","iris"],"loader":"fabric"}` |
+| Find a resource pack path | `minecraft search-all items/bundle.json --domain resourcepack --version 26.2` | `search_all` with `{"query":"items/bundle.json","domain":"resourcepack","version":"26.2"}` |
+
+The domain IDs for search and validation are `datapack`, `resourcepack` and `paper-plugin`.
+Paper commands use the CLI prefix `plugin paper`. Pack migrations accept only the two pack domains.
+The CLI rejects a conflicting `--domain` and repeated lookup options.
+
+Use short indexed terms for search. Whitespace separates terms, and punctuation in IDs,
+paths and API names stays intact. Catalog and scenario matches include the fields that matched.
+Path, registry and API results require all terms to match the indexed record. Use `domain` or
+`kind` where supported to narrow the results.
+
 ## CLI
 
 The command tree starts with:
@@ -73,7 +95,7 @@ Replace `<domain>` below with one of those three prefixes.
 | `<domain> preflight [version]` | Check version support, available data surfaces, downloads, and known gaps before authoring. |
 | `<domain> evidence [version]` | Get the source policy, relevant files, links, and warnings for a source-backed answer. |
 | `<domain> search <query>` | Search lightweight catalog entries, optionally narrowed by entry kind. |
-| `<domain> search-scenarios <query>` | Route task wording to matching scenarios, recipes, and intent lookups. |
+| `<domain> search-scenarios <query>` | Match indexed scenario, recipe and intent fields. Choose a scenario ID for `plan`. |
 | `<domain> plan <scenario-id> [version]` | Resolve one scenario into its required recipes, diagnostics, policies, fact surfaces, and evidence. |
 | `<domain> checklists` / `<domain> checklist` | List checklists for the domain or get its checklist. |
 | `<domain> recipes` / `<domain> recipe <id>` | List authoring workflows or get one workflow. |
@@ -88,15 +110,9 @@ Replace `<domain>` below with one of those three prefixes.
 
 ### Choosing a validator
 
-When you know the artifact type, select a check by ID. No task text or translation is required.
-
-```sh
-minecraft-skills minecraft suggest-lookups --validation-target paper-jar
-```
-
-The same request in MCP is `suggest_minecraft_lookups` with `{"validationTarget":"paper-jar"}`.
-It returns `plugin paper validate-jar <file.jar>` and `validate_paper_plugin_jar`. Suggestions
-do not read files. Run the CLI validator on a local JAR or supply descriptor and entry data to MCP.
+The [Paper JAR example](#choose-an-operation) returns `plugin paper validate-jar <file.jar>` in
+`suggestedTools` and `validate_paper_plugin_jar` in `suggestedMcpTools`. To perform the check,
+run the CLI validator on a local JAR or supply descriptor and entry data to MCP.
 
 | Input | Target IDs |
 | --- | --- |
@@ -105,18 +121,10 @@ do not read files. Run the CLI validator on a local JAR or supply descriptor and
 | Plugin or mod JAR | `paper-jar`, `velocity-jar`, `fabric-jar` |
 | Configuration or server files | `mixin`, `server-properties`, `access-list` |
 
-The target determines the check. An optional task is only a label and can be in any language.
-An unknown target or conflicting domain is an error.
-
-Without a target, keep the exact descriptor filename or MCP tool name in the original request.
-For example, `src/main/resources/plugin.yml` and `validate_paper_plugin_jar` both identify
-the Paper check, even inside a sentence. No particular verb or translation is required.
-Search ignores web URLs and longer filenames such as `plugin.yml.bak` when matching descriptors.
-
-A bare JAR filename cannot identify its platform, and `pack.mcmeta` is shared by both pack types.
-Supply the target or an applicable domain to disambiguate. Prose alone can be ambiguous. If a
-broad search misses, retry with concise English catalog terms. Preserve exact identifiers, paths,
-project titles and content literals, and answer in the user's requested language.
+Supply a valid target ID. If you also provide a domain, it must match the target.
+Choose the target from the requested check and available input. For instance, a question
+about a `plugin.yml` field does not require a JAR check. For multiple checks, select each
+target separately.
 
 ### `minecraft-skills minecraft`
 
@@ -134,7 +142,7 @@ project titles and content literals, and answer in the user's requested language
 | `vanilla-inventory [version]` | Get the extracted vanilla client/server path inventory. |
 | `sources [domain] [version]` | Get the same provenance report as `source report`. |
 | `search <query>` | Search catalog guidance, references, datasets, and support entries. |
-| `search-all <query>` | Search across commands, registries, vanilla paths, models, assets, Paper APIs, and events. |
+| `search-all <query> [--domain <domain>]` | Search indexed catalog records, commands, registries, schemas, paths, models, assets and Paper APIs. |
 | `registry-entries [version]` | Search official registry entry indexes. |
 | `command-details <version> [<node> ...]` | Inspect bounded command-tree nodes, parser properties, and redirects; see [command details](#command-details). |
 | `entity-metadata <version> <entity-id>` | Inspect extracted static entity accessor declarations; see [entity metadata](#entity-metadata-declarations). |
@@ -145,7 +153,7 @@ project titles and content literals, and answer in the user's requested language
 | `jars inventory <directory>` / `jars diff <left> <right>` | Collect and compare bounded Fabric, Paper/Bukkit and Velocity archive identities and hashes. |
 | `analyze-performance <file>` | Summarize a normalized performance time series and observed threshold violations. |
 | `explain-path [version] <path>` | Explain a data pack or resource pack path in version context. |
-| `suggest-lookups [task] [--validation-target <id>]` | [Select a validator](#choosing-a-validator) or search by task. Supply at least one. |
+| `suggest-lookups --validation-target <id> [--version <version>] [--domain <domain>]` | [Find a validator](#choosing-a-validator) by target ID. |
 | `validate-access-list <file>` | Validate canonical whitelist, operator, and ban-list JSON without returning private values. |
 | `validate-mixin-config <file>` | Preflight a bounded Mixin configuration and optional archive-entry metadata. |
 
@@ -190,7 +198,7 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-project <version> <directory>` | Check a bounded local project, including function command names and supported references. Unrecognized command names leave coverage incomplete. Arguments still need verification. |
 | `resolve-tag <version> <registry> <tag> --pack-root <directory>` | Resolve an ordered pack stack's tag membership with provenance; repeat `--pack-root` from lowest to highest priority. See [tag resolution](DATAPACK_TAG_RESOLUTION.md). |
 | `migration-plan <from> <to> [path...]` | Build a version-aware migration checklist for selected paths. |
-| `find <query>` | Search data pack entries from task wording. |
+| `find <query>` | Search indexed command paths, schema fields and vanilla paths. |
 | `commands [version]` | Search the Brigadier command tree. |
 | `compare-commands <from> <to>` | Compare command-tree paths between versions. |
 | `vanilla-paths [version]` | Search extracted vanilla data paths. |
@@ -240,7 +248,7 @@ Verify sampling and rendering in the client. For translation comparisons, includ
 | `status [version]` | Inspect the external vanilla asset cache for a version. |
 | `fetch [version]` | Download the searchable asset index and, unless excluded, its archive. |
 | `search [version]` | Search cached vanilla asset paths with path filters. |
-| `find <query>` | Find likely models, item definitions, textures, sounds, languages, blockstates, atlases, or fonts from task wording. |
+| `find <query> [--kind <kind>]` | Search asset paths by term and optionally restrict the asset kind. |
 | `related [version] <path>` | Classify one asset path and return schema notes plus suggested next lookups. |
 | `get <version> <path>` | Download and cache one bounded asset, then report its cache metadata. |
 
@@ -460,7 +468,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `get_authoring_context` | Get the broad authoring payload for a domain and optional version. |
 | `get_authoring_preflight`, `get_evidence_bundle` | Check support and obtain provenance before authoring. |
 | `list_authoring_*`, `get_authoring_*` | Read checklists, recipes, scenarios, guardrails, and diagnostics. |
-| `search_authoring_scenarios`, `get_authoring_plan` | Route task wording to scenarios, then resolve one into complete guidance and evidence. |
+| `search_authoring_scenarios`, `get_authoring_plan` | Search indexed fields, then pass the selected ID in `scenario` for guidance and evidence. |
 | `list_claim_policies`, `get_claim_policy` | Read evidence and wording policies. |
 | `list_output_requirements`, `get_output_requirement` | Read generated-output checks. |
 | `list_response_patterns`, `get_response_pattern` | Read answer shapes for verified facts and gaps. |
@@ -476,9 +484,10 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `list_pack_formats`, `get_pack_format`, `find_versions_by_pack_format` | Navigate data pack and resource pack format mappings. |
 | `get_coverage_summary`, `get_data_manifest` | Inspect fact coverage and downloadable surfaces. |
 | `get_cache_status`, `fetch_data`, `clean_cache` | Inspect or manage heavy generated data. |
-| `get_pack_migration_plan` | Build a version-aware data pack or resource pack migration checklist. |
+| `get_pack_migration_plan` | Pass `domain`, `from`, `to` and optional `paths` for a pack migration checklist. |
 | `search_all` | Search across the major version-aware fact surfaces. |
-| `explain_pack_path`, `suggest_minecraft_lookups` | Interpret a path or plan a lookup. Use [`validationTarget`](#choosing-a-validator) to get a CLI command and `suggestedMcpTools` directly. Use `task` with `compact: true` for ranked search results. |
+| `explain_pack_path` | Interpret a pack path for the requested version. |
+| `suggest_minecraft_lookups` | Look up the CLI command and MCP validator name by [`validationTarget`](#choosing-a-validator). |
 
 ### Data Packs
 
@@ -491,7 +500,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `classify_pack_files`, `get_pack_file_schema`, `validate_pack_files` | Classify paths and validate caller-supplied files against available schemas. |
 | `validate_datapack_json`, `validate_datapack_project` | Validate individual JSON or a bounded project and supported reference graphs. |
 | `resolve_datapack_tag` | Resolve a selected tag across ordered packs with append/replace, nested/optional entries and bounded evidence. |
-| `find_datapack_entries` | Search data pack commands, schema paths, and vanilla paths from task wording. |
+| `find_datapack_entries` | Search indexed data pack commands, schema paths and vanilla paths. |
 | `get_mojang_version_metadata`, `fetch_mojang_server_jar` | Resolve official downloads and cache a verified server JAR. |
 | `search_vanilla_datapack_json_files`, `search_vanilla_datapack_json_content`, `get_vanilla_datapack_json` | Search or read exact `data/**/*.json` content from the verified JAR. |
 | `get_vanilla_inventory`, `search_vanilla_paths`, `compare_vanilla_paths` | Inspect or compare extracted vanilla paths. |

@@ -211,28 +211,31 @@ describe("registry entry indexes", () => {
   });
 
   it.each([
-    { query: "item registry", registryId: "minecraft:item", entryText: undefined },
-    { query: "block registry", registryId: "minecraft:block", entryText: undefined },
-    {
-      query: "cinnabar registry entries",
-      registryId: undefined,
-      entryText: "cinnabar",
-    },
-  ])("routes '$query' to registry entry discovery", ({ query, registryId, entryText }) => {
+    "minecraft:item",
+    "minecraft:block",
+  ])("matches the literal registry and entry IDs for %s", (registry) => {
     const result = searchAll({
       version: "26.2",
       domain: "datapack",
-      query,
+      query: `${registry} minecraft:cinnabar`,
       limit: 100,
     });
+    expect(result.results).toContainEqual(
+      expect.objectContaining({
+        surface: "registry-entries",
+        kind: registry,
+        title: "minecraft:cinnabar",
+      }),
+    );
+  });
 
-    expect(
-      result.results.some(
-        (entry) =>
-          entry.surface === "registry-entries" &&
-          (registryId === undefined || entry.kind === registryId) &&
-          (entryText === undefined || entry.title.includes(entryText)),
-      ),
-    ).toBe(true);
+  it("does not insert registry synonyms into literal ID searches", () => {
+    const { results } = searchAll({
+      version: "26.2",
+      domain: "datapack",
+      query: "cinnabar registry entries",
+      limit: 100,
+    });
+    expect(results.some((entry) => entry.surface === "registry-entries")).toBe(false);
   });
 });

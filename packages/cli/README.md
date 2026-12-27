@@ -183,9 +183,9 @@ minecraft-skills minecraft support --domain paper-plugin
 minecraft-skills data manifest
 minecraft-skills data fetch paper-api-surface --version 26.2
 minecraft-skills minecraft list
-minecraft-skills minecraft search-all "bundle item model" --domain resourcepack
+minecraft-skills minecraft search-all items/bundle.json --domain resourcepack --version 26.2
 minecraft-skills minecraft suggest-lookups --validation-target paper-jar
-minecraft-skills minecraft suggest-lookups "migrate resource pack item model" --domain resourcepack
+minecraft-skills resourcepack migration-plan 1.21.11 26.2
 minecraft-skills minecraft analyze-log ./logs/latest.log --max-mixin-failures 50
 minecraft-skills minecraft inspect-java-targets ./plugins/example.jar --java 21
 
@@ -271,14 +271,13 @@ minecraft-skills player-profile lookup-name jeb_
 minecraft-skills player-profile textures 853c80ef-3c37-49fd-aa49-938b674adae6
 ```
 
-For a known check, pass a [target ID](https://github.com/sya-ri/minecraft-skills/blob/main/docs/USAGE.md#choosing-a-validator)
-to `suggest-lookups --validation-target`. The CLI lists the IDs in `--help`. No task or translation
-is required. Optional task text is echoed without affecting the selection.
+Run a known validator directly. To find its command, `minecraft suggest-lookups` requires
+`--validation-target` with a [target ID](https://github.com/sya-ri/minecraft-skills/blob/main/docs/USAGE.md#choosing-a-validator)
+listed in `--help`. The version 2 result includes the CLI command and MCP tool name.
 
-Without a target, keep exact filenames such as `plugin.yml` and tool names such as
-`validate_paper_plugin_jar` in the original request. Both work inside prose without a specific
-verb. If a broad search misses, retry with concise English catalog terms. Preserve identifiers,
-paths, titles and content literals. Answer in the user's requested language.
+Use `minecraft search-all` for indexed terms such as a path or API name. Select a pack's
+`migration-plan` command with the source and destination versions, or `modrinth compatibility`
+with the project IDs and optional version and loader filters.
 
 `plugin paper members` is read-only unless `--fetch-missing` is explicitly supplied. This flag
 downloads only a missing exact-version surface into the local cache, checks manifest size and
@@ -650,10 +649,10 @@ files.
 downloadable. `data manifest`, `data cache-dir`, `data cache-list`, `data cache-clean`, and
 `data fetch` manage SHA-256 verified heavyweight data in the local OS cache.
 `datapack context [version]`, `resourcepack context [version]`, or `plugin paper context [version]` returns preflight, recipes, scenarios, guardrails,
-diagnostics, intent lookup routing, and evidence in one payload for starting an authoring task.
+diagnostics, intent lookup records, and evidence in one payload for starting an authoring task.
 `datapack recipes`, `resourcepack recipes`, or `plugin paper recipes` lists ordered workflows for common authoring tasks.
-`plugin paper search-scenarios <query>` searches existing scenario, recipe, and intent text so an
-agent can route task wording to a scenario without inventing one.
+`plugin paper search-scenarios <query>` matches scenario, recipe and intent fields. Choose a
+matching scenario ID to request a plan.
 `datapack scenarios`, `resourcepack scenarios`, or `plugin paper scenarios` lists realistic task shapes and required lookup IDs for evaluation.
 `datapack plan <scenario-id> [version]`, `resourcepack plan <scenario-id> [version]`, or `plugin paper plan <scenario-id> [version]` resolves one scenario into the exact recipes, intent
 lookups, diagnostics, claim policies, fact surfaces, response patterns, and optional evidence to use.

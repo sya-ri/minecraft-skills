@@ -52,19 +52,22 @@ equivalent agent guidance file:
 ```md
 Use minecraft-skills MCP tools whenever a task involves Minecraft.
 Do not guess Minecraft facts when a minecraft-skills MCP lookup can verify them.
-If you need to find a validator, pass validationTarget to suggest_minecraft_lookups.
-Keep identifiers, paths, project titles and content literals unchanged in any language.
-If a broad search misses, retry with concise English terms. Reply in the user's requested language.
-If MCP cannot answer, check local project files or approved web sources; label any remaining
-assumption and ask the user to confirm it.
+Choose the operation from the user's goal and call the tool directly with structured arguments.
+To find a validator by ID, pass validationTarget to suggest_minecraft_lookups.
+For a pack migration, call get_pack_migration_plan with domain, from and to.
+For Modrinth compatibility, call resolve_modrinth_compatibility with projects and any
+gameVersion or loader constraints.
+Use search for indexed terms. Keep identifiers, paths and literals unchanged.
+Reply in the user's requested language. If MCP cannot answer, check local project files
+or approved web sources. Label any remaining assumption and ask the user to confirm it.
 ```
 
-For example, `suggest_minecraft_lookups` with `{"validationTarget":"png-alpha"}` selects
-`inspect_resourcepack_png_alpha_bounds`. The tool schema lists the supported IDs. No translated
-query is needed. Optional `task` text is treated as a label when a target is supplied.
-Without a target, `suggest_minecraft_lookups` and `search_all` recognize exact names such as
-`plugin.yml` and `validate_paper_plugin_jar` in the original sentence. Use a target or domain
-to disambiguate a bare JAR filename or `pack.mcmeta`.
+`suggest_minecraft_lookups` requires a target ID from its schema. For example,
+`{"validationTarget":"png-alpha"}` returns `inspect_resourcepack_png_alpha_bounds` in
+`suggestedMcpTools` and the CLI command in `suggestedTools` (schema version 2).
+For text searches use `search_all`, `search_catalog` or `search_authoring_scenarios` with
+`query` and an optional `domain`. To request a plan, pass the chosen scenario ID to
+`get_authoring_plan` in `scenario`.
 
 ## Optional Evaluation History
 
@@ -166,6 +169,7 @@ client API surface.
 - `get_pack_format`
 - `find_versions_by_pack_format`
 - `compare_versions`
+- `get_pack_migration_plan`
 - `search_all`
 - `analyze_minecraft_log`
 - `inspect_java_targets`
