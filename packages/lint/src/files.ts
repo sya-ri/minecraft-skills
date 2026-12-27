@@ -6,10 +6,6 @@ export {
 } from "./boundedFile.js";
 export { readBoundedPngFile, readFilePrefix } from "./filePrefix.js";
 export { readMixinConfigCliFiles } from "./mixinConfigFiles.js";
-export {
-  classifyProjectEntry,
-  readDatapackProjectFiles,
-  readProjectFiles,
-} from "./projectFiles.js";
+export { classifyProjectEntry, readDatapackProjectFiles } from "./projectFiles.js";
 export { readResourcepackProjectFiles } from "./resourcepackProjectFiles.js";
 export { readBoundedServerProperties } from "./serverPropertiesFile.js";

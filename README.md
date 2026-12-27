@@ -77,9 +77,6 @@ Clients that support external skills can use the bundled skill folders:
 - [`skills/minecraft-resourcepacks`](packages/data/data/skills/minecraft-resourcepacks)
 - [`skills/minecraft-paper-plugins`](packages/data/data/skills/minecraft-paper-plugins)
 
-[Artifact evaluations](evals/README.md) test the output of three authoring requests against
-crafting results, exact icon pixels and command responses.
-
 ## Documentation
 
 - [Usage](docs/USAGE.md): CLI commands, MCP capabilities, package APIs, cache behavior, and

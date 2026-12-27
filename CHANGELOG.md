@@ -8,8 +8,6 @@ All notable changes to this project are documented here.
 
 - Offline `@minecraft-skills/lint` package and `minecraft-skills-lint` executable with text, JSON
   and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
-- Three [artifact evaluations](evals/README.md) for checking AI-authored recipes, resource
-  pack pixels and Paper command behavior against explicit requests.
 - Select a validator by target ID in the catalog, CLI and MCP, without a natural-language
   query. Project checks now cover command names, recognized asset JSON, embedded dependencies
   and paired texture metadata.
