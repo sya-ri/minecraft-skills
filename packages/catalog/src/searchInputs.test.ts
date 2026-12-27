@@ -66,7 +66,6 @@ describe("shared search input validation at package boundaries", () => {
     const validators = {
       authoringScenarios: searchInputs.authoringScenarios,
       catalog: searchInputs.catalog,
-      communityDatasets: searchInputs.communityDatasets,
       crossSearch: searchInputs.crossSearch,
       datapackEntries: searchInputs.datapackEntries,
       resourcepackAssetFind: searchInputs.resourcepackAssetFind,

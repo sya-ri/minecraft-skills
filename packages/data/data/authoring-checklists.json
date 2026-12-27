@@ -53,32 +53,39 @@
         },
         {
           "id": "verify-commands-and-paths",
-          "reason": "Commands and vanilla data paths can be checked against extracted official server data.",
+          "reason": "Official server data can verify command paths, vanilla files and registry entries for the target version.",
           "tools": {
             "cli": [
               "datapack commands",
               "datapack compare-commands",
+              "minecraft registry-entries",
+              "minecraft compare-registry-entries",
               "datapack vanilla-paths",
               "datapack compare-vanilla-paths"
             ],
             "mcp": [
               "search_commands",
               "compare_commands",
+              "search_registry_entries",
+              "compare_registry_entries",
               "search_vanilla_paths",
               "compare_vanilla_paths"
             ],
             "packageApis": [
               "searchCommands",
               "compareCommands",
+              "searchRegistryEntries",
+              "compareRegistryEntries",
               "searchVanillaPaths",
               "compareVanillaPaths"
             ]
           },
           "evidence": [
             "Command literals, arguments, or parsers used in output were searched for the target version.",
+            "For registry IDs, check the exact registry and its coverage in each version before reporting additions, removals or protocol ID changes.",
             "Vanilla data paths referenced by output were searched for the target version."
           ],
-          "failureMode": "If a command or path is not found, describe it as unverified instead of presenting it as a version fact."
+          "failureMode": "Report missing command or path evidence as unverified. An unindexed registry cannot establish that an entry is absent."
         },
         {
           "id": "inspect-json-shapes-when-needed",
@@ -629,24 +636,9 @@
           "id": "verify-modelengine-runtime-binding",
           "reason": "When the Paper task integrates Model Engine, its API generations, case-sensitive asset identifiers, carrier publication order, animation ownership, and reload cleanup cannot be proven from Paper-only indexes or a fake adapter; otherwise this task-specific step does not apply.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper recipe",
-              "plugin paper scenario",
-              "plugin paper diagnostic"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_authoring_recipe",
-              "get_authoring_scenario",
-              "get_authoring_diagnostic"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getAuthoringRecipe",
-              "getAuthoringScenario",
-              "getAuthoringDiagnostic"
-            ]
+            "cli": ["plugin paper recipe", "plugin paper scenario", "plugin paper diagnostic"],
+            "mcp": ["get_authoring_recipe", "get_authoring_scenario", "get_authoring_diagnostic"],
+            "packageApis": ["getAuthoringRecipe", "getAuthoringScenario", "getAuthoringDiagnostic"]
           },
           "evidence": [
             "For a Model Engine integration, the exact Paper and Model Engine artifacts, supported version pair, and version-matched external API or source evidence are recorded.",

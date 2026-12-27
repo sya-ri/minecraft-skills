@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": "minecraft-skills authoring context, guardrails, claim policies, and evidence bundles",
+  "generatedFrom": "minecraft-skills guardrails, claim policies, and evidence bundles",
   "requirements": [
     {
       "id": "global-version-and-evidence",
@@ -13,7 +13,8 @@
       ],
       "includeWhenRelevant": [
         "source or evidence links when explaining provenance",
-        "warnings from authoring context or preflight",
+        "preflight warnings and the specific source or lookup that could not verify a claim",
+        "the missing download or clarification that would close an evidence gap",
         "claim policy wording when a fact surface has important non-guarantees"
       ],
       "mustNotInclude": [
@@ -35,7 +36,8 @@
       ],
       "includeWhenRelevant": [
         "vanilla path evidence for referenced vanilla data paths",
-        "migration comparison evidence for changed command paths or vanilla data paths",
+        "added and removed command paths or vanilla data paths when comparing versions",
+        "any remaining permission, execution context or gameplay checks for commands",
         "download instruction when a required datapack schema surface is missing locally"
       ],
       "mustNotInclude": [

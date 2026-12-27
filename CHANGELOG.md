@@ -16,10 +16,20 @@ All notable changes to this project are documented here.
 - **Breaking change** — Removed task-based tool suggestions from the catalog, CLI and MCP.
   [Call the operation directly](docs/USAGE.md#choose-an-operation) for validation, migration
   or compatibility. Search matches indexed fields without guessing intent.
+- **Breaking change** — Removed intent lookup tables and response templates. Pick a scenario
+  directly and use its evidence requirements to decide what to report.
+  Use `validate_pack_files` for individual data pack JSON files, `get_pack_file_schema` for
+  path details, `search_catalog` with `kind: "community-dataset"` for dataset search and
+  `get_evidence_bundle` for domain-specific sources.
+- **Breaking change** — Specify the pack domain for format lookups and ambiguous
+  `pack.mcmeta` paths. Grouped CLI commands reject entries from a different domain.
+- Authoring contexts, preflights, plans and pack migration plans use `schemaVersion: 2`.
+  Contexts return summaries. Fetch full entries by ID or use a scenario plan for details.
 - The catalog, CLI and MCP share search filters and limits. Search commands reject unknown
   and repeated options. A domain flag cannot override the CLI command group.
 - The skill linter checks local Markdown paths next to Unicode punctuation and matches whole
-  CLI command names.
+  CLI command names. It recognizes registered MCP tools while allowing CLI arguments and paths.
+- Chat and general log messages no longer count as evidence of installed mods or loader versions.
 - Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
   Pack syntax errors omit parser excerpts that could contain file contents.
 - The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer

@@ -48,6 +48,8 @@ The `skill` check resolves Markdown links relative to each document and bare `re
 paths from the skill root. Unicode filenames and punctuation are supported. For paths containing
 spaces, use an inline code span or a link such as `[Guide](<references/First steps.md>)`.
 CLI examples are checked against registered commands. Arguments may use any language.
+The CLI-only check uses the MCP tool names bundled at build time. A path such as
+`./get_version` is a valid CLI argument, while `get_version` on its own names an MCP tool.
 
 The scanner limits total pack text to 16 MiB and refuses unsafe links or special files.
 For a larger project, select a smaller pack or inspect individual files with

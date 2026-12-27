@@ -196,8 +196,6 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
             'if (!readDataText("authoring-diagnostics.json").includes("paper-api-member-unverified")) throw new Error("missing authoring diagnostics");',
             'if (!readDataText("claim-policies.json").includes("paper-type-or-member-exists")) throw new Error("missing claim policies");',
             'if (!readDataText("output-requirements.json").includes("paper-plugin-output-safety")) throw new Error("missing output requirements");',
-            'if (!readDataText("response-patterns.json").includes("paper-api-answer")) throw new Error("missing response patterns");',
-            'if (!readDataText("intent-lookups.json").includes("verify-paper-type-or-member")) throw new Error("missing intent lookups");',
           ].join(" "),
         ],
         consumerDir,
@@ -210,7 +208,7 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
           "--input-type=module",
           "--eval",
           [
-            'import { cleanCachedData, explainPackPath, fetchData, findDatapackEntries, findResourcepackAssets, getAuthoringChecklist, getAuthoringContext, getAuthoringDiagnostic, getAuthoringGuardrail, getAuthoringPlan, getAuthoringPreflight, getAuthoringRecipe, getAuthoringScenario, getClaimPolicy, getCoverageSummary, getDataManifest, getDatapackSchemaSurface, getEvidenceBundle, getFactSurface, getIntentLookup, getOutputRequirement, getPaperApiSurface, getPaperPluginData, getResourcepackModelSummary, getResponsePattern, getSupportMatrix, hasBundledDataFile, listAuthoringChecklists, listAuthoringDiagnostics, listAuthoringGuardrails, listAuthoringRecipes, listAuthoringScenarios, listClaimPolicies, listFactSurfaces, listIntentLookups, listOutputRequirements, listResponsePatterns, listVersionSupport, searchAll, searchAuthoringScenarios, validatePaperPluginArchiveMetadata } from "@minecraft-skills/catalog";',
+            'import { cleanCachedData, fetchData, findDatapackEntries, findResourcepackAssets, getAuthoringChecklist, getAuthoringContext, getAuthoringDiagnostic, getAuthoringGuardrail, getAuthoringPlan, getAuthoringPreflight, getAuthoringRecipe, getAuthoringScenario, getClaimPolicy, getCoverageSummary, getDataManifest, getDatapackSchemaSurface, getEvidenceBundle, getFactSurface, getOutputRequirement, getPaperApiSurface, getPaperPluginData, getResourcepackModelSummary, getSupportMatrix, hasBundledDataFile, listAuthoringChecklists, listAuthoringDiagnostics, listAuthoringGuardrails, listAuthoringRecipes, listAuthoringScenarios, listClaimPolicies, listFactSurfaces, listOutputRequirements, listVersionSupport, searchAll, searchAuthoringScenarios, validatePaperPluginArchiveMetadata } from "@minecraft-skills/catalog";',
             'import { readFileSync } from "node:fs";',
             'import { join } from "node:path";',
             `const sourceDataRoot = ${JSON.stringify(sourceDataRoot)};`,
@@ -267,13 +265,11 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
             'if (!listAuthoringDiagnostics({ domain: "paper-plugin" }).some((diagnostic) => diagnostic.id === "paper-api-member-unverified") || !getAuthoringDiagnostic("paper-api-member-unverified").tools.packageApis.includes("searchPaperMembers")) throw new Error("bad authoring diagnostics");',
             'if (!listClaimPolicies({ domain: "paper-plugin" }).some((policy) => policy.id === "paper-type-or-member-exists") || !getClaimPolicy("command-syntax-exists").allowedWording.some((wording) => wording.includes("parser shape"))) throw new Error("bad claim policies");',
             'if (!listOutputRequirements({ domain: "paper-plugin" }).some((requirement) => requirement.id === "paper-plugin-output-safety") || !getOutputRequirement("paper-plugin-output-safety").mustNotInclude.some((rule) => rule.includes("unverified event class names"))) throw new Error("bad output requirements");',
-            'if (!listResponsePatterns({ domain: "paper-plugin" }).some((pattern) => pattern.id === "paper-api-answer") || !getResponsePattern("paper-api-answer").gapStatements.some((statement) => statement.includes("name presence"))) throw new Error("bad response patterns");',
-            'if (!context.recipes.some((recipe) => recipe.id === "paper-event-listener") || !context.scenarios.some((scenario) => scenario.id === "paper-event-listener-review") || !context.guardrails.some((guardrail) => guardrail.id === "paper-api-surface-limits") || !context.diagnostics.some((diagnostic) => diagnostic.id === "paper-api-member-unverified") || !context.claimPolicies.some((policy) => policy.id === "paper-type-or-member-exists") || !context.outputRequirements.some((requirement) => requirement.id === "paper-plugin-output-safety") || !context.responsePatterns.some((pattern) => pattern.id === "paper-api-answer") || !context.intentLookups.some((intent) => intent.id === "verify-paper-type-or-member") || !context.evidence.links.some((link) => link.id === "paper-javadocs")) throw new Error("bad authoring context");',
+            'if (!context.recipes.some((recipe) => recipe.id === "paper-event-listener") || !context.scenarios.some((scenario) => scenario.id === "paper-event-listener-review") || !context.guardrails.some((guardrail) => guardrail.id === "paper-api-surface-limits") || !context.diagnostics.some((diagnostic) => diagnostic.id === "paper-api-member-unverified") || !context.claimPolicies.some((policy) => policy.id === "paper-type-or-member-exists") || !context.outputRequirements.some((requirement) => requirement.id === "paper-plugin-output-safety") || context.recipes.some((recipe) => "steps" in recipe) || !context.evidence.links.some((link) => link.id === "paper-javadocs")) throw new Error("bad authoring context");',
             'if (plan.scenario.id !== "paper-event-listener-review" || !plan.recipes.some((recipe) => recipe.id === "paper-event-listener") || !plan.diagnostics.some((diagnostic) => diagnostic.id === "paper-event-candidate-unverified") || plan.preflight?.resolvedVersion !== "1.21.11" || !plan.evidence?.links.some((link) => link.id === "paper-javadocs")) throw new Error("bad authoring plan");',
             'if (!preflight.warnings.some((warning) => warning.includes("Paper is not marked supported for 26.1"))) throw new Error("bad authoring preflight");',
             'if (!evidence.links.some((link) => link.id === "paper-javadocs") || evidence.sourcePolicy.minecraftWikiTextRedistribution !== "forbidden") throw new Error("bad evidence bundle");',
             'if (!listVersionSupport({ domain: "paper-plugin" }).some((entry) => entry.version === "1.21.11" && entry.paper.supported)) throw new Error("bad version support");',
-            'if (!listIntentLookups({ domain: "paper-plugin" }).some((intent) => intent.id === "discover-paper-event-candidates") || !getIntentLookup("verify-paper-type-or-member").lookups[0].tools.mcp.includes("search_paper_members")) throw new Error("bad intent lookups");',
             'if (!factSurface.nonGuarantees.includes("not a normative schema") || listFactSurfaces({ domain: "paper-plugin" }).length < 4) throw new Error("bad fact surfaces");',
             'if (getDatapackSchemaSurface("java", "1.13").coverage !== "vanilla-observed-datapack-json-shape") throw new Error("missing old datapack schema surface");',
             'if (getPaperApiSurface("1.20.5").coverage !== "javadocs-search-index") throw new Error("missing old Paper API surface");',
@@ -350,9 +346,6 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
         consumerDir,
       ),
     );
-    if (!commands.at(-1)?.stdout.includes("verify-paper-type-or-member")) {
-      throw new Error("minecraft-skills authoring-context did not include intent lookups");
-    }
     if (!commands.at(-1)?.stdout.includes("paper-event-listener")) {
       throw new Error("minecraft-skills authoring-context did not include authoring recipes");
     }
@@ -361,9 +354,6 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
     }
     if (!commands.at(-1)?.stdout.includes("paper-plugin-output-safety")) {
       throw new Error("minecraft-skills authoring-context did not include output requirements");
-    }
-    if (!commands.at(-1)?.stdout.includes("paper-api-answer")) {
-      throw new Error("minecraft-skills authoring-context did not include response patterns");
     }
     if (!commands.at(-1)?.stdout.includes("paper-api-member-unverified")) {
       throw new Error("minecraft-skills authoring-context did not include diagnostics");
@@ -510,26 +500,6 @@ export function runPackageSmoke(options: { root: string; keepTemp?: boolean }): 
     );
     if (!commands.at(-1)?.stdout.includes("unverified event class names")) {
       throw new Error("minecraft-skills output-requirement did not include Paper output safety");
-    }
-    commands.push(
-      runCommand(
-        "pnpm",
-        ["exec", "minecraft-skills", "plugin", "paper", "response-pattern", "paper-api-answer"],
-        consumerDir,
-      ),
-    );
-    if (!commands.at(-1)?.stdout.includes("name presence, not behavior")) {
-      throw new Error("minecraft-skills response-pattern did not include Paper API answer pattern");
-    }
-    commands.push(
-      runCommand(
-        "pnpm",
-        ["exec", "minecraft-skills", "plugin", "paper", "intent", "verify-paper-type-or-member"],
-        consumerDir,
-      ),
-    );
-    if (!commands.at(-1)?.stdout.includes("search_paper_members")) {
-      throw new Error("minecraft-skills intent-lookup did not include Paper member lookup");
     }
     commands.push(
       runCommand(

@@ -169,10 +169,6 @@ minecraft-skills plugin paper claim-policies
 minecraft-skills plugin paper claim-policy paper-type-or-member-exists
 minecraft-skills plugin paper output-requirements
 minecraft-skills plugin paper output-requirement paper-plugin-output-safety
-minecraft-skills plugin paper response-patterns
-minecraft-skills plugin paper response-pattern paper-api-answer
-minecraft-skills plugin paper intents
-minecraft-skills plugin paper intent verify-paper-type-or-member
 minecraft-skills plugin paper checklist
 minecraft-skills datapack checklists
 minecraft-skills plugin paper fact-surfaces
@@ -184,13 +180,13 @@ minecraft-skills data manifest
 minecraft-skills data fetch paper-api-surface --version 26.2
 minecraft-skills minecraft list
 minecraft-skills minecraft search-all items/bundle.json --domain resourcepack --version 26.2
+minecraft-skills resourcepack file-schema 26.2 assets/example/items/widget.json
 minecraft-skills resourcepack migration-plan 1.21.11 26.2
 minecraft-skills minecraft analyze-log ./logs/latest.log --max-mixin-failures 50
 minecraft-skills minecraft inspect-java-targets ./plugins/example.jar --java 21
 
 minecraft-skills minecraft jars inventory ./plugins
 minecraft-skills minecraft jars diff ./before ./after
-minecraft-skills minecraft explain-path 26.2 assets/example/items/widget.json --domain resourcepack
 minecraft-skills minecraft analyze-performance ./performance-samples.json
 minecraft-skills minecraft pack-formats
 minecraft-skills minecraft pack-format 26.2 datapack
@@ -270,10 +266,15 @@ minecraft-skills player-profile lookup-name jeb_
 minecraft-skills player-profile textures 853c80ef-3c37-49fd-aa49-938b674adae6
 ```
 
-Run the validator for the files you have, such as `plugin paper validate-jar` for a built plugin.
-Use `minecraft search-all` for indexed terms such as a path or API name. Select a pack's
-`migration-plan` command with the source and destination versions, or `modrinth compatibility`
-with the project IDs and optional version and loader filters.
+Run the validator for the files you have, such as `plugin paper validate-jar` for a built plugin
+or `datapack validate-files 26.2 data/example/tags/item/widgets.json` for one JSON file.
+Use `minecraft search-all` for indexed terms such as a path or API name. For Modrinth projects,
+pass the project IDs and optional version and loader filters to `modrinth compatibility`.
+
+For `minecraft pack-format [version] <domain>`, specify `datapack` or `resourcepack` once,
+either as the final argument or with `--domain`. Omitting the version selects `latest`.
+For either pack type, `migration-plan <from> <to> [path...]` returns version, path and schema
+changes and classifies the supplied paths. The result uses `schemaVersion: 2`.
 
 `plugin paper members` is read-only unless `--fetch-missing` is explicitly supplied. This flag
 downloads only a missing exact-version surface into the local cache, checks manifest size and
@@ -565,7 +566,7 @@ thread-safety, or compatibility guarantee.
 bounded readiness, full-frame and runtime-bounds crop evidence, explicit compare versus
 baseline-update modes, and manifest reconciliation across selected or resumed cases. The records
 use the existing `resourcepack` client-asset authoring domain. Search the matching scenario,
-guardrail, diagnostic, intent, claim policy, and output requirement by kind for the complete
+guardrail, diagnostic, claim policy, and output requirement by kind for the complete
 contract. The records distinguish non-render assertions, virtual-framebuffer client runs, and
 interactive clients; concrete test APIs still require current official Fabric documentation and
 target-version API or mappings.
@@ -644,34 +645,24 @@ files.
 `minecraft support-matrix` shows the latest bundled aliases and which generated surfaces are bundled or
 downloadable. `data manifest`, `data cache-dir`, `data cache-list`, `data cache-clean`, and
 `data fetch` manage SHA-256 verified heavyweight data in the local OS cache.
-`datapack context [version]`, `resourcepack context [version]`, or `plugin paper context [version]` returns preflight, recipes, scenarios, guardrails,
-diagnostics, intent lookup records, and evidence in one payload for starting an authoring task.
-`datapack recipes`, `resourcepack recipes`, or `plugin paper recipes` lists ordered workflows for common authoring tasks.
-`plugin paper search-scenarios <query>` matches scenario, recipe and intent fields. Choose a
-matching scenario ID to request a plan.
-`datapack scenarios`, `resourcepack scenarios`, or `plugin paper scenarios` lists realistic task shapes and required lookup IDs for evaluation.
-`datapack plan <scenario-id> [version]`, `resourcepack plan <scenario-id> [version]`, or `plugin paper plan <scenario-id> [version]` resolves one scenario into the exact recipes, intent
-lookups, diagnostics, claim policies, fact surfaces, response patterns, and optional evidence to use.
-`datapack guardrails`, `resourcepack guardrails`, or `plugin paper guardrails` lists output rules and required evidence that prevent unsupported claims.
-`datapack diagnostics`, `resourcepack diagnostics`, or `plugin paper diagnostics` lists pass/fail checks to run before returning generated files, code, or
-source-backed answers.
-`datapack claim-policies`, `resourcepack claim-policies`, or `plugin paper claim-policies` maps claim types to required evidence plus allowed and disallowed wording.
-`datapack output-requirements`, `resourcepack output-requirements`, or `plugin paper output-requirements` lists final-answer and generated-file checks for one authoring
-domain.
-`datapack response-patterns`, `resourcepack response-patterns`, or `plugin paper response-patterns` lists source-backed answer shapes for verified facts, missing evidence, and
-safe gap wording.
-`datapack preflight [version]`, `resourcepack preflight [version]`, or `plugin paper preflight [version]` returns resolved version coverage, the domain checklist,
-fact surfaces, relevant downloadable data, and warnings. `datapack checklist`, `resourcepack checklist`, or `plugin paper checklist` returns
-only the pre-generation checks an AI agent should perform before writing files or code.
-`datapack fact-surfaces`, `resourcepack fact-surfaces`, or `plugin paper fact-surfaces` explains what each machine-verifiable data surface can and cannot prove.
-`minecraft support` lists per-version coverage and surface availability for choosing a target version.
-`datapack evidence [version]`, `resourcepack evidence [version]`, or `plugin paper evidence [version]` returns source policy, source URLs, relevant data files, and
-warnings for provenance-aware answers. `source report [domain] [version]` returns source tiers,
-prohibited automation, structured community datasets, and optional domain/version provenance.
-`source datasets` lists recommended structured community datasets such as PrismarineJS and
-misode/mcmeta.
-`datapack intents`, `resourcepack intents`, or `plugin paper intents` maps authoring intents to the exact CLI commands and evidence surfaces
-an agent should inspect before answering.
+
+Prefix [shared authoring commands](../../docs/USAGE.md#shared-authoring-commands) with
+`datapack`, `resourcepack`, or `plugin paper`. A record ID must apply to the chosen group.
+Use the singular command for details, such as `plugin paper scenario paper-event-listener-review`.
+Use `search-scenarios <query>` to find IDs by scenario or recipe fields.
+
+Three authoring results use `schemaVersion: 2`.
+
+- `preflight [version]` reports resolved coverage, checklist steps, fact surfaces, downloads
+  and warnings. Use `checklist` for the full steps and their tool references.
+- `context [version]` includes preflight, evidence and an index of recipes, scenarios,
+  guardrails, diagnostics and output requirements as `{id, title}`. Claim policies use `{id, claim}`.
+- `plan <scenario-id> [version]` returns the scenario's full recipes, diagnostics, claim
+  policies and fact surfaces. Supplying a version adds preflight and evidence.
+
+Use `evidence [version]` for a domain's source URLs, files and warnings. For project-wide
+source rules use `source policy`. Search structured datasets with
+`source search PrismarineJS --kind community-dataset`.
 
 `datapack vanilla-json status|fetch|files|get|search|clean` manages and searches exact vanilla
 `data/**/*.json` files from the cached official Mojang server jar. `search` matches parsed JSON keys

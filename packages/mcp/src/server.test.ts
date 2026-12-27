@@ -199,6 +199,8 @@ describe("MCP server input and evaluation surface", () => {
       ["search_fabric_api_types", { gameVersion: "invalid/path" }],
       ["search_paper_members", { kind: "invalid" }],
       ["latest_version", { edition: "invalid" }],
+      ["get_pack_format", { version: "1.21" }],
+      ["get_pack_format", { version: "1.21", domain: "paper-plugin" }],
       ["validate_paper_plugin_jar", { archiveEntries: [] }],
       ["get_pack_migration_plan", { domain: "datapack", task: "migrate from 1.21 to 26.2" }],
       ["resolve_modrinth_compatibility", { query: "compare sodium and iris" }],
@@ -255,6 +257,7 @@ describe("MCP server input and evaluation surface", () => {
     ).not.toBe(true);
     expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith("search_paper_members", filters);
     for (const [name, request] of [
+      ["get_pack_format", { domain: "resourcepack", version: "1.21" }],
       [
         "validate_paper_plugin_jar",
         { pluginYml: "name: Demo", archiveEntries: [], archiveEntriesComplete: false },

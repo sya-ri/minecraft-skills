@@ -198,6 +198,30 @@ describe("distributed skill guidance", () => {
     expect(diagnostics.every((d) => d.code === "skill.cli-only")).toBe(true);
   });
 
+  it("checks registered tools regardless of their verb and ignores paths and CLI arguments", () => {
+    const markdown =
+      base.markdown +
+      [
+        "`resolve_modrinth_compatibility`",
+        "Use `fetch_data` and `latest_version`.",
+        "`minecraft-skills datapack validate-project 1.21 ./get_data`",
+        "`minecraft-skills datapack validate-project 1.21 ./get_version`",
+        "$ minecraft-skills datapack validate-project 1.21 get_version",
+        "`get_data`, `./get_version`, `get_version.json` and `demo:get_version`.",
+        "`minecraft-skills domain show datapack` or `lookup_java_player_profile`",
+        "`run_rcon_command`",
+        "`record_tool_evaluation`",
+        "minecraft-skills supports MCP:",
+        "```sh",
+        "minecraft-skills datapack validate-project 1.21 get_version",
+        "```",
+      ].join("\n");
+    const diagnostics = lintSkill({ ...base, markdown, cliCommands });
+    expect(diagnostics.map(({ code, line }) => [code, line])).toEqual(
+      [5, 6, 11, 12, 13, 14].map((line) => ["skill.cli-only", line]),
+    );
+  });
+
   it("checks explicit CLI examples, including groups with an internal flat alias", () => {
     const markdown =
       base.markdown +

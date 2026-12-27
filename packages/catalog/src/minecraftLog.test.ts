@@ -425,6 +425,25 @@ describe("Minecraft log analysis", () => {
     expect(result.crashReport).toBeNull();
   });
 
+  it("keeps chat as events without treating quoted diagnostics or prose as runtime evidence", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:01:01] [Server thread/INFO]: <Alex> Thanks for mod support",
+        "[12:01:02] [Server thread/INFO]: <Alex> Fabric Loader is helpful",
+        "[12:01:03] [Render thread/INFO]: [CHAT] <Alex> Mixin apply for mod fake failed",
+        "[12:01:04] [main/INFO] [CHAT]: Fabric Loader 203.0.113.42 fake.jar",
+        "Fabric Loader is helpful",
+        "A guide for mod support provided by 'Alex' mentions Fabric Loader 0.18.1",
+      ].join("\n"),
+    });
+
+    expect(result.events).toHaveLength(4);
+    expect(result.events[3]?.message).toBe("Fabric Loader [IP_REDACTED] fake.jar");
+    expect(result.platforms).toEqual([]);
+    expect(result.components).toEqual([]);
+    expect(result.artifacts).toEqual([]);
+  });
+
   it("extracts only explicitly named mod and plugin components", () => {
     const result = analyzeMinecraftLog({
       text: [
@@ -432,12 +451,13 @@ describe("Minecraft log analysis", () => {
         "at hiddenpackage.internal.Component.run(Component.java:1)",
         "Could not execute entrypoint stage 'client' due to errors, provided by 'emotecraft'!",
         "Mixin apply for mod examplemod failed",
-        "Error occurred while enabling ExamplePlugin v1.2.3",
+        "[12:01:05] [Server thread/ERROR]: Error occurred while enabling ExamplePlugin v1.2.3",
+        "Caused by: java.lang.RuntimeException: Could not execute entrypoint stage 'client' due to errors, provided by 'emotecraft'!",
       ].join("\n"),
     });
 
     expect(result.components).toEqual([
-      { id: "emotecraft", kind: "mod", firstLine: 3, occurrences: 1 },
+      { id: "emotecraft", kind: "mod", firstLine: 3, occurrences: 2 },
       { id: "examplemod", kind: "mod", firstLine: 4, occurrences: 1 },
       { id: "ExamplePlugin", kind: "plugin", firstLine: 5, occurrences: 1 },
     ]);
@@ -457,6 +477,9 @@ describe("Minecraft log analysis", () => {
       ].join("\n"),
     });
 
+    expect(result.components).toEqual([
+      { id: "example", kind: "mod", firstLine: 5, occurrences: 2 },
+    ]);
     expect(result.mixinFailureTotal).toBe(5);
     expect(result.retainedMixinFailureCount).toBe(5);
     expect(result.omittedMixinFailureCount).toBe(0);

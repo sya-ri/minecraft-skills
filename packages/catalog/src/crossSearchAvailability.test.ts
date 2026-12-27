@@ -53,7 +53,6 @@ it("reads each scenario dependency once and refreshes the manifest between suppo
   const result = catalog.searchAuthoringScenarios({ query: "inventory GUI shift-click drag" });
   expect(result.results[0]?.scenario.id).toBe("paper-inventory-gui-interaction-review");
   expect(state.reads.get("authoring-recipes.json")).toBe(1);
-  expect(state.reads.get("intent-lookups.json")).toBe(1);
   catalog.listVersionSupport();
   catalog.listVersionSupport();
   expect(state.manifestReads).toBe(2);

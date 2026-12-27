@@ -31,6 +31,8 @@ Node.js 22.12 or newer is required.
 ## Search inputs
 
 Use `searchAll`, `searchCatalog` or `searchAuthoringScenarios` to match indexed fields.
+Use `kind: "community-dataset"` to narrow `searchCatalog` to community sources.
+See `searchInputJsonSchemas.catalog` for the accepted `kind` values.
 Call validators directly, for example `validatePaperPluginJar({ archive })` for JAR bytes.
 For migrations, call `getPackMigrationPlan` with `domain`, `from` and `to`. For Modrinth compatibility,
 pass `projects` and any `gameVersion` or `loader` constraints to `resolveModrinthCompatibility`.
@@ -43,12 +45,30 @@ enum values and wrong types are rejected before the search.
 | Schema keys | Accepted limit |
 | --- | --- |
 | `authoringScenarios` | 1–100 |
-| `catalog`, `communityDatasets`, `crossSearch` | 1–200 |
+| `catalog`, `crossSearch` | 1–200 |
 | `datapackEntries`, `resourcepackAssetFind`, `paperTypes`, `paperMembers`, `registryEntries`, `commands`, `resourcepackModels` | 1–500 |
 | `resourcepackAssets` | Numeric slice limit for the asset path index. |
 
 The runtime `paperMembersWithData` schema also accepts the explicit recovery flag. Version
 resolution, source coverage, cache rules and file safety checks still apply.
+
+## Authoring and pack lookups
+
+Call `getAuthoringRecipe(id)` for a single procedure. `getAuthoringPlan({ scenario, version })`
+returns the scenario's recipes, diagnostics, claim policies and fact surfaces. It includes
+`preflight` and `evidence` only when you supply `version`.
+
+`getAuthoringContext` includes preflight, evidence and a domain index of `{ id, title }` entries
+(`{ id, claim }` for claim policies). `getAuthoringPreflight` reports version coverage, downloads
+and warnings with a compact checklist. Use `getAuthoringChecklist` for each step's tools or
+`getSupportMatrix` for the full support table.
+
+Authoring plans, contexts, preflight results and pack migration plans use `schemaVersion: 2`.
+Use the format, path and schema changes in a migration plan to choose the checks for your files.
+
+`getPackFormat` requires a third argument of `"datapack"` or `"resourcepack"`. Pass the same
+`domain` to `classifyPackFiles` and `getPackFileSchema` when the path alone is ambiguous, such
+as a root `pack.mcmeta`. Use `validatePackFilesContent` with `domain` and `files` to check contents.
 
 ## Java target inspection
 
@@ -89,13 +109,13 @@ import { readFile } from "node:fs/promises";
 import {
   analyzeMinecraftLog,
   analyzeMinecraftPerformance,
+  classifyPackFiles,
   compareCommands,
   compareDatapackSchema,
   comparePaperApi,
   comparePaperApiSurface,
   compareRegistryEntries,
   compareVanillaPaths,
-  explainPackPath,
   fetchData,
   fetchMinecraftAssetFile,
   fetchMinecraftAssetsIndex,
@@ -116,10 +136,10 @@ import {
   getEvidenceBundle,
   getFactSurface,
   getFabricToolchainCompatibility,
-  getIntentLookup,
   getJavaReportsSummary,
   getModrinthResource,
   getMinecraftAssetsStatus,
+  getPackFileSchema,
   getPackFormat,
   getPackMigrationPlan,
   getOutputRequirement,
@@ -131,10 +151,9 @@ import {
   paperPluginJarValidationLimits,
   getVerifiedJavaPlayerTextures,
   getResourcepackModelSummary,
-  getResponsePattern,
   resolveVelocityToolchain,
   getSkillPayload,
-  getSourceReport,
+  getSourcePolicy,
   getSupportMatrix,
   getVersionDetail,
   inspectBlockbenchProject,
@@ -151,16 +170,15 @@ import {
   listVersionSupport,
   lookupJavaPlayerProfileByName,
   listFactSurfaces,
-  listIntentLookups,
   listModrinthProjectVersions,
   listOutputRequirements,
-  listResponsePatterns,
   findVersionsByPackFormat,
   downloadJavaPlayerTexture,
   inspectJavaPlayerTextureBytes,
   resolveModrinthCompatibility,
   searchAuthoringScenarios,
   searchAll,
+  searchCatalog,
   searchCommands,
   searchDatapackSchema,
   searchFabricApiMembers,
@@ -176,6 +194,7 @@ import {
   searchVanillaPaths,
   inspectResourcepackPngAlphaBounds,
   validateDatapackProject,
+  validatePackFilesContent,
   validateFabricMod,
   validateFabricModJar,
   validateResourcepackProject,
@@ -434,12 +453,8 @@ const claimPolicies = listClaimPolicies({ domain: "paper-plugin" });
 const memberClaimPolicy = getClaimPolicy("paper-type-or-member-exists");
 const outputRequirements = listOutputRequirements({ domain: "paper-plugin" });
 const paperOutputRequirement = getOutputRequirement("paper-plugin-output-safety");
-const responsePatterns = listResponsePatterns({ domain: "paper-plugin" });
-const paperApiAnswer = getResponsePattern("paper-api-answer");
 const factSurfaces = listFactSurfaces({ domain: "paper-plugin" });
 const apiSurfacePolicy = getFactSurface("paper-api-surface");
-const intentLookups = listIntentLookups({ domain: "paper-plugin" });
-const memberLookup = getIntentLookup("verify-paper-type-or-member");
 const coverage = getCoverageSummary();
 const support = getSupportMatrix();
 const versionSupport = listVersionSupport({ domain: "paper-plugin" });
@@ -539,10 +554,16 @@ const resourcepackAssets = findResourcepackAssets({
   query: "diamond sword",
   kind: "item-definition",
 });
-const pathExplanation = explainPackPath({
+const files = classifyPackFiles({ paths: ["pack.mcmeta"], domain: "resourcepack" });
+const fileSchema = getPackFileSchema({
   version: "26.2",
   path: "assets/example/items/widget.json",
   domain: "resourcepack",
+});
+const metadataCheck = validatePackFilesContent({
+  version: "26.2",
+  domain: "datapack",
+  files: [{ path: "pack.mcmeta", content: { pack: { pack_format: 107, description: "Example" } } }],
 });
 const migration = getPackMigrationPlan({
   domain: "resourcepack",
@@ -756,9 +777,10 @@ const velocityPluginMetadata = validateVelocityPluginArchiveMetadata({
   ],
   archiveEntriesComplete: true,
 });
-const sources = getSourceReport({ domain: "datapack", version: "26.2" });
+const sourcePolicy = getSourcePolicy();
 const sourceTiers = listSourceTiers();
-const communityDatasets = listCommunityDatasets();
+const datasets = listCommunityDatasets();
+const matches = searchCatalog({ kind: "community-dataset", query: "mcmeta", domain: "datapack" });
 ```
 
 When the bundled Paper surface reports Javadocs overview-tree coverage, a type-scoped
@@ -1024,8 +1046,7 @@ must be checked.
 Primary support starts at Java Edition 1.13 and includes Java data packs, Java resource packs, and
 Paper-first plugins. The package treats unknown fields as gaps instead of inferred facts.
 
-`getSourceReport({ domain, version })` returns source tiers, prohibited automation, structured
-community datasets, and optional domain/version provenance. Minecraft Wiki is human-only
-background; AI workflows should not fetch, crawl, summarize, or cite Wiki pages.
-`listSourceTiers()` and `listCommunityDatasets()` expose the source policy as smaller lookup
-surfaces for agents.
+`getSourcePolicy()` returns source priorities, usage limits and recommended community datasets.
+Use `listSourceTiers()` or `listCommunityDatasets()` for one list and
+`getEvidenceBundle({ domain, version })` for version-specific sources.
+Minecraft Wiki is human-only background. AI workflows should not fetch, crawl, summarize or cite Wiki pages.

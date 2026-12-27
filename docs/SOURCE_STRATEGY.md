@@ -16,8 +16,9 @@ navigation entries as agent-usable sources. `pnpm validate` enforces this.
 
 ## Source Tiers
 
-Use `minecraft-skills source report`, `minecraft-skills source tiers`, or MCP
-`get_source_report`/`list_source_tiers` to inspect the machine-readable form of this policy.
+Use `minecraft-skills source policy` and `minecraft-skills source tiers` or the MCP tools
+`get_source_policy` and `list_source_tiers` to inspect this policy. Use `get_evidence_bundle`
+for the sources and limitations of a specific domain and version.
 
 - `canonical-official`: Mojang version metadata and downloads served through Piston endpoints,
   official jars, generated reports, PaperMC API, Paper Javadocs, Fabric Meta version metadata, and
@@ -28,7 +29,7 @@ Use `minecraft-skills source report`, `minecraft-skills source tiers`, or MCP
 - `community-structured`: structured datasets that help fill search and migration workflows, but
   are not canonical by themselves.
 - `human-reviewed-guidance`: original project guidance, recipes, diagnostics, claim policies, and
-  response patterns.
+  output requirements.
 - `human-only-background`: material maintainers may read manually outside automated AI retrieval.
 
 ## Java Classfile Targets and Multi-Release JARs

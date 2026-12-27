@@ -13,37 +13,24 @@
         "the answer uses latest-version data without saying so"
       ],
       "requiredChecks": [
-        "resolve the target with authoring-context or preflight",
+        "resolve the target with preflight",
         "state the exact resolved version or latest-bundled-version assumption",
         "carry that version through every generated file, command, path, or API claim"
       ],
       "evidence": [
-        "resolvedVersion from authoring-context or preflight",
+        "resolvedVersion from preflight",
         "version detail for pack formats and domain coverage"
       ],
       "tools": {
         "cli": [
-          "datapack context",
-          "resourcepack context",
-          "plugin paper context",
           "datapack preflight",
           "resourcepack preflight",
           "plugin paper preflight",
           "minecraft show",
           "minecraft support"
         ],
-        "mcp": [
-          "get_authoring_context",
-          "get_authoring_preflight",
-          "get_version",
-          "list_version_support"
-        ],
-        "packageApis": [
-          "getAuthoringContext",
-          "getAuthoringPreflight",
-          "getVersionDetail",
-          "listVersionSupport"
-        ]
+        "mcp": ["get_authoring_preflight", "get_version", "list_version_support"],
+        "packageApis": ["getAuthoringPreflight", "getVersionDetail", "listVersionSupport"]
       },
       "failIf": [
         "version-sensitive output has no explicit resolved Minecraft Java version",
@@ -485,21 +472,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -554,21 +538,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrails"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "list_authoring_guardrails"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -688,21 +669,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -763,21 +741,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -834,21 +809,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -909,7 +881,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper events",
           "plugin paper types",
           "plugin paper members",
@@ -917,7 +888,6 @@
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_events",
           "search_paper_types",
           "search_paper_members",
@@ -925,7 +895,6 @@
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperEvents",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -994,7 +963,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
@@ -1002,7 +970,6 @@
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
@@ -1010,7 +977,6 @@
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1082,7 +1048,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper events",
           "plugin paper types",
           "plugin paper members",
@@ -1091,7 +1056,6 @@
           "plugin paper recipe"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_events",
           "search_paper_types",
           "search_paper_members",
@@ -1100,7 +1064,6 @@
           "get_authoring_recipe"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperEvents",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1170,21 +1133,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1248,21 +1208,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1328,21 +1285,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1483,7 +1437,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper events",
           "plugin paper types",
           "plugin paper members",
@@ -1491,7 +1444,6 @@
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_events",
           "search_paper_types",
           "search_paper_members",
@@ -1499,7 +1451,6 @@
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperEvents",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1564,24 +1515,9 @@
         "a final limitations statement whose wording matches the strongest completed test"
       ],
       "tools": {
-        "cli": [
-          "plugin paper context",
-          "plugin paper api",
-          "plugin paper guardrail",
-          "plugin paper output-requirements"
-        ],
-        "mcp": [
-          "get_authoring_context",
-          "get_paper_api_reference",
-          "get_authoring_guardrail",
-          "list_output_requirements"
-        ],
-        "packageApis": [
-          "getAuthoringContext",
-          "getPaperApiReference",
-          "getAuthoringGuardrail",
-          "listOutputRequirements"
-        ]
+        "cli": ["plugin paper api", "plugin paper guardrail", "plugin paper output-requirements"],
+        "mcp": ["get_paper_api_reference", "get_authoring_guardrail", "list_output_requirements"],
+        "packageApis": ["getPaperApiReference", "getAuthoringGuardrail", "listOutputRequirements"]
       },
       "failIf": [
         "a runtime or production claim is based only on compilation, static analysis, or a pure unit test",
@@ -1753,21 +1689,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1839,21 +1772,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper api",
           "plugin paper types",
           "plugin paper members",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_types",
           "search_paper_members",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperTypes",
           "searchPaperMembers",
@@ -1919,7 +1849,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper types",
           "plugin paper members",
           "plugin paper events",
@@ -1927,7 +1856,6 @@
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_types",
           "search_paper_members",
           "search_paper_events",
@@ -1935,7 +1863,6 @@
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperTypes",
           "searchPaperMembers",
           "searchPaperEvents",
@@ -2070,21 +1997,18 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper types",
           "plugin paper members",
           "plugin paper api",
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_types",
           "search_paper_members",
           "get_paper_api_reference",
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperTypes",
           "searchPaperMembers",
           "getPaperApiReference",
@@ -2146,24 +2070,9 @@
         "exact supported-artifact loaded-server plus paired target-client or captured-client results for attach, render, carrier suppression, required animations, movement, action fallback, reload or reimport, teleport, despawn, disable, and leak-free cleanup"
       ],
       "tools": {
-        "cli": [
-          "plugin paper context",
-          "plugin paper api",
-          "plugin paper recipe",
-          "plugin paper guardrail"
-        ],
-        "mcp": [
-          "get_authoring_context",
-          "get_paper_api_reference",
-          "get_authoring_recipe",
-          "get_authoring_guardrail"
-        ],
-        "packageApis": [
-          "getAuthoringContext",
-          "getPaperApiReference",
-          "getAuthoringRecipe",
-          "getAuthoringGuardrail"
-        ]
+        "cli": ["plugin paper api", "plugin paper recipe", "plugin paper guardrail"],
+        "mcp": ["get_paper_api_reference", "get_authoring_recipe", "get_authoring_guardrail"],
+        "packageApis": ["getPaperApiReference", "getAuthoringRecipe", "getAuthoringGuardrail"]
       },
       "failIf": [
         "the exact Model Engine plugin or integration artifact identity is absent or its API evidence belongs to another generation",
@@ -2219,7 +2128,6 @@
       "tools": {
         "cli": [
           "plugin paper recipe",
-          "plugin paper context",
           "plugin paper api",
           "plugin paper events",
           "plugin paper types",
@@ -2228,7 +2136,6 @@
         ],
         "mcp": [
           "get_authoring_recipe",
-          "get_authoring_context",
           "get_paper_api_reference",
           "search_paper_events",
           "search_paper_types",
@@ -2237,7 +2144,6 @@
         ],
         "packageApis": [
           "getAuthoringRecipe",
-          "getAuthoringContext",
           "getPaperApiReference",
           "searchPaperEvents",
           "searchPaperTypes",
@@ -2303,7 +2209,6 @@
       ],
       "tools": {
         "cli": [
-          "plugin paper context",
           "plugin paper events",
           "plugin paper types",
           "plugin paper members",
@@ -2311,7 +2216,6 @@
           "plugin paper guardrail"
         ],
         "mcp": [
-          "get_authoring_context",
           "search_paper_events",
           "search_paper_types",
           "search_paper_members",
@@ -2319,7 +2223,6 @@
           "get_authoring_guardrail"
         ],
         "packageApis": [
-          "getAuthoringContext",
           "searchPaperEvents",
           "searchPaperTypes",
           "searchPaperMembers",

@@ -124,11 +124,6 @@ describe("@minecraft-skills/data", () => {
     expect(scenarioIds).toContain("paper-death-respawn-handoff-review");
   });
 
-  it("loads bundled intent lookup JSON", () => {
-    const intents = readDataJson<{ intents: Array<{ id: string }> }>("intent-lookups.json");
-    expect(intents.intents.map((intent) => intent.id)).toContain("verify-paper-type-or-member");
-  });
-
   it("loads bundled authoring guardrail JSON", () => {
     const guardrails = readDataJson<{ guardrails: Array<{ id: string }> }>(
       "authoring-guardrails.json",
@@ -1260,11 +1255,9 @@ describe("@minecraft-skills/data", () => {
         domains: string[];
         requiredLookups: {
           recipes: string[];
-          intents: string[];
           diagnostics: string[];
           claimPolicies: string[];
           factSurfaces: string[];
-          responsePatterns: string[];
         };
         mustAvoid: string[];
       }>;
@@ -1274,7 +1267,6 @@ describe("@minecraft-skills/data", () => {
     );
     expect(scenario?.domains).toEqual(["resourcepack"]);
     expect(scenario?.requiredLookups.recipes).toEqual(["fabric-client-gametest-visual-evidence"]);
-    expect(scenario?.requiredLookups.intents).toEqual(["verify-fabric-client-visual-evidence"]);
     expect(scenario?.requiredLookups.diagnostics).toEqual([
       "fabric-client-gametest-visual-evidence-gap",
     ]);
@@ -1282,7 +1274,6 @@ describe("@minecraft-skills/data", () => {
       "fabric-client-visual-evidence-claim",
     ]);
     expect(scenario?.requiredLookups.factSurfaces).toEqual(["java-version-metadata"]);
-    expect(scenario?.requiredLookups.responsePatterns).toEqual(["verified-authoring-answer"]);
     expect(scenario?.mustAvoid.join("\n")).toContain("Paper or server GameTest");
 
     const guardrails = readDataJson<{
@@ -1304,17 +1295,6 @@ describe("@minecraft-skills/data", () => {
     expect(diagnostic?.domains).toEqual(["resourcepack"]);
     expect(diagnostic?.severity).toBe("error");
     expect(diagnostic?.failIf.join("\n")).toContain("virtual-framebuffer output");
-
-    const intents = readDataJson<{
-      intents: Array<{ id: string; domains: string[]; lookups: Array<{ purpose: string }> }>;
-    }>("intent-lookups.json");
-    const intent = intents.intents.find(
-      (entry) => entry.id === "verify-fabric-client-visual-evidence",
-    );
-    expect(intent?.domains).toEqual(["resourcepack"]);
-    expect(intent?.lookups.map((lookup) => lookup.purpose).join("\n")).toContain(
-      "final-report contract",
-    );
 
     const policies = readDataJson<{
       policies: Array<{ id: string; domains: string[]; disallowedWording: string[] }>;
@@ -1640,11 +1620,6 @@ describe("@minecraft-skills/data", () => {
     expect(requirements.requirements.map((requirement) => requirement.id)).toContain(
       "paper-plugin-output-safety",
     );
-  });
-
-  it("loads bundled response pattern JSON", () => {
-    const patterns = readDataJson<{ patterns: Array<{ id: string }> }>("response-patterns.json");
-    expect(patterns.patterns.map((pattern) => pattern.id)).toContain("paper-api-answer");
   });
 
   it("exposes a package data root", () => {

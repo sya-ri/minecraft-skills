@@ -1,4 +1,5 @@
 import {
+  type DataManifestEntry,
   getAuthoringChecklist,
   getAuthoringDiagnostic,
   getAuthoringGuardrail,
@@ -8,10 +9,8 @@ import {
   getDataManifest,
   getDatapackSchemaSurface,
   getFactSurface,
-  getIntentLookup,
   getOutputRequirement,
   getPaperApiSurface,
-  getResponsePattern,
   getSkillPayload,
   listAuthoringChecklists,
   listAuthoringDiagnostics,
@@ -20,9 +19,7 @@ import {
   listAuthoringScenarios,
   listClaimPolicies,
   listFactSurfaces,
-  listIntentLookups,
   listOutputRequirements,
-  listResponsePatterns,
   listSkills,
 } from "@minecraft-skills/catalog";
 
@@ -91,6 +88,19 @@ function makeSkillResources(skillName: string): SkillResource[] {
   ];
 }
 
+// Listing must never read a downloadable surface. Only advertise entries with a reader.
+function downloadableReader(entry: DataManifestEntry): (() => unknown) | undefined {
+  const { version } = entry;
+  if (!version) return undefined;
+  if (entry.kind === "datapack-schema-surface") {
+    return () => getDatapackSchemaSurface(entry.edition ?? "java", version);
+  }
+  if (entry.kind === "paper-api-surface") {
+    return () => getPaperApiSurface(version);
+  }
+  return undefined;
+}
+
 export function listMinecraftSkillsResources(): Resource[] {
   const skillResources = listSkills().flatMap((skill) =>
     makeSkillResources(skill.name).map(({ text, ...resource }) => ({
@@ -134,20 +144,10 @@ export function listMinecraftSkillsResources(): Resource[] {
     schemaVersion: 1,
     requirements: outputRequirements,
   };
-  const responsePatterns = listResponsePatterns();
-  const responsePatternIndex = {
-    schemaVersion: 1,
-    patterns: responsePatterns,
-  };
   const factSurfaces = listFactSurfaces();
   const factSurfaceIndex = {
     schemaVersion: 1,
     surfaces: factSurfaces,
-  };
-  const intentLookups = listIntentLookups();
-  const intentLookupIndex = {
-    schemaVersion: 1,
-    intents: intentLookups,
   };
   const dataResources: Resource[] = [
     {
@@ -264,22 +264,6 @@ export function listMinecraftSkillsResources(): Resource[] {
       size: textSize(JSON.stringify(requirement, null, 2)),
     })),
     {
-      uri: `${dataResourceBase}/response-patterns.json`,
-      name: "response-patterns.json",
-      title: "Minecraft Skills response patterns",
-      description: "Response patterns for source-backed Minecraft authoring answers.",
-      mimeType: "application/json",
-      size: textSize(JSON.stringify(responsePatternIndex, null, 2)),
-    },
-    ...responsePatterns.map((pattern) => ({
-      uri: `${dataResourceBase}/response-patterns/${pattern.id}.json`,
-      name: `response-patterns/${pattern.id}.json`,
-      title: pattern.title,
-      description: `Response pattern for ${pattern.title}.`,
-      mimeType: "application/json",
-      size: textSize(JSON.stringify(pattern, null, 2)),
-    })),
-    {
       uri: `${dataResourceBase}/fact-surfaces.json`,
       name: "fact-surfaces.json",
       title: "Minecraft Skills fact surfaces",
@@ -296,22 +280,6 @@ export function listMinecraftSkillsResources(): Resource[] {
       size: textSize(JSON.stringify(surface, null, 2)),
     })),
     {
-      uri: `${dataResourceBase}/intent-lookups.json`,
-      name: "intent-lookups.json",
-      title: "Minecraft Skills intent lookups",
-      description: "Intent-to-lookup routing entries for exact source-backed Minecraft authoring.",
-      mimeType: "application/json",
-      size: textSize(JSON.stringify(intentLookupIndex, null, 2)),
-    },
-    ...intentLookups.map((intent) => ({
-      uri: `${dataResourceBase}/intent-lookups/${intent.id}.json`,
-      name: `intent-lookups/${intent.id}.json`,
-      title: intent.title,
-      description: `Lookup routing for ${intent.title}.`,
-      mimeType: "application/json",
-      size: textSize(JSON.stringify(intent, null, 2)),
-    })),
-    {
       uri: `${dataResourceBase}/data-manifest.json`,
       name: "data-manifest.json",
       title: "Minecraft Skills data manifest",
@@ -319,14 +287,16 @@ export function listMinecraftSkillsResources(): Resource[] {
       mimeType: "application/json",
       size: textSize(JSON.stringify(manifest, null, 2)),
     },
-    ...manifest.downloadable.map((entry) => ({
-      uri: `${dataResourceBase}/${entry.path}`,
-      name: entry.path,
-      title: `${entry.kind} ${entry.version ?? ""}`.trim(),
-      description: `Downloadable ${entry.kind} data for ${entry.version ?? entry.path}.`,
-      mimeType: "application/json",
-      size: entry.size,
-    })),
+    ...manifest.downloadable
+      .filter((entry) => downloadableReader(entry) !== undefined)
+      .map((entry) => ({
+        uri: `${dataResourceBase}/${entry.path}`,
+        name: entry.path,
+        title: `${entry.kind} ${entry.version ?? ""}`.trim(),
+        description: `Downloadable ${entry.kind} data for ${entry.version ?? entry.path}.`,
+        mimeType: "application/json",
+        size: entry.size,
+      })),
   ];
   return [...skillResources, ...dataResources];
 }
@@ -458,25 +428,6 @@ export function readMinecraftSkillsResource(uri: string): { contents: ResourceCo
     };
   }
 
-  if (uri === `${dataResourceBase}/intent-lookups.json`) {
-    return {
-      contents: [
-        {
-          uri,
-          mimeType: "application/json",
-          text: JSON.stringify(
-            {
-              schemaVersion: 1,
-              intents: listIntentLookups(),
-            },
-            null,
-            2,
-          ),
-        },
-      ],
-    };
-  }
-
   if (uri === `${dataResourceBase}/claim-policies.json`) {
     return {
       contents: [
@@ -506,25 +457,6 @@ export function readMinecraftSkillsResource(uri: string): { contents: ResourceCo
             {
               schemaVersion: 1,
               requirements: listOutputRequirements(),
-            },
-            null,
-            2,
-          ),
-        },
-      ],
-    };
-  }
-
-  if (uri === `${dataResourceBase}/response-patterns.json`) {
-    return {
-      contents: [
-        {
-          uri,
-          mimeType: "application/json",
-          text: JSON.stringify(
-            {
-              schemaVersion: 1,
-              patterns: listResponsePatterns(),
             },
             null,
             2,
@@ -628,19 +560,6 @@ export function readMinecraftSkillsResource(uri: string): { contents: ResourceCo
         ],
       };
     }
-    const responsePatternPrefix = "response-patterns/";
-    if (path.startsWith(responsePatternPrefix) && path.endsWith(".json")) {
-      const id = path.slice(responsePatternPrefix.length, -".json".length);
-      return {
-        contents: [
-          {
-            uri,
-            mimeType: "application/json",
-            text: JSON.stringify(getResponsePattern(id), null, 2),
-          },
-        ],
-      };
-    }
     const factSurfacePrefix = "fact-surfaces/";
     if (path.startsWith(factSurfacePrefix) && path.endsWith(".json")) {
       const id = path.slice(factSurfacePrefix.length, -".json".length);
@@ -654,44 +573,11 @@ export function readMinecraftSkillsResource(uri: string): { contents: ResourceCo
         ],
       };
     }
-    const intentLookupPrefix = "intent-lookups/";
-    if (path.startsWith(intentLookupPrefix) && path.endsWith(".json")) {
-      const id = path.slice(intentLookupPrefix.length, -".json".length);
-      return {
-        contents: [
-          {
-            uri,
-            mimeType: "application/json",
-            text: JSON.stringify(getIntentLookup(id), null, 2),
-          },
-        ],
-      };
-    }
     const entry = getDataManifest().downloadable.find((candidate) => candidate.path === path);
-    if (entry?.kind === "datapack-schema-surface" && entry.version) {
+    const read = entry && downloadableReader(entry);
+    if (read) {
       return {
-        contents: [
-          {
-            uri,
-            mimeType: "application/json",
-            text: JSON.stringify(
-              getDatapackSchemaSurface(entry.edition ?? "java", entry.version),
-              null,
-              2,
-            ),
-          },
-        ],
-      };
-    }
-    if (entry?.kind === "paper-api-surface" && entry.version) {
-      return {
-        contents: [
-          {
-            uri,
-            mimeType: "application/json",
-            text: JSON.stringify(getPaperApiSurface(entry.version), null, 2),
-          },
-        ],
+        contents: [{ uri, mimeType: "application/json", text: JSON.stringify(read(), null, 2) }],
       };
     }
   }

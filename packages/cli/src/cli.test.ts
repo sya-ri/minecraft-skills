@@ -1040,7 +1040,11 @@ describe("minecraft-skills CLI", () => {
       "1.21.11",
     ]);
     expect(result.code).toBe(0);
-    expect(result.stdout.join("\n")).toContain('"scenario"');
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      scenario: { id: "paper-event-listener-review" },
+      domain: "paper-plugin",
+    });
     expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener-review"');
     expect(result.stdout.join("\n")).toContain('"recipes"');
     expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener"');
@@ -2213,22 +2217,38 @@ describe("minecraft-skills CLI", () => {
     expect(single.stdout.join("\n")).toContain("unverified event class names");
   });
 
-  it("prints response patterns", async () => {
-    const list = await capture(["plugin", "paper", "response-patterns"]);
-    expect(list.code).toBe(0);
-    expect(list.stdout.join("\n")).toContain('"id": "verified-authoring-answer"');
-    expect(list.stdout.join("\n")).toContain('"id": "paper-api-answer"');
+  it.each([
+    ["plan", "paper-event-listener-review"],
+    ["scenario", "paper-event-listener-review"],
+    ["recipe", "paper-event-listener"],
+    ["guardrail", "paper-api-surface-limits"],
+    ["diagnostic", "paper-api-member-unverified"],
+    ["claim-policy", "paper-type-or-member-exists"],
+    ["output-requirement", "paper-plugin-output-safety"],
+    ["fact-surface", "paper-api-surface"],
+  ])("rejects %s from another domain", async (command, id) => {
+    const result = await capture(["datapack", command, id]);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr.join("\n")).toContain("datapack command group");
+  });
 
-    const single = await capture(["plugin", "paper", "response-pattern", "paper-api-answer"]);
-    expect(single.code).toBe(0);
-    expect(single.stdout.join("\n")).toContain("Javadocs type/member evidence");
-    expect(single.stdout.join("\n")).toContain("name presence, not behavior");
+  it("accepts guidance shared by several domains", async () => {
+    const result = await capture([
+      "resourcepack",
+      "output-requirement",
+      "global-version-and-evidence",
+    ]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n")).domains).toContain("resourcepack");
   });
 
   it("prints authoring preflight payloads", async () => {
     const datapack = await capture(["datapack", "preflight", "26.2"]);
     expect(datapack.code).toBe(0);
-    expect(datapack.stdout.join("\n")).toContain('"resolvedVersion": "26.2"');
+    const preflight = JSON.parse(datapack.stdout.join("\n"));
+    expect(preflight).toMatchObject({ schemaVersion: 2, resolvedVersion: "26.2" });
+    expect(preflight).not.toHaveProperty("supportMatrix");
     expect(datapack.stdout.join("\n")).toContain('"id": "verify-commands-and-paths"');
 
     const paper = await capture(["plugin", "paper", "preflight", "26.1"]);
@@ -2239,24 +2259,35 @@ describe("minecraft-skills CLI", () => {
   it("prints authoring contexts", async () => {
     const result = await capture(["plugin", "paper", "context", "1.21.11"]);
     expect(result.code).toBe(0);
-    expect(result.stdout.join("\n")).toContain('"resolvedVersion": "1.21.11"');
-    expect(result.stdout.join("\n")).toContain('"recipes"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener"');
-    expect(result.stdout.join("\n")).toContain('"scenarios"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener-review"');
-    expect(result.stdout.join("\n")).toContain('"guardrails"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-surface-limits"');
-    expect(result.stdout.join("\n")).toContain('"diagnostics"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-member-unverified"');
-    expect(result.stdout.join("\n")).toContain('"claimPolicies"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-type-or-member-exists"');
-    expect(result.stdout.join("\n")).toContain('"outputRequirements"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-plugin-output-safety"');
-    expect(result.stdout.join("\n")).toContain('"responsePatterns"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-answer"');
-    expect(result.stdout.join("\n")).toContain('"intentLookups"');
-    expect(result.stdout.join("\n")).toContain('"id": "verify-paper-type-or-member"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-javadocs"');
+    const context = JSON.parse(result.stdout.join("\n"));
+    expect(context).toMatchObject({ schemaVersion: 2, resolvedVersion: "1.21.11" });
+    expect(context.recipes).toContainEqual({
+      id: "paper-event-listener",
+      title: expect.any(String),
+    });
+    expect(context.scenarios).toContainEqual({
+      id: "paper-event-listener-review",
+      title: expect.any(String),
+    });
+    expect(context.guardrails).toContainEqual({
+      id: "paper-api-surface-limits",
+      title: expect.any(String),
+    });
+    expect(context.diagnostics).toContainEqual({
+      id: "paper-api-member-unverified",
+      title: expect.any(String),
+    });
+    expect(context.claimPolicies).toContainEqual({
+      id: "paper-type-or-member-exists",
+      claim: expect.any(String),
+    });
+    expect(context.outputRequirements).toContainEqual({
+      id: "paper-plugin-output-safety",
+      title: expect.any(String),
+    });
+    expect(context.evidence.links).toContainEqual(
+      expect.objectContaining({ id: "paper-javadocs" }),
+    );
   });
 
   it("prints evidence bundles", async () => {
@@ -2267,16 +2298,16 @@ describe("minecraft-skills CLI", () => {
     expect(result.stdout.join("\n")).toContain('"kind": "paper-api-surface"');
   });
 
-  it("prints source reports", async () => {
-    const result = await capture(["source", "report", "datapack", "26.2"]);
+  it("reports provenance through domain evidence and source commands", async () => {
+    const result = await capture(["datapack", "evidence", "26.2"]);
     expect(result.code).toBe(0);
     expect(result.stdout.join("\n")).toContain('"minecraftWikiAutomation": "forbidden"');
     expect(result.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-data"');
     expect(result.stdout.join("\n")).toContain('"id": "misode-mcmeta-data-json"');
 
-    const alias = await capture(["minecraft", "sources", "resourcepack", "26.2"]);
-    expect(alias.code).toBe(0);
-    expect(alias.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-assets"');
+    const resourcepack = await capture(["resourcepack", "evidence", "26.2"]);
+    expect(resourcepack.code).toBe(0);
+    expect(resourcepack.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-assets"');
 
     const datasets = await capture(["source", "datasets"]);
     expect(datasets.code).toBe(0);
@@ -2285,18 +2316,6 @@ describe("minecraft-skills CLI", () => {
     const tier = await capture(["source", "tier", "community-structured"]);
     expect(tier.code).toBe(0);
     expect(tier.stdout.join("\n")).toContain("PrismarineJS/minecraft-data");
-  });
-
-  it("prints intent lookups", async () => {
-    const list = await capture(["plugin", "paper", "intents"]);
-    expect(list.code).toBe(0);
-    expect(list.stdout.join("\n")).toContain('"id": "verify-paper-type-or-member"');
-    expect(list.stdout.join("\n")).toContain('"id": "discover-paper-event-candidates"');
-
-    const single = await capture(["datapack", "intent", "verify-command-syntax"]);
-    expect(single.code).toBe(0);
-    expect(single.stdout.join("\n")).toContain('"search_commands"');
-    expect(single.stdout.join("\n")).toContain("does not prove gameplay behavior");
   });
 
   it("prints data manifest and cache state", async () => {
@@ -2423,6 +2442,27 @@ describe("minecraft-skills CLI", () => {
     expect(versions.code).toBe(0);
     expect(versions.stdout.join("\n")).toContain('"version": "26.2"');
     expect(versions.stdout.join("\n")).toContain('"domain": "resourcepack"');
+  });
+
+  it("requires an explicit pack type for format lookup", async () => {
+    const result = await capture(["minecraft", "pack-format", "1.21", "--domain", "resourcepack"]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      domain: "resourcepack",
+      format: 34,
+    });
+    const latest = await capture(["minecraft", "pack-format", "datapack"]);
+    expect(latest.code).toBe(0);
+    expect(JSON.parse(latest.stdout.join("\n")).version).toBe(
+      getVersionIndex("java").latest.release,
+    );
+
+    for (const args of [[], ["1.21"], ["1.21", "datapack", "--domain", "resourcepack"]]) {
+      const invalid = await capture(["minecraft", "pack-format", ...args]);
+      expect(invalid.code).toBe(1);
+      expect(invalid.stderr.join("\n")).toContain("domain");
+      expect(invalid.stdout).toEqual([]);
+    }
   });
 
   it("filters references by domain", async () => {
@@ -4479,9 +4519,11 @@ describe("minecraft-skills CLI", () => {
       "5",
     ]);
     expect(datapack.code).toBe(0);
-    expect(datapack.stdout.join("\n")).toContain('"domain": "datapack"');
-    expect(datapack.stdout.join("\n")).toContain('"schemaBackedFiles": 2');
-    expect(datapack.stdout.join("\n")).toContain('"datapack compare-schema"');
+    expect(JSON.parse(datapack.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      domain: "datapack",
+      summary: { classifiedFiles: 2, schemaBackedFiles: 2 },
+    });
 
     const resourcepack = await capture([
       "resourcepack",
@@ -4493,8 +4535,13 @@ describe("minecraft-skills CLI", () => {
       "5",
     ]);
     expect(resourcepack.code).toBe(0);
-    expect(resourcepack.stdout.join("\n")).toContain('"domain": "resourcepack"');
-    expect(resourcepack.stdout.join("\n")).toContain('"resourcepack file-schema"');
+    expect(JSON.parse(resourcepack.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      domain: "resourcepack",
+      fileClassification: {
+        files: [{ path: "assets/example/items/widget.json", kind: "item-definition" }],
+      },
+    });
   });
 
   it("searches vanilla paths", async () => {
@@ -4825,17 +4872,6 @@ describe("minecraft-skills CLI", () => {
     ]);
     expect(resourcepack.code).toBe(0);
     expect(resourcepack.stdout.join("\n")).toContain("assets/minecraft/items/diamond_sword.json");
-
-    const explain = await capture([
-      "minecraft",
-      "explain-path",
-      "26.2",
-      "assets/example/items/widget.json",
-      "--domain",
-      "resourcepack",
-    ]);
-    expect(explain.code).toBe(0);
-    expect(explain.stdout.join("\n")).toContain('"kind": "item-definition"');
   });
 
   it.each([
@@ -4844,6 +4880,19 @@ describe("minecraft-skills CLI", () => {
     { args: ["minecraft", "search-all", "plugin.yml", "--kind", "reference"] },
     { args: ["minecraft", "search-all", "plugin.yml", "--limit", "3", "--limit", "4"] },
     { args: ["plugin", "paper", "search-scenarios", "listener", "--domain", "resourcepack"] },
+    { args: ["plugin", "paper", "preflight", "1.21.11", "--domain", "datapack"] },
+    { args: ["resourcepack", "plan", "paper-event-listener-review", "--domain", "paper-plugin"] },
+    {
+      args: [
+        "datapack",
+        "scenario",
+        "datapack-json-shape-review",
+        "--domain",
+        "datapack",
+        "--domain",
+        "datapack",
+      ],
+    },
     { args: ["minecraft", "search", "plugin.yml", "--task", "anything"] },
     { args: ["minecraft", "search", "plugin.yml", "--edition", "bedrock"] },
     { args: ["datapack", "find", "execute", "--kind", "command"] },
@@ -5310,10 +5359,16 @@ describe("minecraft-skills CLI", () => {
     expect(velocityResult.stderr).toEqual(["Unknown subcommand: velocity nope"]);
   });
 
-  it("rejects flat public command forms", async () => {
-    const result = await capture(["paper-members", "1.21.11"]);
+  it.each([
+    { args: ["paper-members", "1.21.11"], path: "plugin paper members" },
+    { args: ["plugin", "member-details"], path: "plugin paper member-details" },
+    { args: ["search-all", "stone"], path: "minecraft search-all" },
+    { args: ["pack-format", "1.21", "datapack"], path: "minecraft pack-format" },
+  ])("directs unregistered forms to $path", async ({ args, path }) => {
+    const result = await capture(args);
     expect(result.code).toBe(1);
-    expect(result.stderr).toEqual(["Use subcommands: minecraft-skills plugin paper members"]);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr).toEqual([`Use subcommands: minecraft-skills ${path}`]);
   });
 
   it("searches complete Fabric Client GameTest visual evidence guidance", async () => {
@@ -5341,12 +5396,6 @@ describe("minecraft-skills CLI", () => {
         "Fabric visual evidence fixed crop Paper GameTest",
         "fabric-client-gametest-visual-evidence-gap",
         "fixed project-specific crop dimensions",
-      ],
-      [
-        "intent-lookup",
-        "verify Fabric Client GameTest visual evidence",
-        "verify-fabric-client-visual-evidence",
-        "final-report contract",
       ],
       [
         "claim-policy",

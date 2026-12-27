@@ -65,9 +65,21 @@ or approved web sources. Label any remaining assumption and ask the user to conf
 To measure transparent margins, call `inspect_resourcepack_png_alpha_bounds` with the complete
 PNG encoded as `contentBase64`. Use `validate_resourcepack_png` to check PNG structure and checksums.
 
-For text searches use `search_all`, `search_catalog` or `search_authoring_scenarios` with
-`query` and an optional `domain`. To request a plan, pass the chosen scenario ID to
-`get_authoring_plan` in `scenario`.
+Use `get_authoring_recipe` with a known `id`. To find a scenario, call `search_authoring_scenarios`
+with `query` and an optional `domain`, then pass its ID as `scenario` to `get_authoring_plan`.
+The plan includes preflight and evidence only when you supply `version`.
+
+For a domain overview, `get_authoring_context` returns a compact guide index with preflight
+and evidence. Use `get_authoring_preflight` for the version checklist, coverage and warnings.
+`get_authoring_checklist` lists each step's tools and `get_support_matrix` returns the full
+support table.
+
+Use `search_catalog` with `{"kind":"community-dataset","query":"mcmeta"}` to find datasets.
+Check `get_source_policy` for usage limits and `get_evidence_bundle` for version-specific sources.
+
+`get_pack_format` and `validate_pack_files` require `domain` (`datapack` or `resourcepack`).
+Use `classify_pack_files` for paths and `get_pack_file_schema` for a single file's schema.
+Both require `domain` when the path is ambiguous, such as a root `pack.mcmeta`.
 
 ## Optional Evaluation History
 
@@ -142,23 +154,17 @@ viewing a complete record through the CLI.
 - `get_claim_policy`
 - `list_output_requirements`
 - `get_output_requirement`
-- `list_response_patterns`
-- `get_response_pattern`
 - `get_authoring_preflight`
 - `get_evidence_bundle`
-- `list_intent_lookups`
-- `get_intent_lookup`
+- `list_source_tiers`
+- `get_source_tier`
+- `list_community_datasets`
+- `get_community_dataset`
 - `list_fact_surfaces`
 - `get_fact_surface`
 - `get_coverage_summary`
 - `get_data_manifest`
 - `get_support_matrix`
-
-Use `search_catalog` without a domain for `Fabric GUI scale clipping`, then read
-`fabric-client-ui-scale-clipping`, `fabric-client-ui-scale-clipping-safety`, or
-`fabric-client-ui-scale-clipping-unsafe` with the matching authoring getter. These records are
-domain-neutral guidance; they do not claim a complete Fabric authoring context or target-version
-client API surface.
 - `list_version_support`
 - `get_cache_status`
 - `fetch_data`
@@ -170,7 +176,12 @@ client API surface.
 - `find_versions_by_pack_format`
 - `compare_versions`
 - `get_pack_migration_plan`
+- `normalize_migration_block_states`
+- `compare_migration_snapshots`
+- `compare_migration_captures`
+- `migrate_legacy_item_model`
 - `search_all`
+- `search_catalog`
 - `analyze_minecraft_log`
 - `inspect_java_targets`
 - `compare_jar_inventories`
@@ -191,6 +202,10 @@ client API surface.
 - `validate_mixin_config`
 - `find_datapack_entries`
 - `find_resourcepack_assets`
+- `classify_pack_files`
+- `get_pack_file_schema`
+- `validate_pack_files`
+- `validate_texture_metadata`
 - `inspect_resourcepack_png_alpha_bounds`
 - `validate_player_skin_layout`
 - `validate_resourcepack_png`
@@ -199,10 +214,12 @@ client API surface.
 - `validate_resourcepack_project`
 - `validate_server_properties`
 - `validate_server_access_list`
+- `get_rcon_config_status`
+- `create_rcon_config`
+- `run_rcon_command` (only when RCON is configured)
 - `inspect_blockbench_project`
 - `analyze_minecraft_performance`
 - `validate_resourcepack_translations`
-- `explain_pack_path`
 - `get_server_reports`
 - `search_registry_entries`
 - `compare_registry_entries`
@@ -210,6 +227,7 @@ client API surface.
 - `search_datapack_schema`
 - `compare_datapack_schema`
 - `search_commands`
+- `get_command_details`
 - `compare_commands`
 - `get_vanilla_inventory`
 - `get_mojang_version_metadata`
@@ -294,9 +312,13 @@ licensing. The MCP tool does not download images; pass a returned hash to the se
 [`player-texture download`](../cli/README.md#examples) command when bytes are needed. Skin layout
 inspection and face cropping remain outside this tool.
 
-Use `search_catalog` without a domain for `Fabric Client GameTest visual evidence`, then retrieve
-the matching recipe, scenario, guardrail, diagnostic, intent, claim policy, and output requirement
-with their direct getters or `get_authoring_plan`. The records use the existing `resourcepack`
+Use `search_catalog` without a domain for `Fabric GUI scale clipping`, then read
+`fabric-client-ui-scale-clipping`, `fabric-client-ui-scale-clipping-safety`, or
+`fabric-client-ui-scale-clipping-unsafe` with the matching authoring getter. These records are
+domain-neutral guidance and do not establish target-version client API coverage.
+
+For `Fabric Client GameTest visual evidence`, retrieve the matching recipe, scenario, guardrail,
+diagnostic, claim policy or output requirement by ID. The records use the existing `resourcepack`
 client-asset authoring domain and require stable case IDs and readiness,
 full-frame evidence before optional bounds-verified crops, explicit baseline-update mode, selected
 set and artifact reconciliation, causal failure phases, and separate limits for non-render,
@@ -538,17 +560,18 @@ Agent Skill files are exposed under `minecraft-skills://skills/<skill>/...`, inc
 - `minecraft-skills://skills/minecraft-resourcepacks/SKILL.md`
 - `minecraft-skills://skills/minecraft-paper-plugins/SKILL.md`
 
-Data resources are exposed under `minecraft-skills://data/...`, including:
+The server lists bundled guidance and the data manifest under `minecraft-skills://data/...`.
+Among downloadable entries, only versioned datapack schema and Paper API surfaces have resource
+readers. Listing them does not fetch data. Use `get_data_manifest` for the complete inventory
+and `fetch_data` to cache a missing surface before reading it.
 
 - `minecraft-skills://data/fact-surfaces.json`
-- `minecraft-skills://data/intent-lookups.json`
 - `minecraft-skills://data/authoring-recipes.json`
 - `minecraft-skills://data/authoring-scenarios.json`
 - `minecraft-skills://data/authoring-guardrails.json`
 - `minecraft-skills://data/authoring-diagnostics.json`
 - `minecraft-skills://data/claim-policies.json`
 - `minecraft-skills://data/output-requirements.json`
-- `minecraft-skills://data/response-patterns.json`
 - `minecraft-skills://data/authoring-checklists.json`
 - `minecraft-skills://data/authoring-checklists/paper-plugin.json`
 - `minecraft-skills://data/authoring-recipes/paper-event-listener.json`
@@ -633,7 +656,6 @@ Data resources are exposed under `minecraft-skills://data/...`, including:
 - `minecraft-skills://data/authoring-scenarios/fabric-client-gametest-visual-evidence-review.json`
 - `minecraft-skills://data/authoring-guardrails/fabric-client-gametest-visual-evidence-integrity.json`
 - `minecraft-skills://data/authoring-diagnostics/fabric-client-gametest-visual-evidence-gap.json`
-- `minecraft-skills://data/intent-lookups/verify-fabric-client-visual-evidence.json`
 - `minecraft-skills://data/claim-policies/fabric-client-visual-evidence-claim.json`
 - `minecraft-skills://data/output-requirements/fabric-client-visual-evidence-report.json`
 - `minecraft-skills://data/authoring-recipes/fabric-client-ui-scale-clipping.json`
@@ -661,8 +683,6 @@ Data resources are exposed under `minecraft-skills://data/...`, including:
 - `minecraft-skills://data/authoring-diagnostics/paper-region-protection-policy-incomplete.json`
 - `minecraft-skills://data/claim-policies/paper-type-or-member-exists.json`
 - `minecraft-skills://data/output-requirements/paper-plugin-output-safety.json`
-- `minecraft-skills://data/response-patterns/paper-api-answer.json`
-- `minecraft-skills://data/intent-lookups/verify-paper-type-or-member.json`
 - `minecraft-skills://data/fact-surfaces/datapack-schema-surface.json`
 - `minecraft-skills://data/data-manifest.json`
 - `minecraft-skills://data/java/datapack-schema-surfaces/26.2.json`

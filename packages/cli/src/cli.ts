@@ -33,7 +33,6 @@ import {
   defaultResourcepackProjectValidationLimits,
   defaultServerAccessListValidationLimits,
   downloadJavaPlayerTexture,
-  explainPackPath,
   type FabricApiMemberDetailsOptions,
   type FabricApiMemberSearchOptions,
   type FabricModSetOptions,
@@ -69,7 +68,6 @@ import {
   getFabricApiMemberDetails,
   getFabricToolchainCompatibility,
   getFactSurface,
-  getIntentLookup,
   getJavaReportsSummary,
   getMinecraftAssetsStatus,
   getModrinthResource,
@@ -84,10 +82,8 @@ import {
   getPaperMemberDetails,
   getPaperPluginData,
   getResourcepackModelSummary,
-  getResponsePattern,
   getSkillPayload,
   getSourcePolicy,
-  getSourceReport,
   getSourceTier,
   getSupportMatrix,
   getVanillaDatapackJson,
@@ -112,12 +108,10 @@ import {
   listCommunityDatasets,
   listDomains,
   listFactSurfaces,
-  listIntentLookups,
   listModrinthProjectVersions,
   listOutputRequirements,
   listPackFormats,
   listReferences,
-  listResponsePatterns,
   listSkills,
   listSourceTiers,
   listVersionSupport,
@@ -911,200 +905,56 @@ function packRelativePath(filePath: string, packRoot: string): string {
   return relative(resolve(packRoot), resolve(filePath)).replaceAll("\\", "/");
 }
 
+const commandPaths = listCliCommands();
+const rootCommands = new Set(commandPaths.filter((path) => !path.includes(" ")));
+
+function unknownCommand(group: string, subcommand?: string, third?: string): Error {
+  const grouped = subcommand && commandPaths.some((path) => path.startsWith(`${group} `));
+  const choices = commandPaths.filter((path) => {
+    if (!grouped) return getCliCommand(path)?.action === group;
+    const [first, , last] = path.split(" ");
+    return first === group && last === subcommand;
+  });
+  if (choices.length) {
+    return new Error(`Use subcommands: minecraft-skills ${choices.join(" or minecraft-skills ")}`);
+  }
+  if (!grouped) return new Error(`Unknown command: ${group}`);
+  const pair = `${group} ${subcommand}`;
+  const nested = third && commandPaths.some((path) => path.startsWith(`${pair} `));
+  return new Error(`Unknown subcommand: ${nested ? `${pair} ${third}` : pair}`);
+}
+
 function normalizeSubcommands(argv: string[]): string[] {
   const [group, subcommand, third] = argv;
-  if (!group || !subcommand || subcommand.startsWith("-")) return argv;
+  if (!group || group === "--help" || group === "-h" || rootCommands.has(group)) return argv;
   if (group === "plugin" && subcommand === "paper" && !third) return ["paper"];
   const pair = `${group} ${subcommand}`;
   const twoWord = getCliCommand(pair);
   const route = twoWord ?? (third ? getCliCommand(`${pair} ${third}`) : undefined);
-  if (!route) return argv;
+  if (!route) throw unknownCommand(group, subcommand, third);
   const rest = argv.slice(twoWord ? 2 : 3);
-  if (route.domain && route.positionalDomain) return [route.action, route.domain, ...rest];
   if (route.domain) {
-    if (!rest.includes("--domain")) rest.push("--domain", route.domain);
-    else if (readOption(rest, "--domain", "") !== route.domain) {
+    const index = rest.indexOf("--domain");
+    if (index !== rest.lastIndexOf("--domain"))
+      throw new Error("Option must not be repeated: --domain");
+    if (index !== -1 && rest[index + 1] !== route.domain) {
       throw new Error(`--domain must match the command group (${route.domain})`);
     }
+    if (route.positionalDomain) return [route.action, route.domain, ...rest];
+    if (index === -1) rest.push("--domain", route.domain);
   }
   return [route.action, ...rest];
 }
 
-const flatCommandSuggestions: Record<string, string> = {
-  domains: "domain list",
-  skills: "skill list",
-  skill: "skill show",
-  "write-skill": "skill write",
-  authoring: "datapack context, resourcepack context, or plugin paper context",
-  "authoring-checklists":
-    "datapack checklists, resourcepack checklists, or plugin paper checklists",
-  "authoring-checklist": "datapack checklist, resourcepack checklist, or plugin paper checklist",
-  "authoring-recipes": "datapack recipes, resourcepack recipes, or plugin paper recipes",
-  "authoring-recipe": "datapack recipe, resourcepack recipe, or plugin paper recipe",
-  "authoring-scenario-search":
-    "datapack search-scenarios, resourcepack search-scenarios, or plugin paper search-scenarios",
-  "authoring-scenarios": "datapack scenarios, resourcepack scenarios, or plugin paper scenarios",
-  "authoring-scenario": "datapack scenario, resourcepack scenario, or plugin paper scenario",
-  "authoring-plan": "datapack plan, resourcepack plan, or plugin paper plan",
-  "authoring-guardrails":
-    "datapack guardrails, resourcepack guardrails, or plugin paper guardrails",
-  "authoring-guardrail": "datapack guardrail, resourcepack guardrail, or plugin paper guardrail",
-  "authoring-diagnostics":
-    "datapack diagnostics, resourcepack diagnostics, or plugin paper diagnostics",
-  "authoring-diagnostic":
-    "datapack diagnostic, resourcepack diagnostic, or plugin paper diagnostic",
-  "authoring-context": "datapack context, resourcepack context, or plugin paper context",
-  "claim-policies":
-    "datapack claim-policies, resourcepack claim-policies, or plugin paper claim-policies",
-  "claim-policy": "datapack claim-policy, resourcepack claim-policy, or plugin paper claim-policy",
-  "output-requirements":
-    "datapack output-requirements, resourcepack output-requirements, or plugin paper output-requirements",
-  "output-requirement":
-    "datapack output-requirement, resourcepack output-requirement, or plugin paper output-requirement",
-  "response-patterns":
-    "datapack response-patterns, resourcepack response-patterns, or plugin paper response-patterns",
-  "response-pattern":
-    "datapack response-pattern, resourcepack response-pattern, or plugin paper response-pattern",
-  preflight: "datapack preflight, resourcepack preflight, or plugin paper preflight",
-  evidence: "datapack evidence, resourcepack evidence, or plugin paper evidence",
-  "intent-lookups": "datapack intents, resourcepack intents, or plugin paper intents",
-  "intent-lookup": "datapack intent, resourcepack intent, or plugin paper intent",
-  "fact-surfaces":
-    "datapack fact-surfaces, resourcepack fact-surfaces, or plugin paper fact-surfaces",
-  "fact-surface": "datapack fact-surface, resourcepack fact-surface, or plugin paper fact-surface",
-  coverage: "data coverage",
-  "data-manifest": "data manifest",
-  "support-matrix": "minecraft support-matrix",
-  "version-support": "minecraft support",
-  version:
-    "minecraft latest, minecraft list, minecraft show, minecraft compare, or minecraft support",
-  "cache-dir": "data cache-dir",
-  "cache-list": "data cache-list",
-  "cache-clean": "data cache-clean",
-  "fetch-data": "data fetch",
-  latest: "minecraft latest",
-  versions: "minecraft list",
-  "pack-formats": "minecraft pack-formats",
-  "show-version": "minecraft show",
-  "compare-versions": "minecraft compare",
-  "registry-entries": "minecraft registry-entries",
-  "command-details": "minecraft command-details",
-  "block-state": "minecraft block-state",
-  "entity-metadata": "minecraft entity-metadata",
-  "compare-registry-entries": "minecraft compare-registry-entries",
-  "validate-server-access-list": "minecraft validate-access-list",
-  "validate-mixin-config": "minecraft validate-mixin-config",
-  "analyze-minecraft-performance": "minecraft analyze-performance",
-  "server-reports": "datapack server-reports",
-  "datapack-schema": "datapack schema",
-  "search-datapack-schema": "datapack search-schema",
-  "compare-datapack-schema": "datapack compare-schema",
-  "classify-files": "datapack classify-files or resourcepack classify-files",
-  "file-schema": "datapack file-schema or resourcepack file-schema",
-  "validate-files": "datapack validate-files or resourcepack validate-files",
-  "inspect-resourcepack-png-alpha": "resourcepack inspect-png-alpha",
-  "validate-resourcepack-png": "resourcepack validate-png",
-  "validate-datapack-project": "datapack validate-project",
-  "resolve-datapack-tag": "datapack resolve-tag",
-  "validate-resourcepack-project": "resourcepack validate-project",
-  "validate-player-skin-layout": "player-skin validate-layout",
-  "download-player-texture": "player-texture download",
-  "analyze-minecraft-log": "minecraft analyze-log",
-  "inspect-java-targets": "minecraft inspect-java-targets",
-  "jars-inventory": "minecraft jars inventory",
-  "jars-diff": "minecraft jars diff",
-  "validate-resourcepack-translations": "resourcepack validate-translations",
-  "inspect-wave-audio": "resourcepack sound inspect",
-  "migration-plan": "datapack migration-plan or resourcepack migration-plan",
-  commands: "datapack commands",
-  "compare-commands": "datapack compare-commands",
-  "resourcepack-models": "resourcepack models",
-  "search-models": "resourcepack search-models",
-  "vanilla-inventory": "minecraft vanilla-inventory",
-  "vanilla-paths": "datapack vanilla-paths or resourcepack vanilla-paths",
-  "compare-vanilla-paths": "datapack compare-vanilla-paths or resourcepack compare-vanilla-paths",
-  "paper-api": "plugin paper api",
-  "paper-api-index": "plugin paper api-index",
-  "compare-paper-api": "plugin paper compare-api",
-  "paper-api-surface": "plugin paper api-surface",
-  "paper-types": "plugin paper types",
-  "paper-members": "plugin paper members",
-  "paper-member-details": "plugin paper member-details",
-  "compare-paper-api-surface": "plugin paper compare-api-surface",
-  "paper-events": "plugin paper events",
-  "paper-validate-jar": "plugin paper validate-jar",
-  "velocity-validate-jar": "plugin velocity validate-jar",
-  "fabric-toolchain": "fabric toolchain",
-  "fabric-api-types": "fabric api types",
-  "fabric-api-members": "fabric api members",
-  "fabric-api-member-details": "fabric api member-details",
-  "velocity-toolchain": "velocity toolchain",
-  "server-validate-properties": "server validate-properties",
-  "fabric-validate-mod": "fabric validate-mod",
-  "fabric-validate-set": "fabric validate-set",
-  "fabric-mods-inventory": "fabric mods inventory",
-  "fabric-mods-diff": "fabric mods diff",
-  "blockbench-inspect-project": "blockbench inspect-project",
-  paper:
-    "plugin paper info, plugin paper api, plugin paper types, plugin paper members, or plugin paper events",
-  references: "reference list",
-  domain: "domain show",
-  "source-policy": "source policy",
-  "source-report": "source report or minecraft sources",
-  "source-tiers": "source tiers",
-  "source-tier": "source tier",
-  "community-datasets": "source datasets",
-  "community-dataset": "source dataset",
-  "rcon-status": "rcon status",
-  "rcon-init": "rcon init",
-  "rcon-run": "rcon run",
-  "player-profile-lookup-name": "player-profile lookup-name",
-  "player-profile-textures": "player-profile textures",
-};
-
-const commandGroups = new Set(
-  listCliCommands()
-    .filter((path) => path.includes(" "))
-    .map((path) => path.split(" ")[0]),
-);
-
-const pluginPaperSuggestions: Record<string, string> = {
-  context: "plugin paper context",
-  preflight: "plugin paper preflight",
-  evidence: "plugin paper evidence",
-  "search-scenarios": "plugin paper search-scenarios",
-  search: "plugin paper search",
-  plan: "plugin paper plan",
-  recipes: "plugin paper recipes",
-  recipe: "plugin paper recipe",
-  scenarios: "plugin paper scenarios",
-  scenario: "plugin paper scenario",
-  checklists: "plugin paper checklists",
-  checklist: "plugin paper checklist",
-  guardrails: "plugin paper guardrails",
-  guardrail: "plugin paper guardrail",
-  diagnostics: "plugin paper diagnostics",
-  diagnostic: "plugin paper diagnostic",
-  intents: "plugin paper intents",
-  intent: "plugin paper intent",
-  "fact-surfaces": "plugin paper fact-surfaces",
-  "fact-surface": "plugin paper fact-surface",
-  "claim-policies": "plugin paper claim-policies",
-  "claim-policy": "plugin paper claim-policy",
-  "output-requirements": "plugin paper output-requirements",
-  "output-requirement": "plugin paper output-requirement",
-  "response-patterns": "plugin paper response-patterns",
-  "response-pattern": "plugin paper response-pattern",
-  info: "plugin paper info",
-  api: "plugin paper api",
-  "api-index": "plugin paper api-index",
-  "compare-api": "plugin paper compare-api",
-  "api-surface": "plugin paper api-surface",
-  types: "plugin paper types",
-  members: "plugin paper members",
-  "compare-api-surface": "plugin paper compare-api-surface",
-  events: "plugin paper events",
-};
+const guidanceById = new Map<string, (id: string) => { domains: readonly string[] }>([
+  ["authoring-recipe", getAuthoringRecipe],
+  ["authoring-scenario", getAuthoringScenario],
+  ["authoring-guardrail", getAuthoringGuardrail],
+  ["authoring-diagnostic", getAuthoringDiagnostic],
+  ["claim-policy", getClaimPolicy],
+  ["output-requirement", getOutputRequirement],
+  ["fact-surface", getFactSurface],
+]);
 
 function printHelp(output: Output, command: string[] = []): void {
   const help = `minecraft-skills
@@ -1126,21 +976,20 @@ Start here:
   minecraft-skills datapack context [version]
   minecraft-skills resourcepack context [version]
   minecraft-skills plugin paper context [version]
-      Broad preflight payload for one domain/version: checklist, recipes, scenarios, diagnostics,
-      claim policies, response patterns, intent routing, evidence, and warnings.
+      List available guidance and evidence for one domain and version.
   minecraft-skills datapack search-scenarios <query>
   minecraft-skills resourcepack search-scenarios <query>
   minecraft-skills plugin paper search-scenarios <query>
-      Search scenario, recipe and intent text by keyword. Use a matching scenario ID for plan.
+      Search scenarios and recipes by keyword. Use a matching scenario ID for plan.
   minecraft-skills datapack search <query> [--kind kind] [--limit 10]
   minecraft-skills resourcepack search <query> [--kind kind] [--limit 10]
   minecraft-skills plugin paper search <query> [--kind kind] [--limit 10]
       Search lightweight catalog entries before using broad list commands. Covers skills,
       references, fact surfaces, recipes, scenarios, guardrails, diagnostics, claim policies,
-      output requirements, response patterns, intent lookups, source tiers, datasets, and support.
+      output requirements, source tiers, datasets, and support.
   minecraft-skills plugin paper plan <scenario-id> [version]
-      Resolve one scenario into exact recipes, intent lookups, diagnostics, claim policies,
-      fact surfaces, response patterns, and optional version evidence.
+      Resolve one scenario into recipes, diagnostics, claim policies, and fact surfaces.
+      Include a version for preflight and evidence.
   minecraft-skills datapack preflight [version]
   minecraft-skills resourcepack preflight [version]
   minecraft-skills plugin paper preflight [version]
@@ -1150,10 +999,8 @@ Start here:
   minecraft-skills resourcepack evidence [version]
   minecraft-skills plugin paper evidence [version]
       Print source policy, data files, links, and warnings for provenance-aware answers.
-  minecraft-skills source report [domain] [version]
-  minecraft-skills minecraft sources [domain] [version]
-      Print allowed source tiers, prohibited automation, community structured datasets, and optional
-      domain/version provenance.
+  minecraft-skills source policy
+      Print allowed source tiers, prohibited automation, and community datasets.
   minecraft-skills minecraft validate-mixin-config <config.json> [--archive-entries entries.json] [--archive-entries-complete true|false]
       Validate bounded Mixin config JSON and optional JSON archive-entry path metadata offline.
   minecraft-skills rcon status [--config path] [--profile name]
@@ -1269,14 +1116,12 @@ Grouped commands:
   minecraft-skills plugin paper recipes|recipe|scenarios|scenario|checklists|checklist
   minecraft-skills datapack|resourcepack guardrails|guardrail|diagnostics|diagnostic
   minecraft-skills plugin paper guardrails|guardrail|diagnostics|diagnostic
-  minecraft-skills datapack|resourcepack intents|intent|fact-surfaces|fact-surface
-  minecraft-skills plugin paper intents|intent|fact-surfaces|fact-surface
+  minecraft-skills datapack|resourcepack fact-surfaces|fact-surface
+  minecraft-skills plugin paper fact-surfaces|fact-surface
   minecraft-skills datapack|resourcepack claim-policies|claim-policy
   minecraft-skills plugin paper claim-policies|claim-policy
   minecraft-skills datapack|resourcepack output-requirements|output-requirement
   minecraft-skills plugin paper output-requirements|output-requirement
-  minecraft-skills datapack|resourcepack response-patterns|response-pattern
-  minecraft-skills plugin paper response-patterns|response-pattern
   minecraft-skills datapack commands [version] [--contains text] [--prefix literal] [--parser parser] [--limit 50]
   minecraft-skills minecraft command-details <version> [<node> ...] [--depth 1] [--limit 100]
   minecraft-skills minecraft block-state <version> <block-id> [--offset 0] [--limit 256]
@@ -1325,7 +1170,6 @@ Grouped commands:
   minecraft-skills resourcepack assets fetch [version] [--index-only] [--force]
   minecraft-skills resourcepack assets search [version] [--prefix path] [--contains text] [--extension json] [--limit 50] [--fetch]
   minecraft-skills resourcepack assets find <query...> [--version latest] [--kind model|item-definition|texture|sound|language|blockstate|atlas|font|any] [--limit 25]
-  minecraft-skills resourcepack assets related [version] <path>
   minecraft-skills resourcepack assets get <version> <path> [--force]
   minecraft-skills plugin paper info
   minecraft-skills plugin paper api|api-index|api-surface [version]
@@ -1356,15 +1200,13 @@ Grouped commands:
   minecraft-skills modrinth validate-pack <file.mrpack> [--allow-download-host host]... [--max-archive-bytes bytes]
   minecraft-skills server validate-properties [server.properties] [--version version]
   minecraft-skills minecraft latest|list|show|compare|support|support-matrix|pack-formats|vanilla-inventory|registry-entries|compare-registry-entries
-  minecraft-skills minecraft pack-format [version] [datapack|resourcepack]
+  minecraft-skills minecraft pack-format [version] <datapack|resourcepack>
   minecraft-skills minecraft versions-for-pack-format <datapack|resourcepack> <format> [minor]
   minecraft-skills minecraft search <query> [--domain datapack|resourcepack|paper-plugin] [--kind kind] [--limit 10]
   minecraft-skills minecraft search-all <query...> [--version latest] [--domain datapack|resourcepack|paper-plugin] [--limit 20]
-  minecraft-skills minecraft explain-path [version] <path> [--domain datapack|resourcepack]
   minecraft-skills minecraft analyze-log <file> [--max-input-bytes bytes] [--max-characters chars] [--max-lines count] [--max-line-characters chars] [--max-events count] [--max-exception-chains count] [--max-mixin-failures count] [--max-class-loading-failures count] [--max-exception-depth count] [--max-exception-entries count] [--max-stack-frames count]
   minecraft-skills minecraft inspect-java-targets <jar-file> --java <release> [--enable-preview]
     [--max-platforms count] [--max-artifacts count] [--max-components count] [--max-text-characters chars] [--max-retained-text-characters chars]
-  minecraft-skills minecraft sources [datapack|resourcepack|paper-plugin] [version]
   minecraft-skills minecraft validate-mixin-config <config.json> [--archive-entries entries.json] [--archive-entries-complete true|false]
   minecraft-skills data manifest|fetch|cache-dir|cache-list|cache-clean|coverage
   minecraft-skills evaluation status|enable|disable|search|show|rate|gaps|delete
@@ -1372,7 +1214,6 @@ Grouped commands:
   minecraft-skills reference list [--domain datapack|resourcepack|paper-plugin]
   minecraft-skills domain show <datapack|resourcepack|paper-plugin>
   minecraft-skills source policy
-  minecraft-skills source report [datapack|resourcepack|paper-plugin] [version]
   minecraft-skills source tiers|tier|datasets|dataset
   minecraft-skills source search <query> [--kind source-tier|community-dataset] [--limit 10]
   minecraft-skills rcon status [--config path] [--profile name]
@@ -1385,15 +1226,15 @@ Command reference:
   skill show     Print packaged Agent Skill payload JSON.
   skill write    Write a packaged Agent Skill folder to disk.
   datapack|resourcepack context; plugin paper context
-                 Print preflight, recipes, diagnostics, intent lookups, and evidence for a domain.
+                 Print a domain's guidance index, preflight, and evidence.
   datapack|resourcepack search-scenarios; plugin paper search-scenarios
-                 Search scenarios by task wording using scenario, recipe, and intent text.
+                 Match indexed scenario and recipe fields.
   datapack|resourcepack search; plugin paper search; minecraft search
                  Search lightweight catalog entries by text, kind, and domain before listing all entries.
   datapack|resourcepack plan; plugin paper plan
                  Print one scenario with all required lookups resolved.
   datapack|resourcepack preflight; plugin paper preflight
-                 Print resolved version, checklist, fact surfaces, coverage, and warnings.
+                 Print the resolved version, coverage, and warnings.
   datapack|resourcepack evidence; plugin paper evidence
                  Print source policy, primary sources, data files, links, and warnings.
   datapack|resourcepack or plugin paper checklists|checklist|recipes|recipe|scenarios|scenario
@@ -1402,8 +1243,8 @@ Command reference:
                  Inspect output rules and pre-finalization diagnostics.
   datapack|resourcepack or plugin paper claim-policies|claim-policy|output-requirements|output-requirement
                  Inspect required evidence and final-output checks.
-  datapack|resourcepack or plugin paper response-patterns|response-pattern|intents|intent|fact-surfaces|fact-surface
-                 Inspect answer patterns, intent routing, and fact-surface guarantees.
+  datapack|resourcepack or plugin paper fact-surfaces|fact-surface
+                 Inspect fact-surface guarantees and limitations.
   data coverage|manifest
                  Print bundled coverage or downloadable data manifest JSON.
   data cache-dir|cache-list|cache-clean|fetch
@@ -1440,8 +1281,6 @@ Command reference:
   reference list Print generated skill references.
   domain show    Print canonical JSON for an authoring domain.
   source policy  Print source and license policy JSON.
-  source report  Print source tiers, prohibited automation, community datasets, and optional
-                 domain/version provenance.
   source tiers   Print source tier JSON entries.
   source tier    Print one source tier by id.
   source datasets
@@ -1563,34 +1402,8 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     printHelp(output, argv.slice(0, -1));
     return 0;
   }
-  const flatSuggestion = flatCommandSuggestions[argv[0] ?? ""];
-  const hasSubcommand = Boolean(argv[1] && !argv[1].startsWith("-"));
-  if (flatSuggestion && !(commandGroups.has(argv[0] ?? "") && hasSubcommand)) {
-    output.error(`Use subcommands: minecraft-skills ${flatSuggestion}`);
-    return 1;
-  }
-  if (argv[0] === "plugin" && argv[1] && argv[1] !== "paper" && argv[1] !== "velocity") {
-    const suggestion = pluginPaperSuggestions[argv[1]];
-    if (suggestion) {
-      output.error(`Use subcommands: minecraft-skills ${suggestion}`);
-      return 1;
-    }
-  }
   try {
-    const normalizedArgv = normalizeSubcommands(argv);
-    if (commandGroups.has(argv[0] ?? "") && hasSubcommand && normalizedArgv === argv) {
-      if (argv[0] === "plugin" && argv[1] === "paper" && argv[2] && !argv[2].startsWith("-")) {
-        output.error(`Unknown subcommand: plugin paper ${argv[2]}`);
-        return 1;
-      }
-      if (argv[0] === "plugin" && argv[1] === "velocity" && argv[2] && !argv[2].startsWith("-")) {
-        output.error(`Unknown subcommand: plugin velocity ${argv[2]}`);
-        return 1;
-      }
-      output.error(`Unknown subcommand: ${argv[0]} ${argv[1]}`);
-      return 1;
-    }
-    const [command, ...args] = normalizedArgv;
+    const [command, ...args] = normalizeSubcommands(argv);
     const edition = readOption(args, "--edition", "java");
 
     if (!command || command === "help" || command === "--help" || command === "-h") {
@@ -1724,12 +1537,16 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 0;
     }
 
-    if (command === "authoring-recipe") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("authoring-recipe command requires an id");
+    const readGuidance = guidanceById.get(command);
+    if (readGuidance) {
+      const [id, extra] = lookupArguments(args, ["--domain"]);
+      if (!id || extra) throw new Error(`${command} requires exactly one id`);
+      const record = readGuidance(id);
+      const domain = readOption(args, "--domain", "");
+      if (!record.domains.includes(domain)) {
+        throw new Error(`${id} does not apply to the ${domain} command group`);
       }
-      printJson(output, getAuthoringRecipe(id));
+      printJson(output, record);
       return 0;
     }
 
@@ -1749,28 +1566,15 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 0;
     }
 
-    if (command === "authoring-scenario") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("authoring-scenario command requires an id");
-      }
-      printJson(output, getAuthoringScenario(id));
-      return 0;
-    }
-
     if (command === "authoring-plan") {
-      const [scenario, version] = positionalArgs(args);
-      if (!scenario) {
-        throw new Error("authoring-plan command requires a scenario id");
+      const [scenario, version, extra] = lookupArguments(args, ["--domain"]);
+      if (!scenario || extra) throw new Error("plan requires a scenario id and optional version");
+      const plan = getAuthoringPlan({ scenario, edition, ...(version ? { version } : {}) });
+      const domain = readOption(args, "--domain", "");
+      if (plan.domain !== domain) {
+        throw new Error(`${scenario} does not apply to the ${domain} command group`);
       }
-      printJson(
-        output,
-        getAuthoringPlan({
-          scenario,
-          edition,
-          ...(version ? { version } : {}),
-        }),
-      );
+      printJson(output, plan);
       return 0;
     }
 
@@ -1784,15 +1588,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 0;
     }
 
-    if (command === "authoring-guardrail") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("authoring-guardrail command requires an id");
-      }
-      printJson(output, getAuthoringGuardrail(id));
-      return 0;
-    }
-
     if (command === "authoring-diagnostics") {
       printJson(output, {
         schemaVersion: 1,
@@ -1800,15 +1595,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
           ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
         }),
       });
-      return 0;
-    }
-
-    if (command === "authoring-diagnostic") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("authoring-diagnostic command requires an id");
-      }
-      printJson(output, getAuthoringDiagnostic(id));
       return 0;
     }
 
@@ -1838,15 +1624,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 0;
     }
 
-    if (command === "claim-policy") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("claim-policy command requires an id");
-      }
-      printJson(output, getClaimPolicy(id));
-      return 0;
-    }
-
     if (command === "output-requirements") {
       printJson(output, {
         schemaVersion: 1,
@@ -1854,34 +1631,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
           ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
         }),
       });
-      return 0;
-    }
-
-    if (command === "output-requirement") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("output-requirement command requires an id");
-      }
-      printJson(output, getOutputRequirement(id));
-      return 0;
-    }
-
-    if (command === "response-patterns") {
-      printJson(output, {
-        schemaVersion: 1,
-        patterns: listResponsePatterns({
-          ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
-        }),
-      });
-      return 0;
-    }
-
-    if (command === "response-pattern") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("response-pattern command requires an id");
-      }
-      printJson(output, getResponsePattern(id));
       return 0;
     }
 
@@ -1917,25 +1666,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
       return 0;
     }
 
-    if (command === "intent-lookups") {
-      printJson(output, {
-        schemaVersion: 1,
-        intents: listIntentLookups({
-          ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
-        }),
-      });
-      return 0;
-    }
-
-    if (command === "intent-lookup") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("intent-lookup command requires an id");
-      }
-      printJson(output, getIntentLookup(id));
-      return 0;
-    }
-
     if (command === "fact-surfaces") {
       printJson(output, {
         schemaVersion: 1,
@@ -1943,15 +1673,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
           ...(args.includes("--domain") ? { domain: readOption(args, "--domain", "") } : {}),
         }),
       });
-      return 0;
-    }
-
-    if (command === "fact-surface") {
-      const id = positionalArgs(args)[0];
-      if (!id) {
-        throw new Error("fact-surface command requires an id");
-      }
-      printJson(output, getFactSurface(id));
       return 0;
     }
 
@@ -2098,11 +1819,15 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     }
 
     if (command === "pack-format") {
-      const [requested = "latest", positionalDomain] = positionalArgs(args);
+      const positionals = lookupArguments(args, ["--domain"]);
+      const flag = args.includes("--domain");
+      if (positionals.length > (flag ? 1 : 2)) {
+        throw new Error("pack-format requires a single domain and optional version");
+      }
       const domain = readPackFormatDomain(
-        readOption(args, "--domain", positionalDomain ?? "datapack"),
+        flag ? readOption(args, "--domain", "") : (positionals.pop() ?? ""),
       );
-      printJson(output, getPackFormat(edition, requested, domain));
+      printJson(output, getPackFormat(edition, positionals[0] ?? "latest", domain));
       return 0;
     }
 
@@ -2839,26 +2564,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
     if (command === "resourcepack-assets-find") {
       const input = keywordSearchArguments(args, searchInputJsonSchemas.resourcepackAssetFind);
       printJson(output, findResourcepackAssets(searchInputs.resourcepackAssetFind.assert(input)));
-      return 0;
-    }
-
-    if (command === "resourcepack-assets-related") {
-      const positionals = positionalArgs(args);
-      const [first, second] = positionals;
-      const version = second ? (first ?? "latest") : "latest";
-      const path = second ?? first;
-      if (!path) {
-        throw new Error("resourcepack assets related command requires <path> or <version> <path>");
-      }
-      printJson(
-        output,
-        explainPackPath({
-          edition,
-          version,
-          path,
-          domain: "resourcepack",
-        }),
-      );
       return 0;
     }
 
@@ -3636,30 +3341,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
         : 1;
     }
 
-    if (command === "explain-path") {
-      const positionals = positionalArgs(args);
-      const [first, second] = positionals;
-      const version = (second ? first : readOption(args, "--version", "latest")) ?? "latest";
-      const path = second ?? first;
-      if (!path) {
-        throw new Error("explain-path command requires <path> or <version> <path>");
-      }
-      const domain = args.includes("--domain") ? readOption(args, "--domain", "") : "";
-      if (domain && domain !== "datapack" && domain !== "resourcepack") {
-        throw new Error("explain-path --domain must be datapack or resourcepack");
-      }
-      printJson(
-        output,
-        explainPackPath({
-          edition,
-          version,
-          path,
-          ...(domain === "datapack" || domain === "resourcepack" ? { domain } : {}),
-        }),
-      );
-      return 0;
-    }
-
     if (command === "inspect-java-targets") {
       const paths: string[] = [];
       let java: string | undefined;
@@ -3730,20 +3411,6 @@ export async function runCli(argv: string[], output: Output = defaultOutput): Pr
 
     if (command === "source-policy") {
       printJson(output, getSourcePolicy());
-      return 0;
-    }
-
-    if (command === "source-report") {
-      const [domain, positionalVersion] = positionalArgs(args);
-      const version = readOption(args, "--version", positionalVersion ?? "");
-      printJson(
-        output,
-        getSourceReport({
-          ...(domain ? { domain } : {}),
-          edition: readOption(args, "--edition", "java"),
-          ...(version ? { version } : {}),
-        }),
-      );
       return 0;
     }
 

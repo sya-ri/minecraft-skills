@@ -208,11 +208,6 @@ import {
   type FactSurfaceData,
   FactSurfaceIndex,
   type FactSurfaceIndexData,
-  IntentLookup,
-  type IntentLookupData,
-  IntentLookupIndex,
-  type IntentLookupIndexData,
-  type IntentLookupStepData,
   JavaReportsSummary,
   type JavaReportsSummaryData,
   ObservedDatapackSchemaSurface,
@@ -232,10 +227,6 @@ import {
   type ReferenceData,
   ResourcepackModelSummary,
   type ResourcepackModelSummaryData,
-  ResponsePattern,
-  type ResponsePatternData,
-  ResponsePatternIndex,
-  type ResponsePatternIndexData,
   type SkillData,
   VanillaInventory,
   type VanillaInventoryData,
@@ -401,9 +392,6 @@ export type {
   FetchMinecraftAssetsArchiveResult,
   FetchMinecraftAssetsIndexOptions,
   FetchMinecraftAssetsIndexResult,
-  IntentLookupData,
-  IntentLookupIndexData,
-  IntentLookupStepData,
   JavaReportsSummaryData,
   MinecraftAssetsStatus,
   MojangServerJarEntry,
@@ -442,8 +430,6 @@ export type {
   ResourcepackTranslationValidationLimits,
   ResourcepackTranslationValidationOptions,
   ResourcepackTranslationValidationResult,
-  ResponsePatternData,
-  ResponsePatternIndexData,
   SearchMinecraftAssetsResult,
   SkillData,
   VanillaInventoryData,
@@ -570,7 +556,7 @@ export type AuthoringScenarioQuery = {
 export type AuthoringScenarioSearchOptions = typeof searchInputs.authoringScenarios.inferIn;
 
 export type AuthoringScenarioSearchMatch = {
-  source: "scenario" | "recipe" | "intent";
+  source: "scenario" | "recipe";
   id: string;
   field: string;
   text: string;
@@ -686,24 +672,6 @@ export type DatapackEntryFindResult = {
   }>;
 };
 
-export type PackPathExplanationOptions = {
-  path: string;
-  edition?: string;
-  version?: string;
-  domain?: "datapack" | "resourcepack";
-};
-
-export type PackPathExplanation = {
-  schemaVersion: 1;
-  edition: EditionData;
-  version: string;
-  path: string;
-  classification: PackFileClassification;
-  schema: PackFileSchemaResult | null;
-  nextLookups: string[];
-  notes: string[];
-};
-
 export type AuthoringGuardrailQuery = {
   domain?: string;
 };
@@ -720,37 +688,14 @@ export type OutputRequirementQuery = {
   domain?: string;
 };
 
-export type ResponsePatternQuery = {
-  domain?: string;
-};
-
-export type IntentLookupQuery = {
-  domain?: string;
-};
-
 export type AuthoringPreflightOptions = {
   domain: string;
   edition?: string;
   version?: string;
 };
 
-export type EvidenceBundleOptions = {
-  domain: string;
-  edition?: string;
-  version?: string;
-};
-
-export type SourceReportOptions = {
-  domain?: string;
-  edition?: string;
-  version?: string;
-};
-
-export type AuthoringContextOptions = {
-  domain: string;
-  edition?: string;
-  version?: string;
-};
+export type EvidenceBundleOptions = AuthoringPreflightOptions;
+export type AuthoringContextOptions = AuthoringPreflightOptions;
 
 export type AuthoringPlanOptions = {
   scenario: string;
@@ -1041,16 +986,17 @@ export type SupportMatrix = {
 };
 
 export type AuthoringPreflight = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   domain: DomainIdData;
   edition: EditionData;
   requestedVersion: string;
   resolvedVersion: string;
-  checklist: AuthoringChecklistData;
+  checklist: Pick<AuthoringChecklistData, "domain" | "title"> & {
+    steps: Omit<AuthoringChecklistStepData, "tools">[];
+  };
   factSurfaces: FactSurfaceData[];
   version: VersionDetailData;
   domainCoverage: VersionDetailData["domains"][DomainIdData];
-  supportMatrix: SupportMatrix;
   downloadable: Array<{
     kind: string;
     version?: string;
@@ -1132,56 +1078,34 @@ export type EvidenceBundle = {
   warnings: string[];
 };
 
-export type SourceReport = {
-  schemaVersion: 1;
-  sourcePolicy: CatalogData["sourcePolicy"];
-  domains: CatalogData["domains"];
-  recommendedCommunityDatasets: CatalogData["sourcePolicy"]["recommendedCommunityDatasets"];
-  prohibitedAutomation: string[];
-  domain?: EvidenceBundle["domain"];
-  edition?: EvidenceBundle["edition"];
-  requestedVersion?: EvidenceBundle["requestedVersion"];
-  resolvedVersion?: EvidenceBundle["resolvedVersion"];
-  primarySources?: EvidenceBundle["primarySources"];
-  versionSources?: EvidenceBundle["versionSources"];
-  factSurfaces?: EvidenceBundle["factSurfaces"];
-  dataFiles?: EvidenceBundle["dataFiles"];
-  links?: EvidenceBundle["links"];
-  warnings?: EvidenceBundle["warnings"];
-};
-
 export type SourceTierData = CatalogData["sourcePolicy"]["sourceTiers"][number];
 export type CommunityDatasetData =
   CatalogData["sourcePolicy"]["recommendedCommunityDatasets"][number];
 
 export type AuthoringContext = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   domain: DomainIdData;
   edition: EditionData;
   requestedVersion: string;
   resolvedVersion: string;
   preflight: AuthoringPreflight;
-  recipes: AuthoringRecipeData[];
-  scenarios: AuthoringScenarioData[];
-  guardrails: AuthoringGuardrailData[];
-  diagnostics: AuthoringDiagnosticData[];
-  claimPolicies: ClaimPolicyData[];
-  outputRequirements: OutputRequirementData[];
-  responsePatterns: ResponsePatternData[];
-  intentLookups: IntentLookupData[];
+  recipes: Pick<AuthoringRecipeData, "id" | "title">[];
+  scenarios: Pick<AuthoringScenarioData, "id" | "title">[];
+  guardrails: Pick<AuthoringGuardrailData, "id" | "title">[];
+  diagnostics: Pick<AuthoringDiagnosticData, "id" | "title">[];
+  claimPolicies: Pick<ClaimPolicyData, "id" | "claim">[];
+  outputRequirements: Pick<OutputRequirementData, "id" | "title">[];
   evidence: EvidenceBundle;
 };
 
 export type AuthoringPlan = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   scenario: AuthoringScenarioData;
   domain: DomainIdData;
   recipes: AuthoringRecipeData[];
-  intentLookups: IntentLookupData[];
   diagnostics: AuthoringDiagnosticData[];
   claimPolicies: ClaimPolicyData[];
   factSurfaces: FactSurfaceData[];
-  responsePatterns: ResponsePatternData[];
   preflight?: AuthoringPreflight;
   evidence?: EvidenceBundle;
 };
@@ -1379,7 +1303,7 @@ export type PackMigrationPlanOptions = {
 };
 
 export type PackMigrationPlanResult = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   edition: EditionData;
   domain: "datapack" | "resourcepack";
   from: string;
@@ -1404,7 +1328,6 @@ export type PackMigrationPlanResult = {
     removed: Array<{ kind: string; path: string }>;
   }>;
   considerations: string[];
-  recommendedChecks: string[];
 };
 
 export type VanillaPathSearchOptions = {
@@ -1878,7 +1801,6 @@ function scoreSearchFields<T extends { text: string; weight: number }>(
 function collectScenarioSearchTexts(
   scenario: AuthoringScenarioData,
   recipes: ReadonlyMap<string, AuthoringRecipeData>,
-  intents: ReadonlyMap<string, IntentLookupData>,
 ): Array<{
   source: AuthoringScenarioSearchMatch["source"];
   id: string;
@@ -1939,21 +1861,6 @@ function collectScenarioSearchTexts(
         })),
       ];
     }),
-    ...scenario.requiredLookups.intents.flatMap((id) => {
-      const intent = intents.get(id);
-      if (!intent) throw new Error(`Unknown intent lookup: ${id}`);
-      return [
-        { source: "intent" as const, id, field: "id", text: intent.id, weight: 3 },
-        { source: "intent" as const, id, field: "title", text: intent.title, weight: 3 },
-        ...intent.when.map((text) => ({
-          source: "intent" as const,
-          id,
-          field: "when",
-          text,
-          weight: 2,
-        })),
-      ];
-    }),
   ];
 }
 
@@ -1966,11 +1873,10 @@ export function searchAuthoringScenarios(
   const terms = searchTerms(query);
   const scenarios = listAuthoringScenarios(domain ? { domain } : {});
   const recipes = new Map(listAuthoringRecipes().map((recipe) => [recipe.id, recipe]));
-  const intents = new Map(listIntentLookups().map((intent) => [intent.id, intent]));
   const scored = scenarios
     .map((scenario) => ({
       scenario,
-      ...scoreSearchFields(collectScenarioSearchTexts(scenario, recipes, intents), terms),
+      ...scoreSearchFields(collectScenarioSearchTexts(scenario, recipes), terms),
     }))
     .filter((result) => result.score > 0)
     .sort(
@@ -2004,26 +1910,16 @@ export function getAuthoringPlan(options: AuthoringPlanOptions): AuthoringPlan {
         ...(options.edition ? { edition: options.edition } : {}),
       })
     : undefined;
-  const evidence = preflight
-    ? getEvidenceBundle({
-        domain,
-        edition: preflight.edition,
-        version: preflight.resolvedVersion,
-      })
-    : undefined;
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     scenario,
     domain,
     recipes: scenario.requiredLookups.recipes.map(getAuthoringRecipe),
-    intentLookups: scenario.requiredLookups.intents.map(getIntentLookup),
     diagnostics: scenario.requiredLookups.diagnostics.map(getAuthoringDiagnostic),
     claimPolicies: scenario.requiredLookups.claimPolicies.map(getClaimPolicy),
     factSurfaces: scenario.requiredLookups.factSurfaces.map(getFactSurface),
-    responsePatterns: scenario.requiredLookups.responsePatterns.map(getResponsePattern),
-    ...(preflight ? { preflight } : {}),
-    ...(evidence ? { evidence } : {}),
+    ...(preflight ? { preflight, evidence: evidenceForPreflight(preflight) } : {}),
   };
 }
 
@@ -2099,40 +1995,6 @@ export function getOutputRequirement(id: string): OutputRequirementData {
     throw new Error(`Unknown output requirement: ${id}`);
   }
   return OutputRequirement.assert(found);
-}
-
-export function listResponsePatterns(query: ResponsePatternQuery = {}): ResponsePatternData[] {
-  const index = ResponsePatternIndex.assert(readDataJson("response-patterns.json"));
-  if (!query.domain) {
-    return index.patterns;
-  }
-  const domain = DomainId.assert(query.domain);
-  return index.patterns.filter((pattern) => pattern.domains.includes(domain));
-}
-
-export function getResponsePattern(id: string): ResponsePatternData {
-  const found = listResponsePatterns().find((pattern) => pattern.id === id);
-  if (!found) {
-    throw new Error(`Unknown response pattern: ${id}`);
-  }
-  return ResponsePattern.assert(found);
-}
-
-export function listIntentLookups(query: IntentLookupQuery = {}): IntentLookupData[] {
-  const index = IntentLookupIndex.assert(readDataJson("intent-lookups.json"));
-  if (!query.domain) {
-    return index.intents;
-  }
-  const domain = DomainId.assert(query.domain);
-  return index.intents.filter((intent) => intent.domains.includes(domain));
-}
-
-export function getIntentLookup(id: string): IntentLookupData {
-  const found = listIntentLookups().find((intent) => intent.id === id);
-  if (!found) {
-    throw new Error(`Unknown intent lookup: ${id}`);
-  }
-  return IntentLookup.assert(found);
 }
 
 const catalogSearchTokenScale = 10;
@@ -2282,16 +2144,9 @@ function collectCatalogSearchCandidates(): CatalogSearchCandidate[] {
     addTexts(fields, "successCriteria", scenario.successCriteria, 2);
     addTexts(fields, "mustAvoid", scenario.mustAvoid, 2);
     addTexts(fields, "requiredLookups.recipes", scenario.requiredLookups.recipes, 3);
-    addTexts(fields, "requiredLookups.intents", scenario.requiredLookups.intents, 3);
     addTexts(fields, "requiredLookups.diagnostics", scenario.requiredLookups.diagnostics, 3);
     addTexts(fields, "requiredLookups.claimPolicies", scenario.requiredLookups.claimPolicies, 3);
     addTexts(fields, "requiredLookups.factSurfaces", scenario.requiredLookups.factSurfaces, 3);
-    addTexts(
-      fields,
-      "requiredLookups.responsePatterns",
-      scenario.requiredLookups.responsePatterns,
-      3,
-    );
     candidates.push({
       kind: "authoring-scenario",
       id: scenario.id,
@@ -2373,49 +2228,6 @@ function collectCatalogSearchCandidates(): CatalogSearchCandidate[] {
       domains: requirement.domains,
       fields,
       item: requirement,
-    });
-  }
-  for (const pattern of listResponsePatterns()) {
-    const fields: CatalogSearchCandidate["fields"] = [
-      { field: "id", text: pattern.id, weight: 6 },
-      { field: "title", text: pattern.title, weight: 5 },
-      { field: "failureMode", text: pattern.failureMode, weight: 1 },
-    ];
-    addTexts(fields, "useWhen", pattern.useWhen, 4);
-    addTexts(fields, "requiredSections", pattern.requiredSections, 3);
-    addTexts(fields, "evidenceStatements", pattern.evidenceStatements, 2);
-    addTexts(fields, "gapStatements", pattern.gapStatements, 2);
-    addTexts(fields, "mustAvoid", pattern.mustAvoid, 2);
-    candidates.push({
-      kind: "response-pattern",
-      id: pattern.id,
-      title: pattern.title,
-      domains: pattern.domains,
-      fields,
-      item: pattern,
-    });
-  }
-  for (const intent of listIntentLookups()) {
-    const fields: CatalogSearchCandidate["fields"] = [
-      { field: "id", text: intent.id, weight: 6 },
-      { field: "title", text: intent.title, weight: 5 },
-    ];
-    addTexts(fields, "when", intent.when, 4);
-    for (const lookup of intent.lookups) {
-      addTexts(fields, "lookups.purpose", lookup.purpose, 3);
-      addTexts(fields, "lookups.evidence", lookup.evidence, 2);
-      addTexts(fields, "lookups.failureMode", lookup.failureMode, 1);
-      addTexts(fields, "lookups.tools.cli", lookup.tools.cli, 3);
-      addTexts(fields, "lookups.tools.mcp", lookup.tools.mcp, 3);
-      addTexts(fields, "lookups.tools.packageApis", lookup.tools.packageApis, 3);
-    }
-    candidates.push({
-      kind: "intent-lookup",
-      id: intent.id,
-      title: intent.title,
-      domains: intent.domains,
-      fields,
-      item: intent,
     });
   }
   for (const tier of listSourceTiers()) {
@@ -2572,17 +2384,26 @@ export function getAuthoringPreflight(options: AuthoringPreflightOptions): Autho
     }
   }
 
+  const checklist = getAuthoringChecklist(domain);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     domain,
     edition,
     requestedVersion,
     resolvedVersion,
-    checklist: getAuthoringChecklist(domain),
+    checklist: {
+      domain,
+      title: checklist.title,
+      steps: checklist.steps.map(({ id, reason, evidence, failureMode }) => ({
+        id,
+        reason,
+        evidence,
+        failureMode,
+      })),
+    },
     factSurfaces: listFactSurfaces({ domain }),
     version,
     domainCoverage,
-    supportMatrix: getSupportMatrix(),
     downloadable,
     ...(paper ? { paper } : {}),
     warnings,
@@ -2724,7 +2545,10 @@ function uniqueLinks(links: EvidenceBundle["links"]): EvidenceBundle["links"] {
 }
 
 export function getEvidenceBundle(options: EvidenceBundleOptions): EvidenceBundle {
-  const preflight = getAuthoringPreflight(options);
+  return evidenceForPreflight(getAuthoringPreflight(options));
+}
+
+function evidenceForPreflight(preflight: AuthoringPreflight): EvidenceBundle {
   const domain = preflight.domain;
   const edition = preflight.edition;
   const domainData = getDomain(domain);
@@ -2794,26 +2618,22 @@ export function getEvidenceBundle(options: EvidenceBundleOptions): EvidenceBundl
 
 export function getAuthoringContext(options: AuthoringContextOptions): AuthoringContext {
   const preflight = getAuthoringPreflight(options);
+  const scope = { domain: preflight.domain };
+  const summary = ({ id, title }: { id: string; title: string }) => ({ id, title });
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     domain: preflight.domain,
     edition: preflight.edition,
     requestedVersion: preflight.requestedVersion,
     resolvedVersion: preflight.resolvedVersion,
     preflight,
-    recipes: listAuthoringRecipes({ domain: preflight.domain }),
-    scenarios: listAuthoringScenarios({ domain: preflight.domain }),
-    guardrails: listAuthoringGuardrails({ domain: preflight.domain }),
-    diagnostics: listAuthoringDiagnostics({ domain: preflight.domain }),
-    claimPolicies: listClaimPolicies({ domain: preflight.domain }),
-    outputRequirements: listOutputRequirements({ domain: preflight.domain }),
-    responsePatterns: listResponsePatterns({ domain: preflight.domain }),
-    intentLookups: listIntentLookups({ domain: preflight.domain }),
-    evidence: getEvidenceBundle({
-      domain: preflight.domain,
-      edition: preflight.edition,
-      version: preflight.resolvedVersion,
-    }),
+    recipes: listAuthoringRecipes(scope).map(summary),
+    scenarios: listAuthoringScenarios(scope).map(summary),
+    guardrails: listAuthoringGuardrails(scope).map(summary),
+    diagnostics: listAuthoringDiagnostics(scope).map(summary),
+    claimPolicies: listClaimPolicies(scope).map(({ id, claim }) => ({ id, claim })),
+    outputRequirements: listOutputRequirements(scope).map(summary),
+    evidence: evidenceForPreflight(preflight),
   };
 }
 
@@ -3206,39 +3026,6 @@ export function getCommunityDataset(id: string): CommunityDatasetData {
     throw new Error(`Unknown community dataset: ${id}`);
   }
   return dataset;
-}
-
-export function getSourceReport(options: SourceReportOptions = {}): SourceReport {
-  const catalog = getCatalog();
-  const sourcePolicy = getSourcePolicy();
-  const base = {
-    schemaVersion: 1 as const,
-    sourcePolicy,
-    domains: catalog.domains,
-    recommendedCommunityDatasets: sourcePolicy.recommendedCommunityDatasets,
-    prohibitedAutomation: sourcePolicy.prohibitedAutomation,
-  };
-  if (!options.domain) {
-    return base;
-  }
-  const evidence = getEvidenceBundle({
-    domain: options.domain,
-    ...(options.edition ? { edition: options.edition } : {}),
-    ...(options.version ? { version: options.version } : {}),
-  });
-  return {
-    ...base,
-    domain: evidence.domain,
-    edition: evidence.edition,
-    requestedVersion: evidence.requestedVersion,
-    resolvedVersion: evidence.resolvedVersion,
-    primarySources: evidence.primarySources,
-    versionSources: evidence.versionSources,
-    factSurfaces: evidence.factSurfaces,
-    dataFiles: evidence.dataFiles,
-    links: evidence.links,
-    warnings: evidence.warnings,
-  };
 }
 
 function countExisting(paths: string[]): number {
@@ -3792,6 +3579,10 @@ function assertPackFormatDomain(value: string): PackFormatDomain {
   throw new Error("pack format domain must be datapack or resourcepack");
 }
 
+function optionalPackDomain(value?: string): PackFormatDomain | undefined {
+  return value === undefined ? undefined : assertPackFormatDomain(value);
+}
+
 function assertNonNegativeInteger(value: number, label: string): number {
   if (!Number.isInteger(value) || value < 0) {
     throw new Error(`${label} must be a non-negative integer`);
@@ -3802,7 +3593,7 @@ function assertNonNegativeInteger(value: number, label: string): number {
 export function getPackFormat(
   edition = "java",
   requested = "latest",
-  domain: PackFormatDomain = "datapack",
+  domain: PackFormatDomain,
 ): PackFormatLookup {
   const editionId = Edition.assert(edition);
   const domainId = assertPackFormatDomain(domain);
@@ -4092,22 +3883,6 @@ function isEmbeddedDatapackPath(path: string): boolean {
 
 function classifyDatapackPath(path: string): PackFileClassification | undefined {
   const normalized = normalizeDatapackClassificationPath(path);
-  if (normalized === "pack.mcmeta" || normalizePackPath(path).endsWith("/pack.mcmeta")) {
-    return {
-      path,
-      domain: "datapack",
-      kind: "pack-metadata",
-      namespace: null,
-      extension: "mcmeta",
-      json: true,
-      schemaAvailable: true,
-      schemaKind: "pack-metadata",
-      notes: [
-        "pack.mcmeta is shared by datapacks and resourcepacks; pass a domain when ambiguous.",
-      ],
-    };
-  }
-
   const parts = normalized.split("/");
   if (normalized === "data/.mcassetsroot") {
     return {
@@ -4162,22 +3937,6 @@ function classifyDatapackPath(path: string): PackFileClassification | undefined 
 
 function classifyResourcepackPath(path: string): PackFileClassification | undefined {
   const normalized = normalizePackPath(path);
-  if (normalized === "pack.mcmeta") {
-    return {
-      path,
-      domain: "resourcepack",
-      kind: "pack-metadata",
-      namespace: null,
-      extension: "mcmeta",
-      json: true,
-      schemaAvailable: true,
-      schemaKind: "pack-metadata",
-      notes: [
-        "pack.mcmeta is shared by datapacks and resourcepacks; pass a domain when ambiguous.",
-      ],
-    };
-  }
-
   const parts = normalized.split("/");
   if (normalized === "assets/.mcassetsroot") {
     return {
@@ -4271,9 +4030,27 @@ function classifyPackPath(
   path: string,
   domain?: "datapack" | "resourcepack",
 ): PackFileClassification {
-  const datapack = domain !== "resourcepack" ? classifyDatapackPath(path) : undefined;
-  const resourcepack = domain !== "datapack" ? classifyResourcepackPath(path) : undefined;
-  const classified = domain === "resourcepack" ? resourcepack : (datapack ?? resourcepack);
+  const normalized = normalizePackPath(path);
+  if (normalized === "pack.mcmeta" || normalized.endsWith("/pack.mcmeta")) {
+    const packDomain = domain ?? (isEmbeddedDatapackPath(path) ? "datapack" : undefined);
+    if (!packDomain) {
+      throw new Error("pack.mcmeta requires a domain. Specify datapack or resourcepack.");
+    }
+    return {
+      path,
+      domain: packDomain,
+      kind: "pack-metadata",
+      namespace: null,
+      extension: "mcmeta",
+      json: true,
+      schemaAvailable: true,
+      schemaKind: "pack-metadata",
+      notes: [],
+    };
+  }
+  const classified =
+    (domain !== "resourcepack" ? classifyDatapackPath(path) : undefined) ??
+    (domain !== "datapack" ? classifyResourcepackPath(path) : undefined);
   if (classified) {
     return classified;
   }
@@ -4293,8 +4070,7 @@ function classifyPackPath(
 export function classifyPackFiles(
   options: PackFileClassificationOptions,
 ): PackFileClassificationResult {
-  const domain =
-    options.domain === "datapack" || options.domain === "resourcepack" ? options.domain : undefined;
+  const domain = optionalPackDomain(options.domain);
   const files = options.paths
     .map((path) => path.trim())
     .filter(Boolean)
@@ -4981,7 +4757,7 @@ export function getPackFileSchema(options: PackFileSchemaOptions): PackFileSchem
   const editionId = Edition.assert(options.edition ?? "java");
   const version = resolveVersion(editionId, options.version ?? "latest");
   const detail = getVersionDetail(editionId, version);
-  const file = classifyPackPath(options.path, options.domain);
+  const file = classifyPackPath(options.path, optionalPackDomain(options.domain));
   const packFormat =
     file.domain === "datapack" ? detail.packFormats.data : detail.packFormats.resource;
   const unavailable = (notes: string[]): PackFileSchemaResult => ({
@@ -5284,20 +5060,21 @@ export function validatePackFilesContent(
 ): PackFilesValidationResult {
   const edition = Edition.assert(options.edition ?? "java");
   const version = resolveVersion(edition, options.version ?? "latest");
+  const domain = optionalPackDomain(options.domain);
   const files = options.files.map((file) =>
     validatePackFileContent({
       edition,
       version,
       path: file.path,
       content: file.content,
-      ...(options.domain ? { domain: options.domain } : {}),
+      ...(domain ? { domain } : {}),
     }),
   );
   return {
     schemaVersion: 1,
     edition,
     version,
-    ...(options.domain ? { requestedDomain: options.domain } : {}),
+    ...(domain ? { requestedDomain: domain } : {}),
     totalFiles: files.length,
     validatedFiles: files.filter((file) => file.validated).length,
     validFiles: files.filter((file) => file.valid).length,
@@ -5421,67 +5198,6 @@ export function validateResourcepackTranslations(
   return validateResourcepackTranslationsInput(options, (edition, version) =>
     resolveVersion(Edition.assert(edition), version),
   );
-}
-
-export function explainPackPath(options: PackPathExplanationOptions): PackPathExplanation {
-  const edition = Edition.assert(options.edition ?? "java");
-  const version = resolveVersion(edition, options.version ?? "latest");
-  const classification = classifyPackPath(options.path, options.domain);
-  let schema: PackFileSchemaResult | null = null;
-  try {
-    schema = getPackFileSchema({
-      edition,
-      version,
-      path: options.path,
-      ...(options.domain ? { domain: options.domain } : {}),
-    });
-  } catch {
-    schema = null;
-  }
-  const nextLookups: string[] = [];
-  if (classification.domain === "datapack") {
-    nextLookups.push(`datapack file-schema ${version} ${options.path}`);
-    nextLookups.push(
-      `datapack vanilla-paths ${version} --contains ${options.path.split("/").pop() ?? options.path}`,
-    );
-    if (classification.kind === "function") {
-      nextLookups.push(`datapack commands ${version} --contains <command>`);
-    }
-  } else if (classification.domain === "resourcepack") {
-    nextLookups.push(`resourcepack file-schema ${version} ${options.path}`);
-    nextLookups.push(
-      `resourcepack vanilla-paths ${version} --contains ${options.path.split("/").pop() ?? options.path}`,
-    );
-    if (classification.kind === "model" || classification.kind === "item-definition") {
-      nextLookups.push(
-        `resourcepack search-models ${version} --contains ${
-          options.path
-            .split("/")
-            .pop()
-            ?.replace(/\.json$/, "") ?? options.path
-        }`,
-      );
-    }
-    nextLookups.push(
-      `resourcepack assets search ${version} --contains ${options.path.split("/").pop() ?? options.path}`,
-    );
-  } else {
-    nextLookups.push(`minecraft search-all ${JSON.stringify(options.path)}`);
-  }
-  return {
-    schemaVersion: 1,
-    edition,
-    version,
-    path: options.path,
-    classification,
-    schema,
-    nextLookups,
-    notes: [
-      ...classification.notes,
-      ...(schema?.notes ?? []),
-      "Use validate-files only as a conservative preflight; unvalidated gaps are not proof that a custom file is invalid.",
-    ],
-  };
 }
 
 function normalizeLimit(limit: number | undefined, defaultLimit: number, maxLimit: number): number {
@@ -6836,7 +6552,7 @@ export function getPackMigrationPlan(options: PackMigrationPlanOptions): PackMig
   const limit = normalizeLimit(options.limit, 50, 500);
   const classification = classifyPackFiles({
     paths: options.paths ?? [],
-    domain: options.domain,
+    domain: assertPackFormatDomain(options.domain),
   });
   const versionComparison = compareVersions(editionId, from, to);
   const schemaLookups = classification.files
@@ -6928,7 +6644,7 @@ export function getPackMigrationPlan(options: PackMigrationPlanOptions): PackMig
   });
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     edition: editionId,
     domain: options.domain,
     from,
@@ -6948,21 +6664,6 @@ export function getPackMigrationPlan(options: PackMigrationPlanOptions): PackMig
     pathChanges,
     schemaChanges,
     considerations,
-    recommendedChecks:
-      options.domain === "datapack"
-        ? [
-            "datapack classify-files",
-            "datapack file-schema",
-            "datapack compare-schema",
-            "datapack compare-commands",
-            "datapack compare-vanilla-paths",
-          ]
-        : [
-            "resourcepack classify-files",
-            "resourcepack file-schema",
-            "resourcepack compare-vanilla-paths",
-            "resourcepack search-models",
-          ],
   };
 }
 

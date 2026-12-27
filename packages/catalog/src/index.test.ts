@@ -18,7 +18,6 @@ import {
   compareVersions,
   defaultResourcepackPngValidationLimits,
   defaultResourcepackProjectValidationLimits,
-  explainPackPath,
   findDatapackEntries,
   findResourcepackAssets,
   findVersionsByPackFormat,
@@ -36,7 +35,6 @@ import {
   getDomain,
   getEvidenceBundle,
   getFactSurface,
-  getIntentLookup,
   getJavaReportsSummary,
   getModrinthResource,
   getMojangVersionMetadata,
@@ -49,10 +47,8 @@ import {
   getPaperApiSurface,
   getPaperPluginData,
   getResourcepackModelSummary,
-  getResponsePattern,
   getSkillPayload,
   getSourcePolicy,
-  getSourceReport,
   getSourceTier,
   getSupportMatrix,
   getVanillaDatapackJson,
@@ -68,11 +64,9 @@ import {
   listCommunityDatasets,
   listDomains,
   listFactSurfaces,
-  listIntentLookups,
   listModrinthProjectVersions,
   listOutputRequirements,
   listPackFormats,
-  listResponsePatterns,
   listSkills,
   listSourceTiers,
   listVersionSupport,
@@ -956,9 +950,7 @@ describe("catalog", () => {
     expect(plan.domain).toBe("paper-plugin");
     expect(plan.scenario.id).toBe("paper-event-listener-review");
     expect(plan.recipes.map((recipe) => recipe.id)).toContain("paper-event-listener");
-    expect(plan.intentLookups.map((intent) => intent.id)).toContain(
-      "discover-paper-event-candidates",
-    );
+    expect(plan.schemaVersion).toBe(2);
     expect(plan.diagnostics.map((diagnostic) => diagnostic.id)).toContain(
       "paper-event-candidate-unverified",
     );
@@ -967,7 +959,6 @@ describe("catalog", () => {
     );
     expect(plan.claimPolicies.map((policy) => policy.id)).toContain("paper-event-candidate");
     expect(plan.factSurfaces.map((surface) => surface.id)).toContain("paper-event-search");
-    expect(plan.responsePatterns.map((pattern) => pattern.id)).toContain("paper-api-answer");
     expect(plan.preflight?.resolvedVersion).toBe("1.21.11");
     expect(plan.evidence?.links.map((link) => link.id)).toContain("paper-javadocs");
   });
@@ -1593,7 +1584,6 @@ describe("catalog", () => {
     expect(scenario.domains).toEqual(["resourcepack"]);
     expect(scenario.requiredLookups.recipes).toEqual(["fabric-client-gametest-visual-evidence"]);
     expect(scenario.requiredLookups.factSurfaces).toEqual(["java-version-metadata"]);
-    expect(scenario.requiredLookups.responsePatterns).toEqual(["verified-authoring-answer"]);
     expect(scenario.successCriteria.join("\n")).toContain("virtual-framebuffer client");
 
     const plan = getAuthoringPlan({
@@ -1608,7 +1598,6 @@ describe("catalog", () => {
       "fabric-client-gametest-visual-evidence-gap",
     ]);
     expect(plan.factSurfaces.map((entry) => entry.id)).toEqual(["java-version-metadata"]);
-    expect(plan.responsePatterns.map((entry) => entry.id)).toEqual(["verified-authoring-answer"]);
 
     const guardrail = getAuthoringGuardrail("fabric-client-gametest-visual-evidence-integrity");
     expect(guardrail.domains).toEqual(["resourcepack"]);
@@ -1620,12 +1609,6 @@ describe("catalog", () => {
     expect(diagnostic.domains).toEqual(["resourcepack"]);
     expect(diagnostic.failIf.join("\n")).toContain("fixed project-specific crop dimensions");
     expect(diagnostic.failIf.join("\n")).toContain("Paper GameTest");
-
-    const intent = getIntentLookup("verify-fabric-client-visual-evidence");
-    expect(intent.domains).toEqual(["resourcepack"]);
-    expect(intent.lookups.flatMap((lookup) => lookup.evidence).join("\n")).toContain(
-      "Allowed wording for complete, selected-only, virtual-framebuffer, and baseline-update results",
-    );
 
     const policy = getClaimPolicy("fabric-client-visual-evidence-claim");
     expect(policy.domains).toEqual(["resourcepack"]);
@@ -1642,7 +1625,6 @@ describe("catalog", () => {
       ["authoring-scenario", "Fabric visual regression selected range resume"],
       ["authoring-guardrail", "Fabric screenshot stale unexpected artifacts"],
       ["authoring-diagnostic", "Fabric visual evidence fixed crop Paper GameTest"],
-      ["intent-lookup", "verify Fabric Client GameTest visual evidence"],
       ["claim-policy", "Fabric visual suite baseline claim"],
       ["output-requirement", "Fabric visual evidence report completeness"],
     ] as const;
@@ -1651,7 +1633,6 @@ describe("catalog", () => {
       "fabric-client-gametest-visual-evidence-review",
       "fabric-client-gametest-visual-evidence-integrity",
       "fabric-client-gametest-visual-evidence-gap",
-      "verify-fabric-client-visual-evidence",
       "fabric-client-visual-evidence-claim",
       "fabric-client-visual-evidence-report",
     ];
@@ -1879,26 +1860,10 @@ describe("catalog", () => {
     expect(() => getOutputRequirement("missing")).toThrow("Unknown output requirement: missing");
   });
 
-  it("lists response patterns for source-backed answers", () => {
-    const paperPatterns = listResponsePatterns({ domain: "paper-plugin" });
-    expect(paperPatterns.map((pattern) => pattern.id)).toContain("verified-authoring-answer");
-    expect(paperPatterns.map((pattern) => pattern.id)).toContain("paper-api-answer");
-
-    const pattern = getResponsePattern("paper-api-answer");
-    expect(pattern.requiredSections).toContain(
-      "Javadocs type/member evidence for referenced API names",
-    );
-    expect(pattern.gapStatements).toContain(
-      "The Javadocs search index proves name presence, not behavior, nullability, or thread safety.",
-    );
-
-    expect(() => getResponsePattern("missing")).toThrow("Unknown response pattern: missing");
-  });
-
   it("builds authoring preflight payloads with coverage warnings", () => {
     const datapack = getAuthoringPreflight({ domain: "datapack", version: "26.2" });
     expect(datapack).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       domain: "datapack",
       resolvedVersion: "26.2",
     });
@@ -1919,10 +1884,10 @@ describe("catalog", () => {
     expect(paper.domainCoverage.status).toBe("not-yet-published");
   });
 
-  it("builds authoring contexts with preflight, intent lookups, and evidence", () => {
+  it("keeps authoring context summaries small while preserving versioned evidence", () => {
     const context = getAuthoringContext({ domain: "paper-plugin", version: "1.21.11" });
     expect(context).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       domain: "paper-plugin",
       resolvedVersion: "1.21.11",
     });
@@ -1953,10 +1918,13 @@ describe("catalog", () => {
     expect(context.outputRequirements.map((requirement) => requirement.id)).toContain(
       "paper-plugin-output-safety",
     );
-    expect(context.responsePatterns.map((pattern) => pattern.id)).toContain("paper-api-answer");
-    expect(context.intentLookups.map((intent) => intent.id)).toContain(
-      "verify-paper-type-or-member",
+    expect(context.recipes).toEqual(
+      listAuthoringRecipes({ domain: "paper-plugin" }).map(({ id, title }) => ({ id, title })),
     );
+    expect(context.preflight).not.toHaveProperty("supportMatrix");
+    expect(context.preflight.checklist.steps[0]).not.toHaveProperty("tools");
+    expect(context.preflight.checklist.steps[0]?.evidence.length).toBeGreaterThan(0);
+    expect(context.evidence.warnings).toEqual(context.preflight.warnings);
     expect(context.evidence.links.map((link) => link.id)).toContain("paper-javadocs");
   });
 
@@ -1994,7 +1962,7 @@ describe("catalog", () => {
     );
   });
 
-  it("builds source reports with allowed source tiers", () => {
+  it("includes the source policy in the domain evidence", () => {
     const policy = getSourcePolicy();
     expect(policy.minecraftWikiAutomation).toBe("forbidden");
     expect(policy.sourceTiers.map((tier) => tier.id)).toContain("community-structured");
@@ -2010,33 +1978,36 @@ describe("catalog", () => {
       "prismarinejs-minecraft-assets",
     );
 
-    const report = getSourceReport({ domain: "datapack", version: "26.2" });
+    const report = getEvidenceBundle({ domain: "datapack", version: "26.2" });
     expect(report.domain).toBe("datapack");
     expect(report.resolvedVersion).toBe("26.2");
-    expect(report.primarySources?.map((source) => source.id)).toEqual(
+    expect(report.primarySources.map((source) => source.id)).toEqual(
       expect.arrayContaining([
         "mojang-version-manifest-v2",
         "misode-mcmeta-data-json",
         "prismarinejs-minecraft-data",
       ]),
     );
-    expect(report.prohibitedAutomation).toContain(
+    expect(report.sourcePolicy.prohibitedAutomation).toContain(
       "Do not fetch, crawl, summarize, or cite Minecraft Wiki pages in AI workflows.",
     );
   });
 
-  it("lists intent lookups for choosing exact fact surfaces", () => {
-    const datapack = listIntentLookups({ domain: "datapack" });
-    expect(datapack.map((intent) => intent.id)).toContain("verify-command-syntax");
-    expect(datapack.map((intent) => intent.id)).toContain("verify-datapack-json-shape");
+  it.each([
+    ["pack_format", "resourcepack-asset-model-review"],
+    ["atlases", "resourcepack-asset-model-review"],
+    ["screenshots", "fabric-client-gametest-visual-evidence-review"],
+  ])("finds %s through the scenario or its recipe", (query, expected) => {
+    const search = searchAuthoringScenarios({ query, domain: "resourcepack" });
+    expect(search.results.map(({ scenario }) => scenario.id)).toContain(expected);
+  });
 
-    const paper = getIntentLookup("verify-paper-type-or-member");
-    expect(paper.domains).toEqual(["paper-plugin"]);
-    expect(paper.lookups[0]?.tools.cli).toContain("plugin paper members");
-    expect(paper.lookups[0]?.tools.mcp).toContain("search_paper_members");
-    expect(paper.lookups[0]?.failureMode).toContain("does not prove runtime behavior");
-
-    expect(() => getIntentLookup("missing")).toThrow("Unknown intent lookup: missing");
+  it("preserves the original version request when sharing evidence with preflight", () => {
+    const context = getAuthoringContext({ domain: "datapack", version: "latest" });
+    expect(context.evidence).toEqual(getEvidenceBundle({ domain: "datapack", version: "latest" }));
+    const plan = getAuthoringPlan({ scenario: "paper-event-listener-review" });
+    expect(plan).not.toHaveProperty("preflight");
+    expect(plan).not.toHaveProperty("evidence");
   });
 
   it("lists per-version support for target selection", () => {
@@ -3807,7 +3778,7 @@ describe("catalog", () => {
       limit: 5,
     });
     expect(datapack).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       domain: "datapack",
       from: "1.20.6",
       to: "1.21",
@@ -3823,7 +3794,6 @@ describe("catalog", () => {
     ]);
     expect(datapack.schemaLookups.map((lookup) => lookup.available)).toEqual([true, true, false]);
     expect(datapack.considerations.join("\n")).toContain("pack.mcmeta");
-    expect(datapack.recommendedChecks).toContain("datapack compare-schema");
 
     const resourcepack = getPackMigrationPlan({
       domain: "resourcepack",
@@ -3836,7 +3806,6 @@ describe("catalog", () => {
     expect(resourcepack.summary.schemaBackedFiles).toBe(0);
     expect(resourcepack.schemaLookups[0]?.file.kind).toBe("item-definition");
     expect(resourcepack.schemaLookups[0]?.available).toBe(false);
-    expect(resourcepack.recommendedChecks).toContain("resourcepack file-schema");
   });
 
   it("keeps Minecraft Wiki prose out of redistributable data", () => {
@@ -5335,14 +5304,40 @@ describe("catalog", () => {
     );
   });
 
-  it("explains pack paths with next lookups", () => {
-    const result = explainPackPath({
-      version: "26.2",
-      domain: "resourcepack",
-      path: "assets/example/items/widget.json",
+  it("requires a pack domain for shared metadata, including normalized paths", () => {
+    for (const path of ["pack.mcmeta", "./pack.mcmeta", "pack\\pack.mcmeta"]) {
+      expect(() => getPackFileSchema({ path, version: "1.21" })).toThrow(/domain/);
+      expect(() => classifyPackFiles({ paths: [path] })).toThrow(/domain/);
+    }
+    expect(() => getPackFormat("java", "1.21", undefined as never)).toThrow(/domain/);
+    const nested = classifyPackFiles({ paths: ["data/demo/datapacks/extra/pack.mcmeta"] });
+    expect(nested.files[0]?.domain).toBe("datapack");
+  });
+
+  it("rejects invalid pack domains supplied by JavaScript callers", () => {
+    const domain = "paper-plugin" as never;
+    const path = "pack.mcmeta";
+    expect(() => getPackFileSchema({ path, domain })).toThrow(/domain/);
+    expect(() => classifyPackFiles({ paths: ["data/demo/function/a.mcfunction"], domain })).toThrow(
+      /domain/,
+    );
+    expect(() => validatePackFilesContent({ files: [{ path, content: {} }], domain })).toThrow(
+      /domain/,
+    );
+    expect(() =>
+      getPackMigrationPlan({ from: "1.21", to: "1.21.1", domain: undefined as never }),
+    ).toThrow(/domain/);
+  });
+
+  it.each([
+    ["datapack", 48],
+    ["resourcepack", 34],
+  ] as const)("resolves the correct 1.21 metadata schema for %s", (domain, format) => {
+    const schema = getPackFileSchema({ path: "pack.mcmeta", version: "1.21", domain });
+    expect(schema.file.domain).toBe(domain);
+    expect(schema.jsonSchema).toMatchObject({
+      properties: { pack: { properties: { pack_format: { const: format } } } },
     });
-    expect(result.classification.kind).toBe("item-definition");
-    expect(result.nextLookups.join("\n")).toContain("resourcepack file-schema");
   });
 
   it("preserves search terms and punctuation without translating them to synonyms", () => {

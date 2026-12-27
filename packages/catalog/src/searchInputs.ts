@@ -71,8 +71,6 @@ const catalogKind = type.enumerated(
   "authoring-diagnostic",
   "claim-policy",
   "output-requirement",
-  "response-pattern",
-  "intent-lookup",
   "source-tier",
   "community-dataset",
   "version-support",
@@ -98,7 +96,6 @@ const catalog = type({
 export const searchInputs = {
   authoringScenarios: type({ ...scopedQuery, limit: "number.integer >= 1 & number <= 100 = 10" }),
   catalog,
-  communityDatasets: catalog.omit("kind"),
   crossSearch: type({
     ...scopedQuery,
     ...versioned,
@@ -164,7 +161,6 @@ function inputJsonSchema(input: Pick<typeof paperTypes, "toJsonSchema">): Search
 export const searchInputJsonSchemas = {
   authoringScenarios: inputJsonSchema(searchInputs.authoringScenarios),
   catalog: inputJsonSchema(searchInputs.catalog),
-  communityDatasets: inputJsonSchema(searchInputs.communityDatasets),
   crossSearch: inputJsonSchema(searchInputs.crossSearch),
   datapackEntries: inputJsonSchema(searchInputs.datapackEntries),
   resourcepackAssetFind: inputJsonSchema(searchInputs.resourcepackAssetFind),

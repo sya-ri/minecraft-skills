@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": "minecraft-skills fact surfaces, authoring guardrails, and intent lookup routing",
+  "generatedFrom": "minecraft-skills fact surfaces and authoring guardrails",
   "policies": [
     {
       "id": "version-specific-fact",
       "domains": ["datapack", "resourcepack", "paper-plugin"],
       "claim": "A Minecraft fact applies to a specific target version.",
       "requiredEvidence": [
-        "resolved target version from authoring preflight, authoring context, or version detail",
+        "resolved target version from authoring preflight or version detail",
         "version support entry or evidence bundle for the target domain/version"
       ],
       "allowedWording": [
@@ -22,27 +22,14 @@
       ],
       "tools": {
         "cli": [
-          "datapack context",
-          "resourcepack context",
-          "plugin paper context",
           "minecraft support",
           "minecraft show",
           "datapack evidence",
           "resourcepack evidence",
           "plugin paper evidence"
         ],
-        "mcp": [
-          "get_authoring_context",
-          "list_version_support",
-          "get_version",
-          "get_evidence_bundle"
-        ],
-        "packageApis": [
-          "getAuthoringContext",
-          "listVersionSupport",
-          "getVersionDetail",
-          "getEvidenceBundle"
-        ]
+        "mcp": ["list_version_support", "get_version", "get_evidence_bundle"],
+        "packageApis": ["listVersionSupport", "getVersionDetail", "getEvidenceBundle"]
       },
       "failureMode": "The answer can silently apply facts from the wrong Minecraft or Paper version."
     },

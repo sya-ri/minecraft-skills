@@ -4,7 +4,7 @@ export const searchGuidance =
   "Use literal search terms. Preserve namespace IDs, paths, project titles and content literals in any language.";
 
 export const operationGuidance =
-  "For validation, call the matching tool directly with the supplied data or use the CLI for files on disk. Use get_pack_migration_plan with domain, from and to for pack migrations. For Modrinth compatibility, pass projects and any gameVersion or loader constraints to resolve_modrinth_compatibility. Use search_all for text searches.";
+  "For validation, call the matching tool directly with the supplied data or use the CLI for files on disk. Specify domain for pack.mcmeta. If the pack type is unclear, ask. Use get_pack_migration_plan with domain, from and to for pack migrations. For Modrinth compatibility, pass projects and any gameVersion or loader constraints to resolve_modrinth_compatibility. Use search_all for text searches.";
 
 const promptArguments = [
   {
@@ -74,7 +74,7 @@ export function getMinecraftSkillsPrompt(
     ...definition.checks,
     operationGuidance,
     `Search only when needed. Use search_catalog or search_authoring_scenarios with query, domain and limit=3. ${searchGuidance} Reply in the user's requested language.`,
-    "A matching get_authoring_plan already includes preflight and evidence. For a specific procedure use get_authoring_recipe directly.",
+    "Use get_authoring_recipe for one procedure. For a scenario, get_authoring_plan includes preflight and evidence only when you pass version.",
     "Check coverage before claiming compatibility. Use get_data_manifest for missing optional data and fetch_data only when needed and permitted. Prefer official sources. Do not fetch, summarize or cite Minecraft Wiki pages.",
     "Report what you verified, any incomplete checks and what still requires a runtime test.",
   ]

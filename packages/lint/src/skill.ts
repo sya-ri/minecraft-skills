@@ -103,8 +103,21 @@ function checkMetadata(input: SkillInput, lines: string[], errors: SkillDiagnost
   }
 }
 
-const nonCli =
-  /\bmcp\b|@minecraft-skills\/(?:catalog|mcp)\b|\b(?:get|list|search|compare|validate|inspect|analyze|suggest)_[a-z_]+\b/i;
+// Bundle the registered names so the offline linter needs no running MCP server.
+declare const __MCP_TOOL_NAMES__: readonly string[];
+const mcpTools = new Set(__MCP_TOOL_NAMES__);
+
+function hasNonCliReference(line: string, fenced: boolean): boolean {
+  // CLI arguments can be arbitrary search strings, identifiers and file paths.
+  if (fenced && /^\s*minecraft-skills\s/iu.test(line)) return false;
+  if (/^\s*\$\s+minecraft-skills\s/iu.test(line)) return false;
+  const prose = line.replace(/`\s*(?:\$\s+)?minecraft-skills\s+[^`]*`/giu, " ");
+  if (/@minecraft-skills\/(?:catalog|mcp)\b/iu.test(prose)) return true;
+  for (const [token] of prose.matchAll(/(?<![\w./\\:-])[a-z][a-z0-9_]*(?![\w/\\-]|[.:]\w)/giu)) {
+    if (token.toLowerCase() === "mcp" || mcpTools.has(token)) return true;
+  }
+  return false;
+}
 
 // The public list can include both a group name and its subcommands. Prefer
 // the latter to keep an internal alias such as "domain" from hiding a typo.
@@ -198,7 +211,8 @@ export function lintSkill(input: SkillInput): SkillDiagnostic[] {
     for (const [index, line] of text.entries()) {
       const fail = (code: string, message: string) =>
         errors.push({ path, line: index + 1, code, message, severity: "error" });
-      if (nonCli.test(line)) {
+      if (/^\s*(?:`{3}|~~~)/.test(line)) fenced = !fenced;
+      if (hasNonCliReference(line, fenced)) {
         fail("skill.cli-only", "Document the public CLI entrypoint in distributed skill files.");
       }
       // A version in a heading or historical example is not a declaration of the latest release.
@@ -219,7 +233,6 @@ export function lintSkill(input: SkillInput): SkillDiagnostic[] {
       }
 
       if (!input.cliCommands) continue;
-      if (/^\s*(?:`{3}|~~~)/.test(line)) fenced = !fenced;
       if (hasUnknownCommand(line, fenced, input.cliCommands, groups)) {
         fail("skill.cli-command", "Use a registered minecraft-skills command in this example.");
       }

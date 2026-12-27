@@ -157,11 +157,9 @@ export const AuthoringRecipeIndex = type({
 
 export const AuthoringScenarioLookups = type({
   recipes: "string[]",
-  intents: "string[]",
   diagnostics: "string[]",
   claimPolicies: "string[]",
   factSurfaces: "string[]",
-  responsePatterns: "string[]",
 });
 
 export const AuthoringScenario = type({
@@ -260,51 +258,6 @@ export const OutputRequirementIndex = type({
   schemaVersion: "1",
   generatedFrom: "string",
   requirements: OutputRequirement.array(),
-});
-
-export const ResponsePattern = type({
-  id: "string",
-  domains: DomainId.array(),
-  title: "string",
-  useWhen: "string[]",
-  requiredSections: "string[]",
-  evidenceStatements: "string[]",
-  gapStatements: "string[]",
-  mustAvoid: "string[]",
-  failureMode: "string",
-});
-
-export const ResponsePatternIndex = type({
-  schemaVersion: "1",
-  generatedFrom: "string",
-  patterns: ResponsePattern.array(),
-});
-
-export const IntentLookupToolRefs = type({
-  cli: "string[]",
-  mcp: "string[]",
-  packageApis: "string[]",
-});
-
-export const IntentLookupStep = type({
-  purpose: "string",
-  tools: IntentLookupToolRefs,
-  evidence: "string[]",
-  failureMode: "string",
-});
-
-export const IntentLookup = type({
-  id: "string",
-  domains: DomainId.array(),
-  title: "string",
-  when: "string[]",
-  lookups: IntentLookupStep.array(),
-});
-
-export const IntentLookupIndex = type({
-  schemaVersion: "1",
-  generatedFrom: "string",
-  intents: IntentLookup.array(),
 });
 
 export const VersionSummary = type({
@@ -633,11 +586,6 @@ export type ClaimPolicyData = typeof ClaimPolicy.infer;
 export type ClaimPolicyIndexData = typeof ClaimPolicyIndex.infer;
 export type OutputRequirementData = typeof OutputRequirement.infer;
 export type OutputRequirementIndexData = typeof OutputRequirementIndex.infer;
-export type ResponsePatternData = typeof ResponsePattern.infer;
-export type ResponsePatternIndexData = typeof ResponsePatternIndex.infer;
-export type IntentLookupData = typeof IntentLookup.infer;
-export type IntentLookupIndexData = typeof IntentLookupIndex.infer;
-export type IntentLookupStepData = typeof IntentLookupStep.infer;
 export type FactSurfaceData = typeof FactSurface.infer;
 export type FactSurfaceIndexData = typeof FactSurfaceIndex.infer;
 export type DomainData = typeof Domain.infer;

@@ -29,10 +29,8 @@ import {
   listCliCommands,
   listDomains,
   listFactSurfaces,
-  listIntentLookups,
   listOutputRequirements,
   listReferences,
-  listResponsePatterns,
   listVersions,
   validatePackFileContent,
 } from "@minecraft-skills/catalog";
@@ -55,6 +53,7 @@ import {
 } from "./javaReports.js";
 import { buildJavaVersionDetail } from "./javaVersionDetail.js";
 import { ingestJavaVersionDetails } from "./javaVersionDetails.js";
+import { readMcpToolNames } from "./mcpToolNames.js";
 import { runPackageSmoke } from "./packageSmoke.js";
 import { ingestPaperApiIndexes } from "./paperApiIndexes.js";
 import { ingestPaperApiSurfaces } from "./paperApiSurfaces.js";
@@ -458,11 +457,7 @@ type DataManifestEntry = {
 
 function collectPublicEntrypoints(root: string): PublicEntrypoints {
   const cliCommands = new Set(listCliCommands());
-  const mcpTools = new Set(
-    [
-      ...readFileSync(join(root, "packages/mcp/src/tools.ts"), "utf8").matchAll(/name: "([^"]+)"/g),
-    ].map((match) => match[1] ?? ""),
-  );
+  const mcpTools = new Set(readMcpToolNames(root));
   const packageApis = new Set(Object.keys(catalogModule));
   return {
     cliCommands,
@@ -729,9 +724,6 @@ function requireAuthoringScenarios(root: string, messages: string[]): void {
   const recipeDomains = new Map(
     listAuthoringRecipes().map((recipe) => [recipe.id, recipe.domains] as const),
   );
-  const intentDomains = new Map(
-    listIntentLookups().map((intent) => [intent.id, intent.domains] as const),
-  );
   const diagnosticDomains = new Map(
     listAuthoringDiagnostics().map((diagnostic) => [diagnostic.id, diagnostic.domains] as const),
   );
@@ -741,17 +733,12 @@ function requireAuthoringScenarios(root: string, messages: string[]): void {
   const factSurfaceDomains = new Map(
     listFactSurfaces().map((surface) => [surface.id, surface.domains] as const),
   );
-  const responsePatternDomains = new Map(
-    listResponsePatterns().map((pattern) => [pattern.id, pattern.domains] as const),
-  );
   const ids = new Set<string>();
   const referenced = {
     recipes: recipeDomains,
-    intents: intentDomains,
     diagnostics: diagnosticDomains,
     claimPolicies: claimPolicyDomains,
     factSurfaces: factSurfaceDomains,
-    responsePatterns: responsePatternDomains,
   };
   for (const scenario of listAuthoringScenarios()) {
     const prefix = `authoring scenario ${scenario.id}`;
@@ -875,95 +862,6 @@ function requireOutputRequirements(root: string, messages: string[]): void {
     }
     if (!requirement.failureMode) {
       messages.push(`${prefix} must describe a failure mode`);
-    }
-  }
-}
-
-function requireResponsePatterns(root: string, messages: string[]): void {
-  requireDataFile(root, "response-patterns.json", messages);
-  const domains = new Set(listDomains().map((domain) => domain.id));
-  const ids = new Set<string>();
-  for (const pattern of listResponsePatterns()) {
-    const prefix = `response pattern ${pattern.id}`;
-    if (ids.has(pattern.id)) {
-      messages.push(`${prefix} must not be duplicated`);
-    }
-    ids.add(pattern.id);
-    if (pattern.domains.length === 0) {
-      messages.push(`${prefix} must list at least one domain`);
-    }
-    for (const domain of pattern.domains) {
-      if (!domains.has(domain)) {
-        messages.push(`${prefix} references unknown domain: ${domain}`);
-      }
-    }
-    if (pattern.useWhen.length === 0) {
-      messages.push(`${prefix} must describe when to use it`);
-    }
-    if (pattern.requiredSections.length === 0) {
-      messages.push(`${prefix} must list required answer sections`);
-    }
-    if (pattern.evidenceStatements.length === 0) {
-      messages.push(`${prefix} must list evidence statements`);
-    }
-    if (pattern.gapStatements.length === 0) {
-      messages.push(`${prefix} must list gap statements`);
-    }
-    if (pattern.mustAvoid.length === 0) {
-      messages.push(`${prefix} must list avoided response patterns`);
-    }
-    if (!pattern.failureMode) {
-      messages.push(`${prefix} must describe a failure mode`);
-    }
-  }
-}
-
-function requireIntentLookups(
-  root: string,
-  publicEntrypoints: PublicEntrypoints,
-  messages: string[],
-): void {
-  requireDataFile(root, "intent-lookups.json", messages);
-  const domains = new Set(listDomains().map((domain) => domain.id));
-  const ids = new Set<string>();
-  for (const intent of listIntentLookups()) {
-    const prefix = `intent lookup ${intent.id}`;
-    if (ids.has(intent.id)) {
-      messages.push(`${prefix} must not be duplicated`);
-    }
-    ids.add(intent.id);
-    if (intent.domains.length === 0) {
-      messages.push(`${prefix} must list at least one domain`);
-    }
-    for (const domain of intent.domains) {
-      if (!domains.has(domain)) {
-        messages.push(`${prefix} references unknown domain: ${domain}`);
-      }
-    }
-    if (intent.when.length === 0) {
-      messages.push(`${prefix} must describe when to use it`);
-    }
-    if (intent.lookups.length === 0) {
-      messages.push(`${prefix} must list at least one lookup`);
-    }
-    for (const [index, lookup] of intent.lookups.entries()) {
-      const lookupPrefix = `${prefix} lookup ${index + 1}`;
-      if (lookup.evidence.length === 0) {
-        messages.push(`${lookupPrefix} must list evidence expectations`);
-      }
-      if (!lookup.failureMode) {
-        messages.push(`${lookupPrefix} must describe a failure mode`);
-      }
-      if (
-        lookup.tools.cli.length === 0 &&
-        lookup.tools.mcp.length === 0 &&
-        lookup.tools.packageApis.length === 0
-      ) {
-        messages.push(
-          `${lookupPrefix} must expose at least one CLI, MCP, or package API entrypoint`,
-        );
-      }
-      requirePublicEntrypoints(lookupPrefix, lookup.tools, publicEntrypoints, messages);
     }
   }
 }
@@ -1180,8 +1078,6 @@ export function validateRepository(): ValidationResult {
   requireAuthoringScenarios(root, messages);
   requireClaimPolicies(root, publicEntrypoints, messages);
   requireOutputRequirements(root, messages);
-  requireResponsePatterns(root, messages);
-  requireIntentLookups(root, publicEntrypoints, messages);
   requirePackContentValidationSamples(root, messages);
 
   if (catalog.supportPolicy.javaPrimarySince !== "1.13") {

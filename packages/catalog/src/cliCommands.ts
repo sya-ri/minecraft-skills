@@ -25,7 +25,6 @@ for (const [path, action] of Object.entries({
   "minecraft pack-format": "pack-format",
   "minecraft versions-for-pack-format": "versions-for-pack-format",
   "minecraft vanilla-inventory": "vanilla-inventory",
-  "minecraft sources": "source-report",
   "minecraft search": "catalog-search",
   "minecraft search-all": "search-all",
   "minecraft registry-entries": "registry-entries",
@@ -34,7 +33,6 @@ for (const [path, action] of Object.entries({
   "minecraft entity-metadata": "entity-metadata",
   "minecraft compare-registry-entries": "compare-registry-entries",
   "minecraft analyze-performance": "analyze-minecraft-performance",
-  "minecraft explain-path": "explain-path",
   "minecraft analyze-log": "analyze-minecraft-log",
   "minecraft inspect-java-targets": "inspect-java-targets",
   "minecraft validate-access-list": "validate-server-access-list",
@@ -74,7 +72,6 @@ for (const [path, action] of Object.entries({
   "domain list": "domains",
   "domain show": "domain",
   "source policy": "source-policy",
-  "source report": "source-report",
   "source tiers": "source-tiers",
   "source tier": "source-tier",
   "source datasets": "community-datasets",
@@ -95,7 +92,6 @@ for (const [path, action] of Object.entries({
   "resourcepack assets fetch": "resourcepack-assets-fetch",
   "resourcepack assets search": "resourcepack-assets-search",
   "resourcepack assets find": "resourcepack-assets-find",
-  "resourcepack assets related": "resourcepack-assets-related",
   "resourcepack assets get": "resourcepack-assets-get",
   "plugin paper api": "paper-api",
   "plugin paper api-index": "paper-api-index",
@@ -152,27 +148,15 @@ for (const domain of ["datapack", "resourcepack", "paper-plugin"] as const) {
     guardrail: "authoring-guardrail",
     diagnostics: "authoring-diagnostics",
     diagnostic: "authoring-diagnostic",
-    intents: "intent-lookups",
-    intent: "intent-lookup",
     "fact-surfaces": "fact-surfaces",
     "fact-surface": "fact-surface",
     "claim-policies": "claim-policies",
     "claim-policy": "claim-policy",
     "output-requirements": "output-requirements",
     "output-requirement": "output-requirement",
-    "response-patterns": "response-patterns",
-    "response-pattern": "response-pattern",
   })) {
     const positionalDomain = ["context", "preflight", "evidence", "checklist"].includes(name);
-    const domainOption = name.endsWith("s") || name === "scenario-search" || name === "search";
-    commands.set(
-      `${group} ${name}`,
-      positionalDomain
-        ? { action, domain, positionalDomain }
-        : domainOption
-          ? { action, domain }
-          : { action },
-    );
+    commands.set(`${group} ${name}`, { action, domain, positionalDomain });
   }
 }
 

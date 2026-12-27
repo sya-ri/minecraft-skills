@@ -27,13 +27,15 @@ the type unclear, ask whether the user has a data pack or a resource pack.
 | Goal | CLI after `minecraft-skills` | MCP tool and arguments |
 | --- | --- | --- |
 | Check a Paper plugin | `plugin paper validate-jar ./build/libs/example.jar` | `validate_paper_plugin_jar` with `archiveEntries` (each with `path` and `size` in bytes), `archiveEntriesComplete` and the available `pluginYml` or `paperPluginYml` text |
+| Check one data pack JSON file | `datapack validate-files 26.2 data/example/tags/item/widgets.json` | `validate_pack_files` with `{"domain":"datapack","version":"26.2","files":[{"path":"data/example/tags/item/widgets.json","content":{"values":[]}}]}` |
 | Plan a resource pack migration | `resourcepack migration-plan 1.21.11 26.2` | `get_pack_migration_plan` with `{"domain":"resourcepack","from":"1.21.11","to":"26.2"}` |
 | Compare published Modrinth versions | `modrinth compatibility sodium iris --loader fabric` | `resolve_modrinth_compatibility` with `{"projects":["sodium","iris"],"loader":"fabric"}` |
 | Find a resource pack path | `minecraft search-all items/bundle.json --domain resourcepack --version 26.2` | `search_all` with `{"query":"items/bundle.json","domain":"resourcepack","version":"26.2"}` |
 
 The search domains are `datapack`, `resourcepack` and `paper-plugin`.
-Paper commands use the CLI prefix `plugin paper`. Pack migrations accept only the two pack domains.
-The CLI rejects a conflicting `--domain` and repeated search options.
+Paper commands use the CLI prefix `plugin paper`. For pack formats, migrations and file
+validation, select `datapack` or `resourcepack`. The CLI rejects a conflicting `--domain`,
+repeated search options and guidance IDs outside the selected group.
 
 Use short indexed terms for search. Whitespace separates terms, and punctuation in IDs,
 paths and API names stays intact. Catalog and scenario matches include the fields that matched.
@@ -79,7 +81,7 @@ subcommands in its table.
 | [`rcon`](#minecraft-skills-rcon) | Permission-gated RCON configuration and execution. |
 | [`data`](#minecraft-skills-data) | Heavy-data manifests, downloads, cache inspection, and coverage. |
 | [`skill`](#minecraft-skills-skill) | Bundled Agent Skill discovery and export. |
-| [`source`](#minecraft-skills-source) | Source policy, provenance reports, tiers, and structured datasets. |
+| [`source`](#minecraft-skills-source) | Source policy, tiers, and structured datasets. |
 | [`domain`](#minecraft-skills-domain) | Supported authoring-domain discovery. |
 | [`reference`](#minecraft-skills-reference) | Bundled reference discovery. |
 | [`evaluation`](#minecraft-skills-evaluation) | Opt-in local MCP request, response, and quality history. |
@@ -89,24 +91,28 @@ subcommands in its table.
 The `datapack`, `resourcepack`, and `plugin paper` CLI groups share the same authoring commands.
 Replace `<domain>` below with one of those three prefixes.
 
+The CLI, MCP and catalog return `schemaVersion: 2` for context, preflight, authoring plans
+and pack migration plans. Context indexes guidance by `{id, title}` and claim policies by
+`{id, claim}`. Use the matching singular command for details. Preflight reports coverage
+for the selected version and omits tool references from checklist steps. Use
+`minecraft support-matrix` for cross-version availability or `<domain> checklist` for the full steps.
+
 | Subcommand | Purpose |
 | --- | --- |
-| `<domain> context [version]` | Get the broad domain context: preflight, guidance, scenarios, diagnostics, evidence, and response rules. |
+| `<domain> context [version]` | Get preflight, evidence and a compact index of guidance for the domain. |
 | `<domain> preflight [version]` | Check version support, available data surfaces, downloads, and known gaps before authoring. |
 | `<domain> evidence [version]` | Get the source policy, relevant files, links, and warnings for a source-backed answer. |
 | `<domain> search <query>` | Search lightweight catalog entries, optionally narrowed by entry kind. |
-| `<domain> search-scenarios <query>` | Match indexed scenario, recipe and intent fields. Choose a scenario ID for `plan`. |
-| `<domain> plan <scenario-id> [version]` | Resolve one scenario into its required recipes, diagnostics, policies, fact surfaces, and evidence. |
+| `<domain> search-scenarios <query>` | Match indexed scenario and recipe fields to find a scenario ID for `plan`. |
+| `<domain> plan <scenario-id> [version]` | Get full recipes, diagnostics, claim policies and fact surfaces. Include a version for preflight and evidence. |
 | `<domain> checklists` / `<domain> checklist` | List checklists for the domain or get its checklist. |
 | `<domain> recipes` / `<domain> recipe <id>` | List authoring workflows or get one workflow. |
 | `<domain> scenarios` / `<domain> scenario <id>` | List realistic task shapes or get one scenario. |
 | `<domain> guardrails` / `<domain> guardrail <id>` | List safety constraints or get one guardrail. |
 | `<domain> diagnostics` / `<domain> diagnostic <id>` | List final pass/fail checks or get one diagnostic. |
-| `<domain> intents` / `<domain> intent <id>` | List intent-to-lookup routes or get one route. |
 | `<domain> fact-surfaces` / `<domain> fact-surface <id>` | List what machine-verifiable surfaces can prove or get one surface. |
 | `<domain> claim-policies` / `<domain> claim-policy <id>` | List evidence and wording policies or get one policy. |
 | `<domain> output-requirements` / `<domain> output-requirement <id>` | List generated-output checks or get one requirement. |
-| `<domain> response-patterns` / `<domain> response-pattern <id>` | List answer shapes for verified facts and gaps or get one pattern. |
 
 ### `minecraft-skills minecraft`
 
@@ -119,10 +125,9 @@ Replace `<domain>` below with one of those three prefixes.
 | `support [--domain <domain>]` | List version support entries, optionally narrowed by authoring domain. |
 | `support-matrix` | Get aliases plus bundled and downloadable data availability. |
 | `pack-formats` | List known data pack and resource pack formats. |
-| `pack-format [version] [domain]` | Resolve a version's pack format. |
+| `pack-format [version] <domain>` | Specify `datapack` or `resourcepack` once, positionally or with `--domain`. The version defaults to `latest`. |
 | `versions-for-pack-format <domain> <format> [minor]` | Find versions that use a pack format. |
 | `vanilla-inventory [version]` | Get the extracted vanilla client/server path inventory. |
-| `sources [domain] [version]` | Get the same provenance report as `source report`. |
 | `search <query>` | Search catalog guidance, references, datasets, and support entries. |
 | `search-all <query> [--domain <domain>]` | Search indexed catalog records, commands, registries, schemas, paths, models, assets and Paper APIs. |
 | `registry-entries [version]` | Search official registry entry indexes. |
@@ -134,7 +139,6 @@ Replace `<domain>` below with one of those three prefixes.
 | `inspect-java-targets <jar> --java <release> [--enable-preview]` | Inspect every bounded classfile target and standard Multi-Release selection for supplied Java 8–26. |
 | `jars inventory <directory>` / `jars diff <left> <right>` | Collect and compare bounded Fabric, Paper/Bukkit and Velocity archive identities and hashes. |
 | `analyze-performance <file>` | Summarize a normalized performance time series and observed threshold violations. |
-| `explain-path [version] <path>` | Explain a data pack or resource pack path in version context. |
 | `validate-access-list <file>` | Validate canonical whitelist, operator, and ban-list JSON without returning private values. |
 | `validate-mixin-config <file>` | Preflight a bounded Mixin configuration and optional archive-entry metadata. |
 
@@ -178,7 +182,7 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-files <version> <file...>` | Validate caller-selected files against available pack schemas. |
 | `validate-project <version> <directory>` | Check a bounded local project, including function command names and supported references. Unrecognized command names leave coverage incomplete. Arguments still need verification. |
 | `resolve-tag <version> <registry> <tag> --pack-root <directory>` | Resolve an ordered pack stack's tag membership with provenance; repeat `--pack-root` from lowest to highest priority. See [tag resolution](DATAPACK_TAG_RESOLUTION.md). |
-| `migration-plan <from> <to> [path...]` | Build a version-aware migration checklist for selected paths. |
+| `migration-plan <from> <to> [path...]` | Compare formats and vanilla paths. Supply paths for file classifications and schema changes. |
 | `find <query>` | Search indexed command paths, schema fields and vanilla paths. |
 | `commands [version]` | Search the Brigadier command tree. |
 | `compare-commands <from> <to>` | Compare command-tree paths between versions. |
@@ -215,7 +219,7 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-png <file>` | Validate complete PNG container structure, methods, ordering, and CRCs. |
 | `validate-project <version> <directory> [--embedded-assets]` | Check recognized JSON, models, textures, sounds and local references. Embedded mode selects the mod root’s `assets/` and warns about missing models or textures from absent non-vanilla namespaces. |
 | `validate-translations <version> <file...> --pack-root <dir>` | Compare locale keys, duplicate-key evidence, and placeholders for selected locales. |
-| `migration-plan <from> <to> [path...]` | Build a version-aware migration checklist for selected paths. |
+| `migration-plan <from> <to> [path...]` | Compare formats and vanilla paths. Supply paths for file classifications and schema changes. |
 
 The standalone texture metadata schema covers the JSON container. Project validation also
 checks common animation fields and frame bounds when the matching PNG can be inspected.
@@ -230,7 +234,6 @@ Verify sampling and rendering in the client. For translation comparisons, includ
 | `fetch [version]` | Download the searchable asset index and, unless excluded, its archive. |
 | `search [version]` | Search cached vanilla asset paths with path filters. |
 | `find <query> [--kind <kind>]` | Search asset paths by term and optionally restrict the asset kind. |
-| `related [version] <path>` | Classify one asset path and return schema notes plus suggested next lookups. |
 | `get <version> <path>` | Download and cache one bounded asset, then report its cache metadata. |
 
 #### `minecraft-skills resourcepack sound`
@@ -381,10 +384,9 @@ See [RCON](RCON.md) for configuration locations, permission presets, and MCP beh
 | Subcommand | Purpose |
 | --- | --- |
 | `policy` | Get the project-wide source and redistribution policy. |
-| `report [domain] [version]` | Get domain/version provenance, relevant files, links, and warnings. |
 | `tiers` / `tier <id>` | List source tiers or get one tier. |
 | `datasets` / `dataset <id>` | List approved structured community datasets or get one dataset. |
-| `search <query> [--kind <source-kind>]` | Search catalog entries, optionally restricted to source tiers or community datasets. |
+| `search <query> [--kind <kind>]` | Search the catalog. Set `--kind community-dataset` for structured datasets. |
 
 ### `minecraft-skills domain`
 
@@ -445,15 +447,13 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 
 | Tools | Purpose |
 | --- | --- |
-| `search_catalog` | Search lightweight guidance, support, source, and reference entries. |
-| `get_authoring_context` | Get the broad authoring payload for a domain and optional version. |
+| `search_catalog` | Search guidance, support, sources and references. For datasets, use `{"query":"PrismarineJS","kind":"community-dataset"}`. |
+| `get_authoring_context` | Get preflight, evidence and a compact index of domain guidance. |
 | `get_authoring_preflight`, `get_evidence_bundle` | Check support and obtain provenance before authoring. |
 | `list_authoring_*`, `get_authoring_*` | Read checklists, recipes, scenarios, guardrails, and diagnostics. |
-| `search_authoring_scenarios`, `get_authoring_plan` | Search indexed fields, then pass the selected ID in `scenario` for guidance and evidence. |
+| `search_authoring_scenarios`, `get_authoring_plan` | Find a scenario ID or pass a known ID in `scenario`. Include `version` for preflight and evidence. |
 | `list_claim_policies`, `get_claim_policy` | Read evidence and wording policies. |
 | `list_output_requirements`, `get_output_requirement` | Read generated-output checks. |
-| `list_response_patterns`, `get_response_pattern` | Read answer shapes for verified facts and gaps. |
-| `list_intent_lookups`, `get_intent_lookup` | Read intent-to-lookup routes. |
 | `list_fact_surfaces`, `get_fact_surface` | Read what each machine-verifiable surface can prove. |
 
 ### Versions, Data, and Search
@@ -462,12 +462,13 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | --- | --- |
 | `latest_version`, `list_versions`, `get_version`, `compare_versions` | Resolve, list, inspect, or compare bundled Java versions. |
 | `get_support_matrix`, `list_version_support` | Inspect bundled and downloadable support by version and domain. |
-| `list_pack_formats`, `get_pack_format`, `find_versions_by_pack_format` | Navigate data pack and resource pack format mappings. |
+| `list_pack_formats`, `get_pack_format`, `find_versions_by_pack_format` | List format mappings. For either lookup, pass `domain` as `datapack` or `resourcepack`. |
 | `get_coverage_summary`, `get_data_manifest` | Inspect fact coverage and downloadable surfaces. |
 | `get_cache_status`, `fetch_data`, `clean_cache` | Inspect or manage heavy generated data. |
-| `get_pack_migration_plan` | Pass `domain`, `from`, `to` and optional `paths` for a pack migration checklist. |
+| `get_pack_migration_plan` | Pass `domain`, `from`, `to` and optional `paths` to compare formats, vanilla paths and selected schemas. |
+| `classify_pack_files`, `get_pack_file_schema` | Classify `paths` or inspect one `path` for a version. Specify `domain` for shared paths such as `pack.mcmeta`. |
+| `validate_pack_files` | Pass `domain` and a `files` array of `{path, content}` for one or more data pack or resource pack files. |
 | `search_all` | Search across the major version-aware fact surfaces. |
-| `explain_pack_path` | Interpret a pack path for the requested version. |
 
 ### Data Packs
 
@@ -477,8 +478,7 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `search_commands`, `compare_commands` | Inspect command-tree paths and changes. |
 | `search_registry_entries`, `compare_registry_entries` | Inspect official registry indexes and changes. |
 | `get_datapack_schema_surface`, `search_datapack_schema`, `compare_datapack_schema` | Inspect observed versioned JSON shapes. |
-| `classify_pack_files`, `get_pack_file_schema`, `validate_pack_files` | Classify paths and validate caller-supplied files against available schemas. |
-| `validate_datapack_json`, `validate_datapack_project` | Validate individual JSON or a bounded project and supported reference graphs. |
+| `validate_datapack_project` | Validate a bounded project and supported reference graphs. |
 | `resolve_datapack_tag` | Resolve a selected tag across ordered packs with append/replace, nested/optional entries and bounded evidence. |
 | `find_datapack_entries` | Search indexed data pack commands, schema paths and vanilla paths. |
 | `get_mojang_version_metadata`, `fetch_mojang_server_jar` | Resolve official downloads and cache a verified server JAR. |
@@ -493,7 +493,6 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | `get_resourcepack_assets_status`, `fetch_resourcepack_assets` | Inspect or populate the external vanilla asset cache. |
 | `search_resourcepack_assets`, `find_resourcepack_assets`, `get_resourcepack_asset` | Search, discover, or read cached vanilla assets. |
 | `search_vanilla_paths`, `compare_vanilla_paths` | Search or compare extracted vanilla asset paths. |
-| `classify_pack_files`, `get_pack_file_schema`, `validate_pack_files` | Classify paths and validate caller-supplied files against available schemas. |
 | `inspect_resourcepack_png_alpha_bounds`, `validate_resourcepack_png`, `validate_player_skin_layout` | Inspect PNG structure, alpha bounds, or Java skin layout. |
 | `validate_resourcepack_project` | Check known asset JSON, paired texture metadata, sounds and supported references. Set `embeddedAssets` for resources supplied by a mod. |
 | `validate_resourcepack_translations` | Compare selected locale keys and placeholders without returning values. |
@@ -524,9 +523,9 @@ Reuse stable missing-feature keys for the same capability. See [evaluation histo
 | Tools | Purpose |
 | --- | --- |
 | `list_domains`, `list_skills`, `get_skill`, `list_references` | Discover supported domains, packaged skills, and bundled references. |
-| `get_source_policy`, `get_source_report` | Read the source strategy and domain/version provenance. |
+| `get_source_policy` | Read project-wide source priorities and usage limits. For version-specific provenance use `get_evidence_bundle`. |
 | `list_source_tiers`, `get_source_tier` | Read source priority and automation rules. |
-| `list_community_datasets`, `get_community_dataset`, `search_community_datasets` | Discover approved structured datasets. |
+| `list_community_datasets`, `get_community_dataset` | List approved structured datasets or retrieve one by ID. |
 
 ### Resources
 
@@ -607,7 +606,7 @@ Set `MINECRAFT_SKILLS_CACHE_DIR` to override the cache root.
 | [Catalog Package Reference](../packages/catalog/README.md) | Complete TypeScript API examples and behavior. |
 
 Minecraft Wiki is human-only background for this project. Automated workflows should use bundled
-data, allowed structured datasets, official sources, and source reports as defined by the
+data, allowed structured datasets, official sources, and evidence bundles as defined by the
 [Source Strategy](SOURCE_STRATEGY.md).
 
 ## Migration evidence

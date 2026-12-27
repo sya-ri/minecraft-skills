@@ -40,6 +40,8 @@ describe("MCP prompts", () => {
     for (const prompt of prompts) {
       const text = textFromPrompt(prompt.name);
       expect(text).toContain("call the matching tool directly with the supplied data");
+      expect(text).toContain("Specify domain for pack.mcmeta");
+      expect(text).toContain("preflight and evidence only when you pass version");
       expect(text).toContain("get_pack_migration_plan with domain, from and to");
       expect(text).toContain(
         "projects and any gameVersion or loader constraints to resolve_modrinth_compatibility",
