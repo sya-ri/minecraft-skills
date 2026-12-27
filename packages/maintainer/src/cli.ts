@@ -968,7 +968,7 @@ function requireIntentLookups(
   }
 }
 
-function requireSkillMetadata(
+export function requireSkillMetadata(
   root: string,
   domain: ReturnType<typeof listDomains>[number],
   cliCommands: ReadonlySet<string>,
