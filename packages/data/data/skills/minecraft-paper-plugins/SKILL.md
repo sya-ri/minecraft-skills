@@ -20,6 +20,8 @@ assumption. A Java Edition release alone does not establish Paper availability.
 - **API or migration** — Resolve `minecraft-skills plugin paper api <version>` and use
   [sources](references/sources.md) for exact member, event and version comparisons. Verify
   behavior against the matching API contract. Compile against the project's dependencies.
+- **Command** — Exercise the built handler as each supported sender. Check the reply and side
+  effects for permitted, denied, malformed and boundary inputs.
 - **Listener** — Use `minecraft-skills plugin paper recipe paper-event-listener`. Check
   registration, priority, prior-cancellation behavior, execution context and teardown. Keep MONITOR
   read-only. Unregistration does not stop a handler already running.

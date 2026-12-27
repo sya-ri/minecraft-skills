@@ -20,6 +20,7 @@
   "scripts": {
     "build": "pnpm --recursive --filter \"./packages/*\" build",
     "check": "sherif && biome check . && pnpm build && pnpm typecheck && pnpm test && pnpm validate",
+    "eval:artifacts": "node evals/run.mjs",
     "evaluation:window": "node .agents/skills/mcp-evaluation-maintenance/scripts/evaluation_window.mjs",
     "format": "biome check --write .",
     "lint": "biome check .",
@@ -27,7 +28,8 @@
     "pack:smoke": "pnpm --filter @minecraft-skills/maintainer build && node packages/maintainer/dist/cli.mjs package-smoke",
     "publish:dry-run": "pnpm --recursive --filter @minecraft-skills/data --filter @minecraft-skills/catalog --filter @minecraft-skills/lint --filter @minecraft-skills/rcon --filter minecraft-skills --filter @minecraft-skills/mcp publish --access public --dry-run --no-git-checks",
     "publish:public": "pnpm --recursive --filter @minecraft-skills/data --filter @minecraft-skills/catalog --filter @minecraft-skills/lint --filter @minecraft-skills/rcon --filter minecraft-skills --filter @minecraft-skills/mcp publish --access public --report-summary --no-git-checks",
-    "test": "pnpm --recursive --if-present test && pnpm run test:skills",
+    "test": "pnpm --recursive --if-present test && pnpm run test:skills && pnpm run test:artifacts",
+    "test:artifacts": "node --test evals/acceptance.test.mjs",
     "test:skills": "node --test .agents/skills/mcp-evaluation-maintenance/scripts/evaluation_window.test.mjs",
     "typecheck:tsc": "pnpm --recursive --if-present typecheck:tsc",
     "typecheck": "pnpm --recursive --if-present typecheck",
@@ -40,6 +42,7 @@
     "sherif": "1.12.0",
     "tsdown": "0.22.3",
     "typescript": "6.0.3",
-    "vitest": "4.1.9"
+    "vitest": "4.1.9",
+    "yaml": "2.9.0"
   }
 }

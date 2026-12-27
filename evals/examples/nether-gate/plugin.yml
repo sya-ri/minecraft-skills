@@ -1,0 +1,12 @@
+name: Gate
+version: '1.0.0'
+main: trail.GatePlugin
+api-version: '26.2'
+commands:
+  gate:
+    description: オーバーワールドの X、Z 座標をネザーの座標に変換します。
+    usage: /gate <x> <z>
+permissions:
+  trail.gate:
+    description: /gate でネザーの座標を計算できます。
+    default: op

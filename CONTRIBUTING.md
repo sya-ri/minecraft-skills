@@ -12,6 +12,12 @@ mise exec -- pnpm install
 CI=true mise exec -- pnpm run check
 ```
 
+## Test skill output
+
+Use the [artifact evaluations](evals/README.md) to give a fresh agent a creation task and check
+the files it delivers. After `pnpm build`, run `pnpm run test:artifacts` for the regression suite.
+The regular `check` workflow runs these tests on reviewed examples and deliberate mistakes.
+
 ## Evaluation Feedback
 
 The optional evaluation-history feature can record raw MCP tool arguments and results locally for

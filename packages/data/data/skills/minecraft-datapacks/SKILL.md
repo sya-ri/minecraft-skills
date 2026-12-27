@@ -19,6 +19,8 @@ multiple releases. For a migration, keep the source and destination separate.
   For a specific argument, see [versioning](references/versioning.md). Preserve selectors, quoting
   and namespace IDs. Check whether a scheduled or tagged function actually runs in the intended
   execution context.
+- **Recipe** — Verify the result item and count. For a shaped recipe, try valid offsets and
+  mirrors, then remove or add an ingredient and confirm the craft fails.
 - **Create or migrate** — Check `minecraft-skills minecraft pack-format <version> datapack`
   and the target's directory names. Use `minecraft-skills datapack migration-plan <from> <to>`
   for changes, then validate the resulting files against the destination. Look up a specific

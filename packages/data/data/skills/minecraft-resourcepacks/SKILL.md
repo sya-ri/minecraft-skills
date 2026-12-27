@@ -17,7 +17,8 @@ destination separate for migrations.
   path case and the adjacent `.png.mcmeta`. For embedded mod assets, append
   `--embedded-assets` and verify external references against the supplying mod.
 - **Invisible or clipped textures** — Use `minecraft-skills resourcepack inspect-png-alpha <png> --require-nonempty`.
-  Check scaling, atlas sampling and clipping in the target client when available.
+  Compare decoded pixels with the requested dimensions, transparency and colors. Check scaling,
+  atlas sampling and clipping in the target client when available.
 - **Translations** — Compare actual locale files with
   `minecraft-skills resourcepack validate-translations <version> <files...> --pack-root <root> --reference-locale en_us --required-locale ja_jp`.
   Substitute the requested locales. Check that the comparison actually ran.
