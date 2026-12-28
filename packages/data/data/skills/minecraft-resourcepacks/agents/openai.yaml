@@ -1,4 +1,4 @@
 interface:
   display_name: "Minecraft Resourcepacks"
-  short_description: "Version-aware Java resource pack help"
-  default_prompt: "Use $minecraft-resourcepacks to review or migrate this Java Edition resource pack for a target Minecraft version."
+  short_description: "Trace missing textures, models, sounds and text"
+  default_prompt: "Use $minecraft-resourcepacks to review this resource pack for its target client. Follow the failing asset to its file and list the in-game checks that remain."

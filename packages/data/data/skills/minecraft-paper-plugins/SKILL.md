@@ -1,42 +1,47 @@
 ---
 
 name: minecraft-paper-plugins
-description: Build, review, debug or migrate Paper and Bukkit server plugins. Use for plugin JARs, API compatibility, events, inventories, lifecycle and Folia scheduling.
+description: Build, review, debug or migrate Paper and Bukkit server plugins. Use for plugin JARs, API compatibility, commands, event listeners, inventories, plugin lifecycle and Folia scheduling.
 ---
 
 # Minecraft Paper Plugins
 
-Use the requested server version or the project's pinned Paper dependency. Check the build,
-plugin descriptor and deployment target for conflicts. For an unspecified new target,
-`minecraft-skills plugin paper info` reports bundled support and build channel. Report any
-assumption. A Java Edition release alone does not establish Paper availability.
+Read the build dependency, plugin descriptor and requested server version. If they conflict,
+identify which artifact and server are involved before changing dependencies. For a new
+target, `minecraft-skills plugin paper info` shows the bundled Paper version and build
+channel. Check Paper availability separately from the Java Edition release.
 
-## Choose the check that answers the request
+## Diagnose a load failure
 
-- **Built plugin** — Run `minecraft-skills plugin paper validate-jar <file.jar>` on the
-  deliverable. Check which descriptor is active, its declared entry points and the class
-  paths actually shipped. Read warnings even if `valid` is true. A missing main class
-  can be a warning when runtime resolution is unknown. For a load failure, correlate the
-  first relevant cause in the server log with that JAR and the running Java version.
-- **API or migration** — Resolve `minecraft-skills plugin paper api <version>` and use
-  [sources](references/sources.md) for exact member, event and version comparisons. Verify
-  behavior against the matching API contract. Compile against the project's dependencies.
-- **Command** — Exercise the built handler as each supported sender. Check the reply and side
-  effects for permitted, denied, malformed and boundary inputs.
-- **Listener** — Use `minecraft-skills plugin paper recipe paper-event-listener`. Check
-  registration, priority, prior-cancellation behavior, execution context and teardown. Keep MONITOR
-  read-only. Unregistration does not stop a handler already running.
-- **Delayed or async work** — Use `minecraft-skills plugin paper recipe paper-scheduled-task-lifecycle`.
-  On Folia, choose the owner for the affected entity or region. Recheck ownership and session
-  validity before applying results. Stop accepting work before cleanup. Cancellation alone
-  does not stop running work.
-- **Inventory or reward** — Use the relevant [recipe](references/sources.md). Test shift-click,
-  drag, full inventory, repeated activation and disconnect where they affect item delivery.
+Run `minecraft-skills plugin paper validate-jar <file.jar>` on the deliverable. Match
+the active descriptor and each declared entry point to the archive. For example,
+`main: dev.example.Demo` normally needs `dev/example/Demo.class`. A missing class can
+be a warning even when `valid` is true. Check the dependency classloader and the first
+relevant cause in the server log before blaming the descriptor. Compare the running
+Java version with the [compiled target](references/sources.md#build-and-api-changes).
 
-To find a scenario ID, try `minecraft-skills plugin paper search-scenarios listener --limit 3`.
-Choose a matching ID for `minecraft-skills plugin paper plan <scenario-id> <version>`.
-The plan includes preflight and evidence. Preserve identifiers, paths and literals.
-Reply in the user's requested language.
+## Review or change behavior
 
-Report the target, evidence and remaining gaps. Distinguish descriptor checks and compilation
-from an actual server load and a test of the requested behavior.
+- For a missing method or an upgrade, use `minecraft-skills plugin paper api <version>`.
+  Verify the [declaring type and overload](references/sources.md#build-and-api-changes)
+  against the project's resolved dependency. Compile and test with the project wrapper.
+- For a command, try each supported sender with permitted, denied, malformed and boundary
+  inputs. Check both the reply and the resulting state.
+- For a listener, check [the event contract](references/sources.md#listeners), registration,
+  priority, prior-cancellation behavior and execution context. Test what happens when an
+  earlier listener cancels the event. Keep MONITOR read-only. Unregistering a listener
+  doesn't stop a handler already running.
+- For delayed work, choose the owning entity or region on Folia. Recheck ownership and
+  session validity before applying results. Stop accepting work before cleanup and account
+  for [running tasks](references/sources.md#tasks-and-inventories) after cancellation.
+- For an inventory or reward, trace item ownership before and after each action. Check
+  shift-click, drag, full inventory, repeated activation and disconnect when relevant.
+
+For a listener review, use `minecraft-skills plugin paper search-scenarios listener --limit 3`
+and pass a matching ID to `minecraft-skills plugin paper plan <scenario-id> <version>`.
+Check the preflight and evidence against the actual server.
+
+Preserve identifiers, command literals and unrelated configuration. Keep review requests
+read-only. Report the server target, exact entry point or API member, and findings in the
+user's language. Name which checks actually ran, including compilation, inspection of the
+rebuilt JAR, loading on an authorized test server and exercising the affected behavior.
