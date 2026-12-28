@@ -18,15 +18,15 @@ Run `npx minecraft-skills-lint --help` to see all targets and options.
 
 ## Choose a target
 
-| Target | Input and checks |
-| --- | --- |
-| `datapack` | Parent of `pack.mcmeta` and `data/`. Checks layout, available schema evidence, command names and supported function, tag and advancement references. |
-| `resourcepack` | Parent of `pack.mcmeta` and `assets/`. Checks metadata, recognized JSON, local references, PNG structure, paired texture metadata and bounded sound evidence. |
-| `assets` | Mod resource root containing `assets/`. Allows omitted pack metadata. Missing models and textures from absent non-vanilla namespaces produce warnings and incomplete coverage. Verify those dependencies or fail on warnings. |
-| `paper-jar`, `velocity-jar`, `fabric-jar` | One built JAR. Checks supported descriptors, entries and archive evidence. Velocity accepts `--target-java <release>`. |
-| `mixin` | One Mixin JSON configuration. Runtime compatibility and application can remain unknown. |
-| `server-properties` | One `.properties` file. Checks a stable subset without printing property values. This check always reports incomplete coverage. |
-| `skill` | A Minecraft Skills directory. Checks `SKILL.md`, `agents/openai.yaml`, local Markdown references, CLI examples and explicit `latestJava` pins against the catalog. |
+| Target                                    | Input and checks                                                                                                                                                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `datapack`                                | Parent of `pack.mcmeta` and `data/`. Checks layout, available schema evidence, command names and supported function, tag and advancement references.                                                                          |
+| `resourcepack`                            | Parent of `pack.mcmeta` and `assets/`. Checks metadata, recognized JSON, local references, PNG structure, paired texture metadata and bounded sound evidence.                                                                 |
+| `assets`                                  | Mod resource root containing `assets/`. Allows omitted pack metadata. Missing models and textures from absent non-vanilla namespaces produce warnings and incomplete coverage. Verify those dependencies or fail on warnings. |
+| `paper-jar`, `velocity-jar`, `fabric-jar` | One built JAR. Checks supported descriptors, entries and archive evidence. Velocity accepts `--target-java <release>`.                                                                                                        |
+| `mixin`                                   | One Mixin JSON configuration. Runtime compatibility and application can remain unknown.                                                                                                                                       |
+| `server-properties`                       | One `.properties` file. Checks a stable subset without printing property values. This check always reports incomplete coverage.                                                                                               |
+| `skill`                                   | A Minecraft Skills directory. Checks `SKILL.md`, `agents/openai.yaml`, local Markdown references, CLI examples and explicit `latestJava` pins against the catalog.                                                            |
 
 Specify the pack's target with `--version` for the first three targets. Choose an exact version
 for reproducible checks. Unknown command roots may come from mods. Function argument grammar,
@@ -65,11 +65,11 @@ The scanner refuses unsafe links and special files. Pack text defaults to 16 MiB
 For `resourcepack` and `assets`, set only the budgets you need to change. Each takes
 a positive integer. Higher values can increase memory use or validation time.
 
-| Option | Default | Scope |
-| --- | ---: | --- |
-| `--max-text-bytes` | 16,777,216 | Combined UTF-8 bytes of JSON and metadata |
-| `--max-content-nodes` | 250,000 | Content nodes visited during validation |
-| `--max-model-graph-operations` | 250,000 | Model and blockstate graph work |
+| Option                         |    Default | Scope                                     |
+| ------------------------------ | ---------: | ----------------------------------------- |
+| `--max-text-bytes`             | 16,777,216 | Combined UTF-8 bytes of JSON and metadata |
+| `--max-content-nodes`          |    250,000 | Content nodes visited during validation   |
+| `--max-model-graph-operations` |    250,000 | Model and blockstate graph work           |
 
 ```sh
 npx minecraft-skills-lint assets src/main/resources --version 26.2 \
@@ -87,11 +87,11 @@ Use `--format text` (default), `--format json` or `--format github`. The JSON re
 and up to 100 diagnostics. Check `omittedDiagnosticCount` for additional findings. Logs can
 include paths, identifiers and translation keys. Review them before sharing.
 
-| Exit | Meaning |
-| --- | --- |
-| 0 | Passed the selected policy. Warnings and incomplete coverage are allowed by default. |
-| 1 | At least one error, a warning under `--fail-on-warning`, or incomplete coverage under `--require-complete`. |
-| 2 | Invalid arguments or unreadable input, including unsupported versions, unsafe links and scan limits. No report was produced. |
+| Exit | Meaning                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Passed the selected policy. Warnings and incomplete coverage are allowed by default.                                         |
+| 1    | At least one error, a warning under `--fail-on-warning`, or incomplete coverage under `--require-complete`.                  |
+| 2    | Invalid arguments or unreadable input, including unsupported versions, unsafe links and scan limits. No report was produced. |
 
 `valid` means zero static errors. A missing Paper main class can produce a warning. Unavailable
 optional schemas, external references or an unsupported resource can leave validation incomplete.

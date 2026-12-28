@@ -1,4 +1,5 @@
 ---
+
 name: minecraft-paper-plugins
 description: Build, review, debug or migrate Paper and Bukkit server plugins. Use for plugin JARs, API compatibility, events, inventories, lifecycle and Folia scheduling.
 ---

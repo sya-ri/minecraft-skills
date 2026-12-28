@@ -1,4 +1,5 @@
 ---
+
 name: minecraft-version-maintenance
 description: Update minecraft-skills for new Minecraft Java or Paper versions, including data ingestion, heavy-data manifest refresh, documentation updates, and release verification.
 ---

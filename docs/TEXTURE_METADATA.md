@@ -5,7 +5,11 @@ CLI: `minecraft-skills validate-texture-metadata input.json`.
 MCP: `validate_texture_metadata` with `metadata`, `width`, and `height`.
 
 ```json
-{"metadata":{"animation":{"frametime":2,"frames":[0,{"index":3,"time":20}]}},"width":16,"height":64}
+{
+  "metadata": { "animation": { "frametime": 2, "frames": [0, { "index": 3, "time": 20 }] } },
+  "width": 16,
+  "height": 64
+}
 ```
 
 Validate the PNG container separately and use its actual dimensions. The common profile checks

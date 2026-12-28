@@ -42,12 +42,12 @@ CLI filters, MCP schemas and catalog calls share the same ArkType definitions. F
 `searchInputJsonSchemas.crossSearch` exposes its JSON Schema. Unknown fields, invalid
 enum values and wrong types are rejected before the search.
 
-| Schema keys | Accepted limit |
-| --- | --- |
-| `authoringScenarios` | 1–100 |
-| `catalog`, `crossSearch` | 1–200 |
-| `datapackEntries`, `resourcepackAssetFind`, `paperTypes`, `paperMembers`, `registryEntries`, `commands`, `resourcepackModels` | 1–500 |
-| `resourcepackAssets` | Numeric slice limit for the asset path index. |
+| Schema keys                                                                                                                   | Accepted limit                                |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `authoringScenarios`                                                                                                          | 1–100                                         |
+| `catalog`, `crossSearch`                                                                                                      | 1–200                                         |
+| `datapackEntries`, `resourcepackAssetFind`, `paperTypes`, `paperMembers`, `registryEntries`, `commands`, `resourcepackModels` | 1–500                                         |
+| `resourcepackAssets`                                                                                                          | Numeric slice limit for the asset path index. |
 
 The runtime `paperMembersWithData` schema also accepts the explicit recovery flag. Version
 resolution, source coverage, cache rules and file safety checks still apply.
@@ -318,9 +318,7 @@ const pagedUiRecipe = getAuthoringRecipe("paper-server-backed-paged-ui");
 const deathRespawnRecipe = getAuthoringRecipe("paper-death-respawn-handoff");
 const mobNavigationRecipe = getAuthoringRecipe("paper-mob-navigation-ownership");
 const testingEvidenceRecipe = getAuthoringRecipe("paper-plugin-testing-evidence");
-const customRecipeRegistrationRecipe = getAuthoringRecipe(
-  "paper-custom-recipe-registration",
-);
+const customRecipeRegistrationRecipe = getAuthoringRecipe("paper-custom-recipe-registration");
 const attributeEffectRecipe = getAuthoringRecipe("paper-attribute-effect-ownership");
 const modelEngineBindingRecipe = getAuthoringRecipe("paper-modelengine-runtime-binding");
 const regionProtectionRecipe = getAuthoringRecipe("paper-region-protection-policy");
@@ -333,41 +331,25 @@ const scenarioMatches = searchAuthoringScenarios({
 const listenerScenario = getAuthoringScenario("paper-event-listener-review");
 const itemDeliveryScenario = getAuthoringScenario("paper-item-delivery-review");
 const inventoryScenario = getAuthoringScenario("paper-inventory-gui-interaction-review");
-const playerIdentityScenario = getAuthoringScenario(
-  "paper-player-identity-and-display-review",
-);
+const playerIdentityScenario = getAuthoringScenario("paper-player-identity-and-display-review");
 const configurationLifecycleScenario = getAuthoringScenario(
   "paper-plugin-configuration-lifecycle-review",
 );
 const bossBarScenario = getAuthoringScenario("paper-bossbar-audience-lifecycle-review");
-const itemStackIdentityScenario = getAuthoringScenario(
-  "paper-itemstack-semantic-identity-review",
-);
+const itemStackIdentityScenario = getAuthoringScenario("paper-itemstack-semantic-identity-review");
 const displayInteractionScenario = getAuthoringScenario(
   "paper-display-interaction-contract-review",
 );
 const pagedUiScenario = getAuthoringScenario("paper-server-backed-paged-ui-review");
 const deathRespawnScenario = getAuthoringScenario("paper-death-respawn-handoff-review");
-const scoreboardScenario = getAuthoringScenario(
-  "paper-scoreboard-ownership-lifecycle-review",
-);
-const mobNavigationScenario = getAuthoringScenario(
-  "paper-mob-navigation-ownership-review",
-);
-const testingEvidenceScenario = getAuthoringScenario(
-  "paper-plugin-testing-evidence-review",
-);
+const scoreboardScenario = getAuthoringScenario("paper-scoreboard-ownership-lifecycle-review");
+const mobNavigationScenario = getAuthoringScenario("paper-mob-navigation-ownership-review");
+const testingEvidenceScenario = getAuthoringScenario("paper-plugin-testing-evidence-review");
 const customRecipeScenario = getAuthoringScenario("paper-custom-recipe-review");
 const persistenceScenario = getAuthoringScenario("paper-high-frequency-persistence-review");
-const attributeEffectScenario = getAuthoringScenario(
-  "paper-attribute-effect-ownership-review",
-);
-const modelEngineBindingScenario = getAuthoringScenario(
-  "paper-modelengine-runtime-binding-review",
-);
-const regionProtectionScenario = getAuthoringScenario(
-  "paper-region-protection-policy-review",
-);
+const attributeEffectScenario = getAuthoringScenario("paper-attribute-effect-ownership-review");
+const modelEngineBindingScenario = getAuthoringScenario("paper-modelengine-runtime-binding-review");
+const regionProtectionScenario = getAuthoringScenario("paper-region-protection-policy-review");
 const guardrails = listAuthoringGuardrails({ domain: "paper-plugin" });
 const paperApiGuardrail = getAuthoringGuardrail("paper-api-surface-limits");
 const eventListenerGuardrail = getAuthoringGuardrail("paper-event-listener-semantics-safety");
@@ -384,23 +366,15 @@ const displayInteractionGuardrail = getAuthoringGuardrail("paper-display-interac
 const persistenceGuardrail = getAuthoringGuardrail("paper-high-frequency-persistence-safety");
 const pagedUiGuardrail = getAuthoringGuardrail("paper-server-backed-paged-ui-safety");
 const deathRespawnGuardrail = getAuthoringGuardrail("paper-death-respawn-handoff-safety");
-const mobNavigationGuardrail = getAuthoringGuardrail(
-  "paper-mob-navigation-ownership-safety",
-);
+const mobNavigationGuardrail = getAuthoringGuardrail("paper-mob-navigation-ownership-safety");
 const testingEvidenceGuardrail = getAuthoringGuardrail("paper-plugin-testing-evidence");
 const customRecipeGuardrail = getAuthoringGuardrail("paper-custom-recipe-ownership");
-const attributeEffectGuardrail = getAuthoringGuardrail(
-  "paper-attribute-effect-ownership-safety",
-);
+const attributeEffectGuardrail = getAuthoringGuardrail("paper-attribute-effect-ownership-safety");
 const modelEngineBindingGuardrail = getAuthoringGuardrail(
   "paper-modelengine-runtime-binding-safety",
 );
-const regionProtectionGuardrail = getAuthoringGuardrail(
-  "paper-region-protection-policy-safety",
-);
-const scoreboardGuardrail = getAuthoringGuardrail(
-  "paper-scoreboard-ownership-lifecycle-safety",
-);
+const regionProtectionGuardrail = getAuthoringGuardrail("paper-region-protection-policy-safety");
+const scoreboardGuardrail = getAuthoringGuardrail("paper-scoreboard-ownership-lifecycle-safety");
 const diagnostics = listAuthoringDiagnostics({ domain: "paper-plugin" });
 const apiDiagnostic = getAuthoringDiagnostic("paper-api-member-unverified");
 const eventListenerDiagnostic = getAuthoringDiagnostic("paper-event-listener-semantics-unsafe");
@@ -423,32 +397,20 @@ const configurationLifecycleDiagnostic = getAuthoringDiagnostic(
 );
 const bossBarDiagnostic = getAuthoringDiagnostic("paper-bossbar-audience-lifecycle-unsafe");
 const persistentDataDiagnostic = getAuthoringDiagnostic("paper-persistent-data-contract-unsafe");
-const customRecipeDiagnostic = getAuthoringDiagnostic(
-  "paper-custom-recipe-registration-unsafe",
-);
+const customRecipeDiagnostic = getAuthoringDiagnostic("paper-custom-recipe-registration-unsafe");
 const displayInteractionDiagnostic = getAuthoringDiagnostic(
   "paper-display-interaction-contract-unsafe",
 );
 const persistenceDiagnostic = getAuthoringDiagnostic("paper-high-frequency-persistence-unsafe");
-const attributeEffectDiagnostic = getAuthoringDiagnostic(
-  "paper-attribute-effect-ownership-unsafe",
-);
+const attributeEffectDiagnostic = getAuthoringDiagnostic("paper-attribute-effect-ownership-unsafe");
 const deathRespawnDiagnostic = getAuthoringDiagnostic("paper-death-respawn-handoff-unsafe");
-const scoreboardDiagnostic = getAuthoringDiagnostic(
-  "paper-scoreboard-ownership-lifecycle-unsafe",
-);
-const mobNavigationDiagnostic = getAuthoringDiagnostic(
-  "paper-mob-navigation-ownership-unsafe",
-);
+const scoreboardDiagnostic = getAuthoringDiagnostic("paper-scoreboard-ownership-lifecycle-unsafe");
+const mobNavigationDiagnostic = getAuthoringDiagnostic("paper-mob-navigation-ownership-unsafe");
 const adminCommandScenario = getAuthoringScenario(
   "paper-administrative-command-operability-review",
 );
-const adminCommandGuardrail = getAuthoringGuardrail(
-  "paper-administrative-command-operability",
-);
-const adminCommandDiagnostic = getAuthoringDiagnostic(
-  "paper-administrative-command-incomplete",
-);
+const adminCommandGuardrail = getAuthoringGuardrail("paper-administrative-command-operability");
+const adminCommandDiagnostic = getAuthoringDiagnostic("paper-administrative-command-incomplete");
 const claimPolicies = listClaimPolicies({ domain: "paper-plugin" });
 const memberClaimPolicy = getClaimPolicy("paper-type-or-member-exists");
 const outputRequirements = listOutputRequirements({ domain: "paper-plugin" });
@@ -460,9 +422,7 @@ const support = getSupportMatrix();
 const versionSupport = listVersionSupport({ domain: "paper-plugin" });
 const manifest = getDataManifest();
 const profile = await lookupJavaPlayerProfileByName("jeb_");
-const textures = await getVerifiedJavaPlayerTextures(
-  "853c80ef-3c37-49fd-aa49-938b674adae6",
-);
+const textures = await getVerifiedJavaPlayerTextures("853c80ef-3c37-49fd-aa49-938b674adae6");
 await fetchData({ kind: "paper-api-surface", version: "26.2" });
 const reports = getJavaReportsSummary("java", "26.2");
 const packFormat = getPackFormat("java", "26.2", "datapack");
@@ -543,8 +503,7 @@ const modrinthPack = validateModrinthPack({
   archiveEntries: [{ path: "modrinth.index.json" }],
 });
 const mixinConfig = validateMixinConfig({
-  config:
-    '{"minVersion":"0.8.7","package":"com.example.mixin","mixins":["ExampleMixin"]}',
+  config: '{"minVersion":"0.8.7","package":"com.example.mixin","mixins":["ExampleMixin"]}',
   archiveEntries: ["com/example/mixin/ExampleMixin.class"],
   archiveEntriesComplete: true,
 });
@@ -723,7 +682,8 @@ const downloadedPlayerTexture = await downloadJavaPlayerTexture(
 const accessList = validateServerAccessList({
   kind: "ops",
   evaluatedAt: "2026-08-25T00:00:00.000Z",
-  content: '[{"uuid":"123e4567-e89b-42d3-a456-426614174000","name":"Player","level":4,"bypassesPlayerLimit":false}]',
+  content:
+    '[{"uuid":"123e4567-e89b-42d3-a456-426614174000","name":"Player","level":4,"bypassesPlayerLimit":false}]',
 });
 // The result contains only bounded counts and fixed entry/field locations. It never returns input
 // names, UUIDs, IP addresses, ban reasons, or ban sources, and performs no network lookup. Its
@@ -775,7 +735,8 @@ const paperPluginMetadata = validatePaperPluginArchiveMetadata({
     { path: "dev/example/ExamplePlugin.class", size: 1 },
   ],
   archiveEntriesComplete: true,
-  pluginYml: "name: ExamplePlugin\nversion: '1'\nmain: dev.example.ExamplePlugin\napi-version: '26.2'",
+  pluginYml:
+    "name: ExamplePlugin\nversion: '1'\nmain: dev.example.ExamplePlugin\napi-version: '26.2'",
 });
 const velocityPluginBinary = validateVelocityPluginJar({
   archive: readFileSync("./build/libs/example.jar"),

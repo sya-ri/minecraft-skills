@@ -67,13 +67,13 @@ members, and old Loader implementation differences are outside the checked scope
 
 ## Dependency rules
 
-| Declaration | Missing or wrong-version provider in a complete set | Matching provider |
-| --- | --- | --- |
-| `depends` | Error | Satisfied |
-| `recommends` | Warning | Satisfied |
-| `suggests` | Informational metadata only | Informational metadata only |
-| `breaks` | Satisfied when absent or nonmatching | Error |
-| `conflicts` | Satisfied when absent or nonmatching | Warning |
+| Declaration  | Missing or wrong-version provider in a complete set | Matching provider           |
+| ------------ | --------------------------------------------------- | --------------------------- |
+| `depends`    | Error                                               | Satisfied                   |
+| `recommends` | Warning                                             | Satisfied                   |
+| `suggests`   | Informational metadata only                         | Informational metadata only |
+| `breaks`     | Satisfied when absent or nonmatching                | Error                       |
+| `conflicts`  | Satisfied when absent or nonmatching                | Warning                     |
 
 `provides` aliases use their owning mod's version. Selected IDs and aliases must be unique,
 including collisions with `minecraft`, `java`, and `fabricloader`. Duplicate aliases within one
@@ -97,16 +97,16 @@ The parser retains Loader's fallback to nonsemantic string versions for malforme
 
 Catalog and MCP accept optional `limits` that can only lower these ceilings:
 
-| Limit | Ceiling |
-| --- | --- |
-| `maxMods` | 512 |
-| `maxInputBytes` | 8 MiB aggregate metadata/runtime/label UTF-8 bytes |
-| `maxDependencyEdges` | 50,000 declarations |
-| `maxDiagnostics` | 200 retained diagnostics |
-| `maxMetadataBytes` | 2 MiB per raw metadata document |
-| `maxMetadataNodes` | 20,000 per metadata document |
-| `maxMetadataDepth` | 64 |
-| `maxMetadataStringBytes` | 2 MiB per metadata document |
+| Limit                    | Ceiling                                            |
+| ------------------------ | -------------------------------------------------- |
+| `maxMods`                | 512                                                |
+| `maxInputBytes`          | 8 MiB aggregate metadata/runtime/label UTF-8 bytes |
+| `maxDependencyEdges`     | 50,000 declarations                                |
+| `maxDiagnostics`         | 200 retained diagnostics                           |
+| `maxMetadataBytes`       | 2 MiB per raw metadata document                    |
+| `maxMetadataNodes`       | 20,000 per metadata document                       |
+| `maxMetadataDepth`       | 64                                                 |
+| `maxMetadataStringBytes` | 2 MiB per metadata document                        |
 
 Parsed metadata uses the existing bounded single-mod inspection and a safe snapshot. Aggregate
 bytes for object input use that snapshot's JSON encoding. Version fields have an additional

@@ -24,9 +24,7 @@ MCP `inspect_java_targets` and Catalog `validateJavaTargetMetadata` receive extr
   "previewEnabled": false,
   "multiRelease": false,
   "classEntriesComplete": true,
-  "classes": [
-    { "path": "example/Main.class", "majorVersion": 65, "minorVersion": 0 }
-  ]
+  "classes": [{ "path": "example/Main.class", "majorVersion": 65, "minorVersion": 0 }]
 }
 ```
 
@@ -78,15 +76,15 @@ does not stop assessment of later input classes.
 
 ## Fixed Limits
 
-| Limit | Maximum |
-| --- | --- |
-| Archive bytes | 64 MiB |
-| Archive entries / supplied class records | 16,384 |
-| Entry path length | 1,024 characters |
-| Declared archive expansion | 512 MiB, 200:1 per entry |
-| Manifest bytes | 256 KiB |
-| Individual / cumulative inspected class bytes | 8 MiB / 64 MiB |
-| Returned classes / diagnostics | 200 / 200, with total and omitted counts |
+| Limit                                         | Maximum                                  |
+| --------------------------------------------- | ---------------------------------------- |
+| Archive bytes                                 | 64 MiB                                   |
+| Archive entries / supplied class records      | 16,384                                   |
+| Entry path length                             | 1,024 characters                         |
+| Declared archive expansion                    | 512 MiB, 200:1 per entry                 |
+| Manifest bytes                                | 256 KiB                                  |
+| Individual / cumulative inspected class bytes | 8 MiB / 64 MiB                           |
+| Returned classes / diagnostics                | 200 / 200, with total and omitted counts |
 
 Malformed, encrypted, ZIP64, duplicate-name, unsafe-path and inconsistent archives are not treated as
 verified input. Per-class size, structure, integrity and cumulative limits retain unknown class

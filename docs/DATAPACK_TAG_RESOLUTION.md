@@ -28,15 +28,27 @@ The MCP and Catalog input expresses the same order with named packs:
     {
       "id": "base",
       "files": [
-        {"path": "pack.mcmeta", "content": {"pack": {"pack_format": 107, "description": "Base"}}},
-        {"path": "data/example/tags/item/tools.json", "content": {"values": ["minecraft:stick"]}}
+        {
+          "path": "pack.mcmeta",
+          "content": { "pack": { "pack_format": 107, "description": "Base" } }
+        },
+        {
+          "path": "data/example/tags/item/tools.json",
+          "content": { "values": ["minecraft:stick"] }
+        }
       ]
     },
     {
       "id": "higher",
       "files": [
-        {"path": "pack.mcmeta", "content": {"pack": {"pack_format": 107, "description": "Higher"}}},
-        {"path": "data/example/tags/item/tools.json", "content": {"replace": true, "values": ["minecraft:iron_pickaxe"]}}
+        {
+          "path": "pack.mcmeta",
+          "content": { "pack": { "pack_format": 107, "description": "Higher" } }
+        },
+        {
+          "path": "data/example/tags/item/tools.json",
+          "content": { "replace": true, "values": ["minecraft:iron_pickaxe"] }
+        }
       ]
     }
   ]
@@ -99,11 +111,11 @@ tie-breaking behavior is outside this bounded resolver.
 
 The semantics were checked against the official server artifacts for both supported versions:
 
-| Version | Official server SHA-1 | Inspected classes |
-| --- | --- | --- |
-| 26.3 | [`33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c`](https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar) | `net.minecraft.tags.TagLoader`, `TagEntry` |
-| 26.2 | [`823e2250d24b3ddac457a60c92a6a941943fcd6a`](https://piston-data.mojang.com/v1/objects/823e2250d24b3ddac457a60c92a6a941943fcd6a/server.jar) | `net.minecraft.tags.TagLoader`, `TagEntry` |
-| 1.21.11 | [`64bb6d763bed0a9f1d632ec347938594144943ed`](https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar) | `beg` (`TagLoader`), `bed` (`TagEntry`) |
+| Version | Official server SHA-1                                                                                                                       | Inspected classes                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 26.3    | [`33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c`](https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar) | `net.minecraft.tags.TagLoader`, `TagEntry` |
+| 26.2    | [`823e2250d24b3ddac457a60c92a6a941943fcd6a`](https://piston-data.mojang.com/v1/objects/823e2250d24b3ddac457a60c92a6a941943fcd6a/server.jar) | `net.minecraft.tags.TagLoader`, `TagEntry` |
+| 1.21.11 | [`64bb6d763bed0a9f1d632ec347938594144943ed`](https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar) | `beg` (`TagLoader`), `bed` (`TagEntry`)    |
 
 The official [1.21.11 server mappings](https://piston-data.mojang.com/v1/objects/5621e9253f05fd57872bbe7f8ddf5f9a7d525955/server.txt)
 were verified with SHA-1 `5621e9253f05fd57872bbe7f8ddf5f9a7d525955`. Both loaders clear the
