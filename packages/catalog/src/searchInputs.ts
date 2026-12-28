@@ -150,10 +150,14 @@ function inputJsonSchema(input: Pick<typeof paperTypes, "toJsonSchema">): Search
   ) {
     throw new Error("Search input must reject undeclared fields");
   }
+  const properties = schema.properties ?? {};
+  if (typeof properties !== "object" || Array.isArray(properties)) {
+    throw new Error("Search input properties must be an object");
+  }
   return {
     ...schema,
     type: "object" as const,
-    properties: schema.properties ?? {},
+    properties: { ...properties },
     additionalProperties: false as const,
   };
 }

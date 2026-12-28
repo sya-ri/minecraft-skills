@@ -372,40 +372,42 @@ describe("inspectModrinthArchive", () => {
     expect(codes(inspect(zip).diagnostics)).toContain("archive.entry-type-mismatch");
   });
 
-  it.each([
-    "local",
-    "central",
-  ] as const)("rejects a traversal Unicode Path extra field in the %s header", (header) => {
-    const name = "overrides/safe.txt";
-    const unicodeExtra = unicodePathExtra(name, "../../outside.txt");
-    const zip = buildZip([
-      {
-        name,
-        data: "safe",
-        ...(header === "local" ? { localExtra: unicodeExtra } : { centralExtra: unicodeExtra }),
-      },
-    ]).bytes;
+  it.each(["local", "central"] as const)(
+    "rejects a traversal Unicode Path extra field in the %s header",
+    (header) => {
+      const name = "overrides/safe.txt";
+      const unicodeExtra = unicodePathExtra(name, "../../outside.txt");
+      const zip = buildZip([
+        {
+          name,
+          data: "safe",
+          ...(header === "local" ? { localExtra: unicodeExtra } : { centralExtra: unicodeExtra }),
+        },
+      ]).bytes;
 
-    expect(codes(inspect(zip).diagnostics)).toContain("archive.unicode-path-extra-unsupported");
-  });
+      expect(codes(inspect(zip).diagnostics)).toContain("archive.unicode-path-extra-unsupported");
+    },
+  );
 
-  it.each([
-    "local",
-    "central",
-  ] as const)("rejects malformed extra-field TLVs in the %s header", (header) => {
-    const malformedExtra = Buffer.from([0x34, 0x12, 0x05, 0x00, 0x01]);
-    const zip = buildZip([
-      {
-        name: "overrides/safe.txt",
-        data: "safe",
-        ...(header === "local" ? { localExtra: malformedExtra } : { centralExtra: malformedExtra }),
-      },
-    ]).bytes;
+  it.each(["local", "central"] as const)(
+    "rejects malformed extra-field TLVs in the %s header",
+    (header) => {
+      const malformedExtra = Buffer.from([0x34, 0x12, 0x05, 0x00, 0x01]);
+      const zip = buildZip([
+        {
+          name: "overrides/safe.txt",
+          data: "safe",
+          ...(header === "local"
+            ? { localExtra: malformedExtra }
+            : { centralExtra: malformedExtra }),
+        },
+      ]).bytes;
 
-    expect(codes(inspect(zip).diagnostics)).toContain(
-      header === "local" ? "archive.local-extra-invalid" : "archive.central-extra-invalid",
-    );
-  });
+      expect(codes(inspect(zip).diagnostics)).toContain(
+        header === "local" ? "archive.local-extra-invalid" : "archive.central-extra-invalid",
+      );
+    },
+  );
 
   it("rejects duplicate local-header ranges", () => {
     const zip = buildZip([

@@ -13,7 +13,7 @@
     "url": "https://github.com/sya-ri/minecraft-skills/issues"
   },
   "homepage": "https://github.com/sya-ri/minecraft-skills#readme",
-  "packageManager": "pnpm@11.8.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=22.12"
   },
@@ -34,12 +34,12 @@
     "validate": "pnpm --filter @minecraft-skills/maintainer validate"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.0",
-    "@types/node": "26.0.0",
-    "@typescript/native-preview": "7.0.0-dev.20260621.1",
-    "sherif": "1.12.0",
-    "tsdown": "0.22.3",
-    "typescript": "6.0.3",
-    "vitest": "4.1.9"
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "sherif": "1.13.0",
+    "tsdown": "0.23.13",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

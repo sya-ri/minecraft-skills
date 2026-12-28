@@ -79,8 +79,7 @@ export const paperPluginJarValidationLimits = {
 } as const;
 
 export type PaperPluginDescriptorKind =
-  | typeof pluginDescriptorPath
-  | typeof paperPluginDescriptorPath;
+  typeof pluginDescriptorPath | typeof paperPluginDescriptorPath;
 export type PaperPluginJarDiagnosticSeverity = "error" | "warning" | "unknown";
 export type PaperPluginJarValidationStrength = "binary" | "metadata";
 

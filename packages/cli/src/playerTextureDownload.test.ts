@@ -249,31 +249,30 @@ describe("player-texture download CLI", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "texture.PNG",
-    "texture.png.tmp",
-    ".png",
-  ])("requires the exact .png output extension before network: %s", async (name) => {
-    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-player-extension-"));
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    try {
-      const result = await capture([
-        "player-texture",
-        "download",
-        referenceHash,
-        "--kind",
-        "skin",
-        "--output",
-        join(root, name),
-      ]);
-      expect(result.code).toBe(1);
-      expect(result.stderr.join("\n")).toContain("ending exactly in .png");
-      expect(fetchMock).not.toHaveBeenCalled();
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+  it.each(["texture.PNG", "texture.png.tmp", ".png"])(
+    "requires the exact .png output extension before network: %s",
+    async (name) => {
+      const root = mkdtempSync(join(tmpdir(), "minecraft-skills-player-extension-"));
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const result = await capture([
+          "player-texture",
+          "download",
+          referenceHash,
+          "--kind",
+          "skin",
+          "--output",
+          join(root, name),
+        ]);
+        expect(result.code).toBe(1);
+        expect(result.stderr.join("\n")).toContain("ending exactly in .png");
+        expect(fetchMock).not.toHaveBeenCalled();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("rejects existing regular, directory, junction, and linked-parent paths before network", async () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-player-output-kind-"));

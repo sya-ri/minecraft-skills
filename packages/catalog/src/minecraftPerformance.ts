@@ -26,8 +26,7 @@ export type MinecraftPerformanceSample = {
 };
 
 export type MinecraftPerformanceThreshold =
-  | { minimum: number; maximum?: number }
-  | { minimum?: number; maximum: number };
+  { minimum: number; maximum?: number } | { minimum?: number; maximum: number };
 
 export type MinecraftPerformanceThresholds = Partial<
   Record<MinecraftPerformanceMetric, MinecraftPerformanceThreshold>

@@ -231,15 +231,18 @@ describe("Paper member details", () => {
       `<section class="detail" id="${fragment}"><div class="member-signature">void accept()</div><section class="detail" id="nested()"><div class="member-signature">void nested()</div></section></section>`,
       "unsupported-format",
     ],
-  ])("reports unavailable member evidence without guessing from other sections", async (html, reason) => {
-    const result = await lookup(html);
-    expect(result).toMatchObject({
-      status: "unavailable",
-      unavailableReason: reason,
-      declarationText: null,
-      coverage: { extractionComplete: false },
-    });
-  });
+  ])(
+    "reports unavailable member evidence without guessing from other sections",
+    async (html, reason) => {
+      const result = await lookup(html);
+      expect(result).toMatchObject({
+        status: "unavailable",
+        unavailableReason: reason,
+        declarationText: null,
+        coverage: { extractionComplete: false },
+      });
+    },
+  );
 
   it("bounds text, notes, and HTML structure with explicit incomplete output", async () => {
     const result = await lookup(modern.replace("Records <code>values</code>.", "z".repeat(40_000)));

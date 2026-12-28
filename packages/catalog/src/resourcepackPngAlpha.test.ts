@@ -231,50 +231,48 @@ const legalFormats = [
 ] as const;
 
 describe("inspectResourcepackPngAlphaBounds", () => {
-  it.each(legalFormats)("inspects legal color type $colorType at bit depth $bitDepth", ({
-    colorType,
-    bitDepth,
-    pixel,
-    source,
-  }) => {
-    const indexed = colorType === 3;
-    const result = inspectResourcepackPngAlphaBounds(
-      buildPng({
-        width: 1,
-        height: 1,
-        colorType,
-        bitDepth,
-        pixel: () => [...pixel],
-        ...(indexed
-          ? {
-              palette: Buffer.from([1, 2, 3]),
-              transparency: Buffer.from([255]),
-            }
-          : {}),
-      }),
-    );
+  it.each(legalFormats)(
+    "inspects legal color type $colorType at bit depth $bitDepth",
+    ({ colorType, bitDepth, pixel, source }) => {
+      const indexed = colorType === 3;
+      const result = inspectResourcepackPngAlphaBounds(
+        buildPng({
+          width: 1,
+          height: 1,
+          colorType,
+          bitDepth,
+          pixel: () => [...pixel],
+          ...(indexed
+            ? {
+                palette: Buffer.from([1, 2, 3]),
+                transparency: Buffer.from([255]),
+              }
+            : {}),
+        }),
+      );
 
-    expect(result).toMatchObject({
-      pixelInspectionStatus: "complete",
-      pixelInspectionComplete: true,
-      pixelDataValid: true,
-      transparencySource: source,
-      totalPixels: 1,
-      transparentPixelCount: 0,
-      partiallyTransparentPixelCount: 0,
-      fullyOpaquePixelCount: 1,
-      nonzeroAlphaPixelCount: 1,
-      content: "nonempty",
-      contentBounds: {
-        x: 0,
-        y: 0,
-        width: 1,
-        height: 1,
-        xEndExclusive: 1,
-        yEndExclusive: 1,
-      },
-    });
-  });
+      expect(result).toMatchObject({
+        pixelInspectionStatus: "complete",
+        pixelInspectionComplete: true,
+        pixelDataValid: true,
+        transparencySource: source,
+        totalPixels: 1,
+        transparentPixelCount: 0,
+        partiallyTransparentPixelCount: 0,
+        fullyOpaquePixelCount: 1,
+        nonzeroAlphaPixelCount: 1,
+        content: "nonempty",
+        contentBounds: {
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          xEndExclusive: 1,
+          yEndExclusive: 1,
+        },
+      });
+    },
+  );
 
   it("decodes filters 0-4 and reports exact half-open bounds, margins, and alpha counts", () => {
     const value = buildPng({

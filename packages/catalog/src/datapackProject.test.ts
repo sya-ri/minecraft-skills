@@ -48,26 +48,29 @@ describe("datapack recipe output expectations", () => {
     ["1.20.5", 41, "crafting_shaped", { id: "spectral_arrow", count: 4 }, undefined, 4],
     ["1.21", 48, "crafting_shaped", { id: "spectral_arrow" }, undefined, 1],
     ["26.2", 107, "crafting_shapeless", { id: expected.item, count: 4 }, undefined, 4],
-  ] as const)("checks Java %s (format %d) %s output", (version, format, type, output, rootCount, count) => {
-    const directory = format >= 48 ? "recipe" : "recipes";
-    const result = validateDatapackProject({
-      version,
-      files: [
-        { path: "pack.mcmeta", content: { pack: { pack_format: format, description: "test" } } },
-        {
-          path: `data/example/${directory}/tools/arrows.json`,
-          content: {
-            type: `minecraft:${type}`,
-            result: output,
-            ...(rootCount === undefined ? {} : { count: rootCount }),
+  ] as const)(
+    "checks Java %s (format %d) %s output",
+    (version, format, type, output, rootCount, count) => {
+      const directory = format >= 48 ? "recipe" : "recipes";
+      const result = validateDatapackProject({
+        version,
+        files: [
+          { path: "pack.mcmeta", content: { pack: { pack_format: format, description: "test" } } },
+          {
+            path: `data/example/${directory}/tools/arrows.json`,
+            content: {
+              type: `minecraft:${type}`,
+              result: output,
+              ...(rootCount === undefined ? {} : { count: rootCount }),
+            },
           },
-        },
-      ],
-      expectedRecipeResults: [{ ...expected, count }],
-    });
-    expect(result.valid).toBe(true);
-    expect(result.validationIncompleteReasons).toContain("unsupported-reference-kind");
-  });
+        ],
+        expectedRecipeResults: [{ ...expected, count }],
+      });
+      expect(result.valid).toBe(true);
+      expect(result.validationIncompleteReasons).toContain("unsupported-reference-kind");
+    },
+  );
 
   it.each([
     { path, content: { ...recipe, type: "example:custom" } },

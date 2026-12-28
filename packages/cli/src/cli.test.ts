@@ -2479,26 +2479,26 @@ describe("minecraft-skills CLI", () => {
     );
   });
 
-  it.each([
-    "types",
-    "members",
-  ])("searches public GameTest packages through Fabric API %s", async (route) => {
-    vi.stubGlobal("fetch", fabricApiFixtureFetch());
-    const result = await capture([
-      "fabric",
-      "api",
-      route,
-      "26.2",
-      "--package-prefix",
-      "net.fabricmc.fabric.api.client.gametest",
-    ]);
-    expect(result.code).toBe(0);
-    const output = JSON.parse(result.stdout.join("\n"));
-    expect(output.coverage.packagePrefixes).toEqual(["net.fabricmc.fabric.api"]);
-    expect(output.search.returned).toBe(1);
-    if (route === "types") expect(output.types[0].name).toBe("ClientTestFixture");
-    else expect(output.members[0].name).toBe("pressKey");
-  });
+  it.each(["types", "members"])(
+    "searches public GameTest packages through Fabric API %s",
+    async (route) => {
+      vi.stubGlobal("fetch", fabricApiFixtureFetch());
+      const result = await capture([
+        "fabric",
+        "api",
+        route,
+        "26.2",
+        "--package-prefix",
+        "net.fabricmc.fabric.api.client.gametest",
+      ]);
+      expect(result.code).toBe(0);
+      const output = JSON.parse(result.stdout.join("\n"));
+      expect(output.coverage.packagePrefixes).toEqual(["net.fabricmc.fabric.api"]);
+      expect(output.search.returned).toBe(1);
+      if (route === "types") expect(output.types[0].name).toBe("ClientTestFixture");
+      else expect(output.members[0].name).toBe("pressKey");
+    },
+  );
 
   it("searches Fabric API types through the grouped CLI route", async () => {
     const fetchMock = fabricApiFixtureFetch();
@@ -3644,26 +3644,26 @@ describe("minecraft-skills CLI", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it.each([
-    "datapack",
-    "resourcepack",
-  ])("fails CI on invalid %s files and extra project roots", async (domain) => {
-    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-invalid-pack-"));
-    try {
-      const file = join(root, "pack.mcmeta");
-      writeFileSync(file, "{");
-      const result = await capture([domain, "validate-files", "1.21", file, "--pack-root", root]);
-      expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({ invalidFiles: 1 });
-      expect(result.code).toBe(1);
-      const extra = await capture([domain, "validate-project", "1.21", root, root]);
-      expect(extra.code).toBe(1);
-      expect(extra.stderr.join("\n")).toContain("exactly one");
-      const typo = await capture([domain, "validate-project", "1.21", root, "--limt", "2"]);
-      expect(typo.stderr.join("\n")).toContain("Unknown option");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+  it.each(["datapack", "resourcepack"])(
+    "fails CI on invalid %s files and extra project roots",
+    async (domain) => {
+      const root = mkdtempSync(join(tmpdir(), "minecraft-skills-invalid-pack-"));
+      try {
+        const file = join(root, "pack.mcmeta");
+        writeFileSync(file, "{");
+        const result = await capture([domain, "validate-files", "1.21", file, "--pack-root", root]);
+        expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({ invalidFiles: 1 });
+        expect(result.code).toBe(1);
+        const extra = await capture([domain, "validate-project", "1.21", root, root]);
+        expect(extra.code).toBe(1);
+        expect(extra.stderr.join("\n")).toContain("exactly one");
+        const typo = await capture([domain, "validate-project", "1.21", root, "--limt", "2"]);
+        expect(typo.stderr.join("\n")).toContain("Unknown option");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("validates a complete datapack directory and its reference graph", async () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-datapack-"));

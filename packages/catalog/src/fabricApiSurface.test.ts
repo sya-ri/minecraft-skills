@@ -159,33 +159,31 @@ function fixtureFetch(
 describe("Fabric API surface", () => {
   afterEach(() => vi.useRealTimers());
 
-  it.each([
-    searchFabricApiTypes,
-    searchFabricApiMembers,
-  ])("selects a pinned artifact despite a newer matching release", async (search) => {
-    const requests: Array<{ url: string; init?: RequestInit }> = [];
-    const older = "0.99.0+26.2";
-    const result = await search(
-      { gameVersion: "26.2", fabricApiVersion: older },
-      fixtureFetch({ requests, pom: pom.replace(apiVersion, older) }),
-    );
-    expect(result.fabricApiVersion).toBe(older);
-    expect(result.versionSelection.strategy).toBe("explicit-fabric-api-version");
-    expect(requests.slice(1).every(({ url }) => decodeURIComponent(url).includes(older))).toBe(
-      true,
-    );
-  });
+  it.each([searchFabricApiTypes, searchFabricApiMembers])(
+    "selects a pinned artifact despite a newer matching release",
+    async (search) => {
+      const requests: Array<{ url: string; init?: RequestInit }> = [];
+      const older = "0.99.0+26.2";
+      const result = await search(
+        { gameVersion: "26.2", fabricApiVersion: older },
+        fixtureFetch({ requests, pom: pom.replace(apiVersion, older) }),
+      );
+      expect(result.fabricApiVersion).toBe(older);
+      expect(result.versionSelection.strategy).toBe("explicit-fabric-api-version");
+      expect(requests.slice(1).every(({ url }) => decodeURIComponent(url).includes(older))).toBe(
+        true,
+      );
+    },
+  );
 
-  it.each([
-    "0.158.0+26.2",
-    "0.159.0+26.3",
-    "../0.159.0+26.2",
-    "",
-  ])("rejects an unlisted or invalid pinned artifact: %s", async (fabricApiVersion) => {
-    await expect(
-      searchFabricApiMembers({ gameVersion: "26.2", fabricApiVersion }, fixtureFetch()),
-    ).rejects.toThrow();
-  });
+  it.each(["0.158.0+26.2", "0.159.0+26.3", "../0.159.0+26.2", ""])(
+    "rejects an unlisted or invalid pinned artifact: %s",
+    async (fabricApiVersion) => {
+      await expect(
+        searchFabricApiMembers({ gameVersion: "26.2", fabricApiVersion }, fixtureFetch()),
+      ).rejects.toThrow();
+    },
+  );
 
   it("selects highest numeric exact suffix independently of metadata order, latest and release", async () => {
     const requests: Array<{ url: string; init?: RequestInit }> = [];
@@ -689,22 +687,21 @@ describe("Fabric API surface", () => {
     ).rejects.toThrow(message);
   });
 
-  it.each([
-    "https://unexpected.invalid",
-    "%QQ",
-    "name%00()",
-  ])("rejects unsafe member fragment %s", async (fragment) => {
-    await expect(
-      searchFabricApiMembers(
-        { gameVersion: "26.2" },
-        fixtureFetch({
-          memberIndex: index("memberSearchIndex", [
-            { p: renderingPackage, c: "ArmorRenderer", l: "register()", u: fragment },
-          ]),
-        }),
-      ),
-    ).rejects.toThrow();
-  });
+  it.each(["https://unexpected.invalid", "%QQ", "name%00()"])(
+    "rejects unsafe member fragment %s",
+    async (fragment) => {
+      await expect(
+        searchFabricApiMembers(
+          { gameVersion: "26.2" },
+          fixtureFetch({
+            memberIndex: index("memberSearchIndex", [
+              { p: renderingPackage, c: "ArmorRenderer", l: "register()", u: fragment },
+            ]),
+          }),
+        ),
+      ).rejects.toThrow();
+    },
+  );
 
   it("rejects oversized responses, invalid Content-Length, HTML and redirects", async () => {
     for (const override of [
@@ -767,34 +764,34 @@ describe("Fabric API surface", () => {
     ).rejects.toThrow("archive entry limit");
   });
 
-  it.each([
-    "reject",
-    "hang",
-  ] as const)("keeps HTTP and byte-limit errors when stream cancellation %s", async (behavior) => {
-    vi.useFakeTimers();
-    const cancel = () =>
-      behavior === "hang"
-        ? new Promise<void>(() => {})
-        : Promise.reject(new Error("cancel failed"));
-    const refused = new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 404 });
-    await expect(
-      searchFabricApiTypes({ gameVersion: "26.2", timeoutMs: 100 }, async () => refused),
-    ).rejects.toThrow("request failed: 404");
-    const oversized = new Response(
-      new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(fabricApiSurfaceLimits.maxMetadataBytes + 1));
-        },
-        cancel,
-      }),
-      { headers: { "content-type": "text/xml" } },
-    );
-    await expect(
-      searchFabricApiTypes({ gameVersion: "26.2", timeoutMs: 100 }, async () => oversized),
-    ).rejects.toThrow("byte limit");
-    expect(oversized.body?.locked).toBe(false);
-    expect(vi.getTimerCount()).toBe(0);
-  });
+  it.each(["reject", "hang"] as const)(
+    "keeps HTTP and byte-limit errors when stream cancellation %s",
+    async (behavior) => {
+      vi.useFakeTimers();
+      const cancel = () =>
+        behavior === "hang"
+          ? new Promise<void>(() => {})
+          : Promise.reject(new Error("cancel failed"));
+      const refused = new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 404 });
+      await expect(
+        searchFabricApiTypes({ gameVersion: "26.2", timeoutMs: 100 }, async () => refused),
+      ).rejects.toThrow("request failed: 404");
+      const oversized = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(fabricApiSurfaceLimits.maxMetadataBytes + 1));
+          },
+          cancel,
+        }),
+        { headers: { "content-type": "text/xml" } },
+      );
+      await expect(
+        searchFabricApiTypes({ gameVersion: "26.2", timeoutMs: 100 }, async () => oversized),
+      ).rejects.toThrow("byte limit");
+      expect(oversized.body?.locked).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 
   it("enforces one deadline even when the injected fetch ignores abort", async () => {
     vi.useFakeTimers();

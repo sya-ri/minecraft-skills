@@ -1584,11 +1584,7 @@ export type RegistryEntryFilter = {
 export type RegistryEntrySearchOptions = typeof searchInputs.registryEntries.inferIn;
 
 export type RegistryEntryStatus =
-  | "all"
-  | "indexed"
-  | "unindexed"
-  | "unknown"
-  | "official-report-unavailable";
+  "all" | "indexed" | "unindexed" | "unknown" | "official-report-unavailable";
 
 export type RegistryEntryComparisonOutcome = "compared" | "partially-compared" | "not-comparable";
 
@@ -1715,8 +1711,7 @@ export function listAuthoringChecklists(
 }
 
 export function getAuthoringChecklist(domain: string): AuthoringChecklistData {
-  const domainId = DomainId.assert(domain);
-  const found = listAuthoringChecklists().find((checklist) => checklist.domain === domainId);
+  const found = listAuthoringChecklists().find((checklist) => checklist.domain === domain);
   if (!found) {
     throw new Error(`Unknown authoring checklist domain: ${domain}`);
   }
