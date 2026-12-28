@@ -1,6 +1,6 @@
 {
   "name": "@minecraft-skills/data",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "type": "module",
   "description": "Canonical versioned Minecraft data for AI skills, CLI, and MCP tools.",
   "license": "MIT",

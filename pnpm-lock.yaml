@@ -216,7 +216,7 @@ importers:
   packages/catalog:
     dependencies:
       '@minecraft-skills/data':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../data
       ajv:
         specifier: 8.21.0
@@ -250,17 +250,17 @@ importers:
   packages/cli:
     dependencies:
       '@minecraft-skills/catalog':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../catalog
       '@minecraft-skills/lint':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../lint
       '@minecraft-skills/rcon':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../rcon
     devDependencies:
       '@minecraft-skills/evaluation-core':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../evaluation
       '@types/node':
         specifier: 26.6.12
@@ -317,7 +317,7 @@ importers:
   packages/lint:
     dependencies:
       '@minecraft-skills/catalog':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../catalog
       yaml:
         specifier: 2.9.1
@@ -342,13 +342,13 @@ importers:
   packages/maintainer:
     dependencies:
       '@minecraft-skills/catalog':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../catalog
       '@minecraft-skills/data':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../data
       '@minecraft-skills/lint':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../lint
     devDependencies:
       '@types/node':
@@ -370,17 +370,17 @@ importers:
   packages/mcp:
     dependencies:
       '@minecraft-skills/catalog':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../catalog
       '@minecraft-skills/rcon':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../rcon
       '@modelcontextprotocol/sdk':
         specifier: 1.32.3
         version: 1.32.3(zod@4.4.3)
     devDependencies:
       '@minecraft-skills/evaluation-core':
-        specifier: workspace:0.1.14
+        specifier: workspace:0.2.0
         version: link:../evaluation
       '@types/node':
         specifier: 26.6.12
