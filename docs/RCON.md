@@ -103,6 +103,29 @@ Preset summary:
   commands denied even when nested behind `execute`.
 - `full`: `defaultMode: "allow"` with no built-in deny rules.
 
+## Node.js API
+
+Install `@minecraft-skills/rcon` with `pnpm add @minecraft-skills/rcon`.
+Use `createRconConfig` to write a profile or use the file from
+[Check a profile](#check-a-profile). Inspect the selected profile before sending
+any commands.
+
+```ts
+import { getRconConfigStatus } from "@minecraft-skills/rcon";
+
+const configPath = "./.minecraft-skills/rcon.json";
+const status = getRconConfigStatus({ configPath });
+console.log(status.configured, status.profile, status.missing);
+```
+
+`configured` means the profile has the required settings. It does not test the connection.
+To check a command locally, pass the profile's permission rules to `evaluateRconPermission`.
+For example, `evaluateRconPermission("list", { preset: "readonly" }).allowed` returns `true`.
+
+On a server you administer, `runRconCommand({ configPath, command: "list" })` returns a
+promise. Await it and check `result.permissionDecision.allowed` before reading
+`result.response`. A denied command returns a decision without contacting the server.
+
 ## MCP
 
 MCP always exposes:

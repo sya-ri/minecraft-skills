@@ -76,7 +76,7 @@ Supply `version`, `source`, the matching parsed `reports/blocks.json` as `blocks
 that report. It rejects unknown blocks and ambiguous defaults. Supply any ID mapping
 separately and keep a record of what it changed.
 
-`minecraft-skills compare-migration-snapshots before.json after.json` compares bounded,
+`minecraft-skills compare-migration-snapshots before.json after.json` compares two
 sets of observations. The TypeScript call is `compareMigrationSnapshots(before, after)`.
 For MCP, pass `before` and `after` objects to `compare_migration_snapshots`.
 Use the same coverage label and key format for both files.
@@ -145,6 +145,6 @@ CLI exit 0 requires equality. All other verdicts/errors exit 1.
 
 This tool does not launch clients, take screenshots or verify provenance. Supplied images may
 contain personal information. No automatic cropping, tolerance, masking, alignment or baseline
-replacement is applied. Investigate differences mechanically first. Use manual inspection for
-unexplained residual differences, not as a substitute for missing observations. Pixel equality
-is limited evidence, not proof of successful item/world conversion or gameplay equivalence.
+replacement is applied. Use the reported bounding box to inspect changed pixels. Even an exact
+match tells you only that the two captures look the same. Test the converted item or world in
+game as well.
