@@ -25,7 +25,7 @@ jobs:
       - uses: jdx/mise-action@v5.6.2
         with:
           install_args: node pnpm
-      - run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
+      - run: mise exec -- pnpm install --frozen-lockfile
       - run: mise exec -- pnpm docs:build
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
