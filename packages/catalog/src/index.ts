@@ -4178,8 +4178,13 @@ function datapackObservedFields(
 }
 
 function resourcepackObservedFields(
-  fields: ResourcepackModelSummaryData["modelJson"]["fieldPaths"],
+  summary: ResourcepackModelSummaryData,
+  kind: string,
 ): ObservedJsonSchemaField[] {
+  const fields =
+    kind === "item-definition"
+      ? summary.itemDefinitionJson.fieldPaths
+      : summary.modelJson.fieldPaths;
   return fields.map((field) => {
     const separator = field.value.lastIndexOf(":");
     const path = separator === -1 ? field.value : field.value.slice(0, separator);
@@ -4891,10 +4896,7 @@ export function getPackFileSchema(options: PackFileSchemaOptions): PackFileSchem
       if (!(error instanceof MissingPackSurfaceError)) throw error;
       return unavailable([error.message]);
     }
-    const observedFields =
-      file.schemaKind === "item-definition"
-        ? resourcepackObservedFields(summary.itemDefinitionJson.fieldPaths)
-        : resourcepackObservedFields(summary.modelJson.fieldPaths);
+    const observedFields = resourcepackObservedFields(summary, file.schemaKind);
     return {
       schemaVersion: 1,
       edition: editionId,
@@ -6632,39 +6634,19 @@ export function getPackMigrationPlan(options: PackMigrationPlanOptions): PackMig
           };
         })
       : schemaKinds.map((kind) => {
-          const fromSchema = getPackFileSchema({
-            edition: editionId,
-            version: from,
-            domain: options.domain,
-            path:
-              kind === "item-definition"
-                ? "assets/minecraft/items/example.json"
-                : "assets/minecraft/models/item/example.json",
-          });
-          const toSchema = getPackFileSchema({
-            edition: editionId,
-            version: to,
-            domain: options.domain,
-            path:
-              kind === "item-definition"
-                ? "assets/minecraft/items/example.json"
-                : "assets/minecraft/models/item/example.json",
-          });
-          const fromFields = new Set(fromSchema.observedFields.map((field) => field.path));
-          const toFields = new Set(toSchema.observedFields.map((field) => field.path));
-          const added = toSchema.observedFields
-            .filter((field) => !fromFields.has(field.path))
-            .map((field) => ({ kind, path: field.path }));
-          const removed = fromSchema.observedFields
-            .filter((field) => !toFields.has(field.path))
-            .map((field) => ({ kind, path: field.path }));
+          const directory = kind === "item-definition" ? "items" : "models";
+          const fieldPaths = (version: string) => {
+            // Only an unsupported directory counts as empty. A missing summary cannot be compared.
+            if (!resourcepackVersionHasTopLevel(editionId, version, directory)) return [];
+            const summary = getResourcepackModelSummary(editionId, version);
+            return resourcepackObservedFields(summary, kind).map((field) => field.path);
+          };
+          const changes = comparePathLists({ from: fieldPaths(from), to: fieldPaths(to), limit });
           return {
             kind,
-            addedTotal: added.length,
-            removedTotal: removed.length,
-            truncated: added.length > limit || removed.length > limit,
-            added: added.slice(0, limit),
-            removed: removed.slice(0, limit),
+            ...changes,
+            added: changes.added.map((path) => ({ kind, path })),
+            removed: changes.removed.map((path) => ({ kind, path })),
           };
         });
   const considerations = migrationConsiderations({

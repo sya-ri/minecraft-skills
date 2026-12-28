@@ -225,6 +225,10 @@ This group also supports every [shared authoring command](#shared-authoring-comm
 | `validate-translations <version> <file...> --pack-root <dir>` | Compare locale keys, duplicate-key evidence, and placeholders for selected locales. |
 | `migration-plan <from> <to> [path...]` | Compare formats and vanilla paths. Supply paths for file classifications and schema changes. |
 
+When you pass model or item definition paths to `migration-plan`, cache the
+`resourcepack-model-summary` for each version that supports those paths. The command
+shows how to fetch any missing summary. Omit paths to compare formats and vanilla paths offline.
+
 For local projects you can set `--max-text-bytes`, `--max-content-nodes` and
 `--max-model-graph-operations` independently. See the [project limits](../packages/lint/README.md#project-limits)
 for defaults and a worked example.

@@ -112,6 +112,39 @@ describe("offline pack validation", () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["1.21.11", "assets/demo/models/item/widget.json"],
+    ["26.2", "assets/demo/items/widget.json"],
+  ])("requires the missing %s summary before comparing %s", (version, path) => {
+    state.missing.add(`java/resourcepack-models/${version}.json`);
+    expect(() =>
+      catalog.getPackMigrationPlan({
+        domain: "resourcepack",
+        from: "1.21.11",
+        to: "26.2",
+        paths: ["pack.mcmeta", path],
+        limit: 1,
+      }),
+    ).toThrow(`minecraft-skills data fetch resourcepack-model-summary --version ${version}`);
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it("compares item definitions only where the version supports them", () => {
+    state.missing.add("java/resourcepack-models/1.21.json");
+    const plan = catalog.getPackMigrationPlan({
+      domain: "resourcepack",
+      from: "1.21",
+      to: "1.21.11",
+      paths: ["assets/demo/items/widget.json"],
+      limit: 1,
+    });
+    const [changes] = plan.schemaChanges;
+    expect(changes).toMatchObject({ kind: "item-definition", removedTotal: 0, truncated: true });
+    expect(changes?.addedTotal).toBeGreaterThan(1);
+    expect(changes?.added).toHaveLength(1);
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
   it("does not treat corrupt local data as absent", () => {
     state.corrupt.add(schemaPath);
     expect(() =>
