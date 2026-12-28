@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-28
+
 ### Added
 
 - [Minecraft Skills documentation](https://minecraft-skills.s7a.dev/) with a sample pack,
@@ -46,6 +48,9 @@ All notable changes to this project are documented here.
   against the CLI command registry and verifies the packaged references.
 - Pack `validate-files` commands return exit status 1 for invalid files. Missing optional schema
   data leaves the supported offline checks available.
+- The [version table](docs/VERSION_SUPPORT.md) still covers Java releases through 26.4 and
+  Paper 26.4 build 61. Downloadable data uses snapshot `2026.12.11-32` pinned to `v0.2.0`.
+  The pre-release audit found Java 26.4.1 and Paper 26.4.1 build 93 upstream.
 
 ## 0.1.14 - 2026-12-12
 

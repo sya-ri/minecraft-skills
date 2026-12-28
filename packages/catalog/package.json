@@ -1,6 +1,6 @@
 {
   "name": "@minecraft-skills/catalog",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "type": "module",
   "description": "Validated catalog APIs for Minecraft Skills data consumers.",
   "license": "MIT",
@@ -44,7 +44,7 @@
     "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {
-    "@minecraft-skills/data": "workspace:0.1.14",
+    "@minecraft-skills/data": "workspace:0.2.0",
     "ajv": "8.21.0",
     "arktype": "3.0.11",
     "parse5": "8.1.1",

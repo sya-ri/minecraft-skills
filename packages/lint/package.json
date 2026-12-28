@@ -1,6 +1,6 @@
 {
   "name": "@minecraft-skills/lint",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "type": "module",
   "description": "Offline static checks for Minecraft Java packs, plugins, mods, server settings and Minecraft Skills.",
   "license": "MIT",
@@ -52,7 +52,7 @@
     "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {
-    "@minecraft-skills/catalog": "workspace:0.1.14",
+    "@minecraft-skills/catalog": "workspace:0.2.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
