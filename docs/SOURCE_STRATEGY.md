@@ -1,12 +1,18 @@
-# Source Strategy
+# Data sources and usage policy
 
-Command-tree surfaces are normalized from `commands.json` produced by the exact official server report generator. Run `ingest-command-tree` with the report directory and generation timestamp, then `write-data-manifest`. Source records include the server SHA-1 and raw report SHA-256.
+For a version-specific answer, inspect the evidence for the relevant project type.
+For example, to find the sources behind a Java 1.21 data pack check, run
 
-This project provides machine-readable Minecraft authoring facts for AI agents. Source handling is
-part of the product surface: agents should know what can be asserted, what is only a candidate, and
-which sources must not be fetched automatically.
+```sh
+minecraft-skills datapack evidence 1.21
+```
 
-## Hard Rule
+Read the source links alongside the coverage warnings. Use a versioned report to
+confirm a registered identifier. Use a runtime test to confirm how it behaves in a
+particular world. The [source tiers](#source-tiers) describe when a community dataset
+can help identify a candidate.
+
+## Automation limits
 
 Minecraft Wiki is human-only background for this repository. AI workflows must not fetch, crawl,
 summarize, or cite Minecraft Wiki pages as machine evidence.
@@ -85,6 +91,13 @@ Use Piston-backed Mojang data for release ids, release times, jar URLs, SHA-1 ha
 versions, Java runtime metadata, and pack format extraction inputs. Refer to it in user-facing docs
 as "Mojang official version metadata and downloads, served through Piston endpoints" so the
 infrastructure name does not look like a third-party source.
+
+### Command trees
+
+The official server report generator produces `commands.json` for a specific release.
+To refresh the index, run `ingest-command-tree` with the report directory and generation
+timestamp, then `write-data-manifest`. Source records include the server SHA-1 and the
+raw report SHA-256.
 
 ## Official Entity Metadata Declarations
 

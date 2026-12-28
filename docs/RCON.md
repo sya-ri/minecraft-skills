@@ -1,18 +1,27 @@
 # RCON
 
-minecraft-skills can run Minecraft RCON commands for local or configured servers. RCON is disabled
-until a profile is configured. Secrets should stay in environment variables, not in the repository.
+Use RCON to send a console command to a Minecraft server you administer.
+Connections are disabled until a profile is configured. Keep the password in the
+server environment or your secret manager.
 
-## Quick Start
+## Check a profile
 
-Create a local config:
+Create a local read-only profile. Inspect the generated host and port before proceeding.
 
 ```sh
 minecraft-skills rcon init --config ./.minecraft-skills/rcon.json --preset readonly
-export MINECRAFT_SKILLS_RCON_PASSWORD='your-rcon-password'
-minecraft-skills rcon status --config ./.minecraft-skills/rcon.json
-minecraft-skills rcon run list --config ./.minecraft-skills/rcon.json
 ```
+
+Provide `MINECRAFT_SKILLS_RCON_PASSWORD` in the CLI's environment. Then check the
+selected configuration.
+
+```sh
+minecraft-skills rcon status --config ./.minecraft-skills/rcon.json
+```
+
+Once the intended server and profile are configured, use
+`minecraft-skills rcon run list --config ./.minecraft-skills/rcon.json` to request
+the player list from that server.
 
 If the target config already exists, `rcon init` returns a warning and does not overwrite it. Pass
 `--force` only when you intentionally want to replace the file.
@@ -64,7 +73,6 @@ export MINECRAFT_SKILLS_RCON_CONFIG=./.minecraft-skills/rcon.json
 export MINECRAFT_SKILLS_RCON_PROFILE=local
 export MINECRAFT_SKILLS_RCON_HOST=127.0.0.1
 export MINECRAFT_SKILLS_RCON_PORT=25575
-export MINECRAFT_SKILLS_RCON_PASSWORD='your-rcon-password'
 export MINECRAFT_SKILLS_RCON_PRESET=readonly
 export MINECRAFT_SKILLS_RCON_TIMEOUT_MS=2000
 ```

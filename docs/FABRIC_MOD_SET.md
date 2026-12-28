@@ -1,11 +1,14 @@
-# Validate a selected Fabric mod set
+# Check Fabric mod dependencies
 
-Use `validate_fabric_mod_set`, Catalog `validateFabricModSet`, or
-`minecraft-skills fabric validate-set selection.json` to check a fixed selection of Fabric
-schema-v1 metadata. This closes the gap between validating one `fabric.mod.json` and checking
-whether its declared dependencies are satisfied by the other selected mods and runtime versions.
-`resolve_modrinth_compatibility` compares Modrinth game-version/loader support; it does not inspect
-this local selection or its dependency declarations.
+When a server fails to start after adding a mod, check the selected mods together.
+Save the selection below as `selection.json` and run
+`minecraft-skills fabric validate-set selection.json`. The `example` mod depends on
+`shared_api`. The second mod provides that ID as an alias. Remove the second entry
+and repeat the check to see the unmet dependency.
+
+For MCP, pass the same object to `validate_fabric_mod_set`. In TypeScript use
+`validateFabricModSet`. For published version and loader support on Modrinth, use
+`resolve_modrinth_compatibility`.
 
 ```json
 {

@@ -20,6 +20,9 @@
   "scripts": {
     "build": "pnpm --recursive --filter \"./packages/*\" build",
     "check": "sherif && biome check . && pnpm build && pnpm typecheck && pnpm test",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs && node scripts/check-docs.mjs",
+    "docs:preview": "vitepress preview docs",
     "evaluation:window": "node .agents/skills/mcp-evaluation-maintenance/scripts/evaluation_window.mjs",
     "format": "biome check --write .",
     "lint": "biome check .",
@@ -37,9 +40,11 @@
     "@biomejs/biome": "2.6.12",
     "@types/node": "26.6.12",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "parse5": "8.1.1",
     "sherif": "1.13.0",
     "tsdown": "0.23.13",
     "typescript": "7.1.2",
+    "vitepress": "1.6.4",
     "vitest": "5.1.2"
   }
 }

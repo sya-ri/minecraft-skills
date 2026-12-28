@@ -1,24 +1,33 @@
-# Version Support
+# Version coverage
 
-- Command syntax trees cover Java 26.3, 26.2 and 1.21.11. No runtime permission, execution, context suggestions, or inferred redirect semantics are claimed.
+[Find a release in the version table](#version-table) to check pack formats, available
+data and Paper support. A check mark means the project has data for that column.
+A blank cell means the lookup can't answer it for that release.
 
-This file summarizes the checked-in Java Edition version coverage. It is derived from the same
-catalog data used by the CLI, package API, and MCP server.
+For the data bundled with your installed CLI, run the following commands. Substitute
+the release you ship.
 
-Use this page to decide whether an AI agent can safely target a Minecraft version before generating
-datapacks, resourcepacks, or Paper plugins. A `✅` entry means minecraft-skills has a
-machine-readable surface for that topic; a blank cell means the surface is not available for that
-version. It does not prove behavior beyond the surface described in `docs/USAGE.md`.
+```sh
+npx minecraft-skills minecraft show 1.21
+npx minecraft-skills minecraft support-matrix
+```
 
-## Additional coverage
+A release may have a known pack format and still lack a particular command tree or
+Paper API index. Check the [cache](USAGE.md#cache) when the table shows coverage
+but a lookup reports missing data.
 
+## Checks with narrower coverage
+
+- Command syntax trees cover Java 26.3, 26.2 and 1.21.11. Use
+  [command details](USAGE.md#command-details) to check parser arguments.
+  Test runtime permissions and execution separately.
 - Entity metadata declarations: exact Java 26.3 (161 entity types), 26.2 (158) and 1.21.11 (157),
   available as downloadable `entity-metadata-surface` data with zero initial extraction gaps.
   Static inherited indexes, value types and serializer identities do not establish instance
   defaults or bit meanings. Other versions and aliases stay unavailable; see
   [entity metadata coverage](ENTITY_METADATA.md#coverage-and-integrity).
 - Block property/state definitions: Java 26.3, 26.2 and 1.21.11, available as the downloadable
-  `block-state-surface` kind. Other releases are explicitly unsupported for this new surface.
+  `block-state-surface` kind. Other releases are unsupported.
 - Paper member search reports whether each version includes Javadocs hierarchy coverage.
 - The heavy data manifest records the downloadable files, source URLs, and hashes. Installed
   packages fetch these files into the runtime cache on demand.

@@ -1,20 +1,23 @@
-# Versioned entity metadata declarations
+# Look up entity metadata
 
-`get_entity_metadata`, Catalog `getEntityMetadata`, and CLI `minecraft entity-metadata` return
-the static entity metadata declarations extracted from the exact official Java server.
-Coverage is **26.3**, **26.2** and **1.21.11**. An unsupported version, including `latest`, stays unavailable;
-the lookup never substitutes another version.
+To find which class declares an entity metadata index, query the exact server release.
+The bundled index covers Java **26.3**, **26.2** and **1.21.11**. Aliases such as `latest`
+are unsupported.
 
 ```sh
 minecraft-skills minecraft entity-metadata 26.2 minecraft:armor_stand
-minecraft-skills data fetch entity-metadata-surface --version 26.2
 ```
 
-The lookup is read-only. In an installed package, run the explicit data fetch first if the result
-is `unavailable` with `reason: data-not-cached`. Heavy JSON is omitted from npm tarballs. The
-existing data cache verifies the manifest size and SHA-256 before using a downloaded surface.
+If the response reports `unavailable` with `reason: data-not-cached`, download the
+data for this version and retry. Installed packages omit the large JSON files. The cache
+verifies the size and SHA-256 against the manifest before use.
 
-The corresponding MCP request is:
+```sh
+minecraft-skills data fetch entity-metadata-surface --version 26.2
+minecraft-skills minecraft entity-metadata 26.2 minecraft:armor_stand
+```
+
+For MCP, call `get_entity_metadata` with the following arguments.
 
 ```json
 { "version": "26.2", "entityId": "minecraft:armor_stand" }

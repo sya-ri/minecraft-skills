@@ -1,26 +1,26 @@
-# Optional Evaluation History
+# MCP evaluation history
 
-The evaluation-history feature provides a local feedback loop for improving minecraft-skills MCP
-tools. When it is explicitly enabled, the MCP server stores each ordinary `tools/call` request and
-response so that you can later describe the information you needed, score the result, record what
-was missing, and group recurring gaps.
+Recording is **off by default**. If you opt in, the MCP server stores raw tool requests
+and results locally. They may contain project files, paths or other private information.
+Records stay on disk until you delete them. The server never uploads them or opens
+issues automatically.
 
-Evaluation history is **disabled by default**. It never uploads records, creates issues, expires
-records, or deletes records automatically. The intended default use is private, local evaluation by
-the minecraft-skills maintainer; contributors can opt in when they want to provide structured
-feedback.
+Use history when you need to rate a tool response or identify recurring gaps. You can
+use the CLI and MCP server without enabling it.
 
-## Quick Start
-
-Check the current global and project-specific state before enabling recording:
+## Check the current setting
 
 ```sh
 minecraft-skills evaluation status
-minecraft-skills evaluation enable
 ```
 
-Enabling the feature prints a privacy warning because the stored request and response are raw. After
-enabling it, restart the MCP server so its instructions tell the agent how to evaluate tool results.
+Check the global setting and the effective state for this project. To keep a project
+out of a global opt-in, create `.minecraft-skills/evaluation.disabled` in the project.
+
+## Record and rate a call
+
+If you want to retain raw requests, run `minecraft-skills evaluation enable`. Read the
+privacy warning and restart the MCP server to refresh the evaluation instructions.
 
 After using MCP tools, inspect and rate the resulting records:
 

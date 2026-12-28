@@ -111,12 +111,13 @@ Update documentation only after data generation and `materialize-version-details
 
 - `docs/VERSION_SUPPORT.md`: must reflect the final checked-in support matrix, latest aliases, Paper
   build counts, API surface availability, and heavy-data coverage.
-- `README.md`: update quick-start examples if latest recommended Java/Paper versions changed.
-- `docs/USAGE.md`: update CLI/API/MCP examples when latest supported versions or command shapes
-  changed.
+- Recheck the examples in `README.md` and `docs/getting-started.md` against the npm release.
+  Keep working examples pinned when newer Minecraft releases are added.
+- Check `docs/USAGE.md`, `docs/mcp.md` and `docs/catalog.md` for changes to CLI commands,
+  tool inputs, API contracts or coverage.
 - `docs/SOURCE_STRATEGY.md`: update when source tiers, allowed structured community datasets,
   forbidden automation, or importer policy changes.
-- Package READMEs under `packages/*/README.md`: keep examples aligned with `docs/USAGE.md`.
+- Keep examples in `packages/*/README.md` aligned with the corresponding reference.
 - `CHANGELOG.md`: update when preparing or amending a release.
 - `CONTRIBUTING.md`: update only when the maintenance process or source policy changes.
 

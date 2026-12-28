@@ -61,5 +61,5 @@ Secrets should stay in environment variables. Config values can use `$env:NAME`:
 }
 ```
 
-See the repository `docs/RCON.md` for config search order, permission presets, CLI usage, and MCP
-behavior.
+See the [RCON guide](https://minecraft-skills.s7a.dev/rcon.html) for config search order,
+permission presets and the CLI and MCP commands.

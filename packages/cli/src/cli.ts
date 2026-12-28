@@ -1323,7 +1323,8 @@ RCON:
   presets.
 
 More:
-  docs/USAGE.md has full CLI, MCP, package API, cache, and skill usage.`;
+  CLI reference: https://minecraft-skills.s7a.dev/usage.html (docs/USAGE.md)
+  Agent skills and MCP: https://minecraft-skills.s7a.dev/agents.html`;
   if (command.length > 0) {
     const usage = help.split("\n").filter((line) => {
       if (!line.startsWith("  minecraft-skills ")) return false;

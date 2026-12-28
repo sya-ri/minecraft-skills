@@ -1,9 +1,11 @@
-# Datapack tag resolution
+# Resolve a data pack tag
 
-`resolve_datapack_tag`, Catalog `resolveDatapackTag`, and CLI `datapack resolve-tag` inspect one
-tag across an explicitly ordered pack stack. This answers which IDs contribute after another
-pack appends, replaces a definition, or changes a nested tag. The supported versions
-are exactly Java **26.3**, **26.2** and **1.21.11**; aliases and other versions are rejected.
+When an item disappears from a tag after a second pack loads, inspect the packs together.
+Supply the base pack first, then the higher-priority pack. Check which definition
+appended values, replaced a list or changed a nested tag.
+
+Use an exact Java release of **26.3**, **26.2** or **1.21.11**. The CLI, MCP tool
+`resolve_datapack_tag` and TypeScript function `resolveDatapackTag` reject aliases.
 
 ```sh
 minecraft-skills datapack resolve-tag 26.2 minecraft:item example:tools \
