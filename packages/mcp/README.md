@@ -52,16 +52,34 @@ equivalent agent guidance file:
 ```md
 Use minecraft-skills MCP tools whenever a task involves Minecraft.
 Do not guess Minecraft facts when a minecraft-skills MCP lookup can verify them.
-Before intent-based search tools, translate non-English user intent into concise English canonical
-Minecraft terms. Keep exact identifiers, namespace IDs, file paths, project titles, and content
-literals unchanged. Use the English terms only for the lookup, and keep the user's requested
-response language.
-If MCP cannot answer, check local project files or approved web sources; label any remaining
-assumption and ask the user to confirm it.
+Choose the operation from the user's goal and call the tool directly with structured arguments.
+For validation, supply the data required by the tool or use the CLI for files on disk.
+For a pack migration, call get_pack_migration_plan with domain, from and to.
+For Modrinth compatibility, call resolve_modrinth_compatibility with projects and any
+gameVersion or loader constraints.
+Use search for indexed terms. Keep identifiers, paths and literals unchanged.
+Reply in the user's requested language. If MCP cannot answer, check local project files
+or approved web sources. Label any remaining assumption and ask the user to confirm it.
 ```
 
-This normalization is performed by the caller. MCP search tools do not expand language-specific
-aliases or reject Unicode query values.
+To measure transparent margins, call `inspect_resourcepack_png_alpha_bounds` with the complete
+PNG encoded as `contentBase64`. Use `validate_resourcepack_png` to check PNG structure and checksums.
+
+Use `get_authoring_recipe` with a known `id`. To find a scenario, call `search_authoring_scenarios`
+with `query` and an optional `domain`, then pass its ID as `scenario` to `get_authoring_plan`.
+The plan includes preflight and evidence only when you supply `version`.
+
+For a domain overview, `get_authoring_context` returns a compact guide index with preflight
+and evidence. Use `get_authoring_preflight` for the version checklist, coverage and warnings.
+`get_authoring_checklist` lists each step's tools and `get_support_matrix` returns the full
+support table.
+
+Use `search_catalog` with `{"kind":"community-dataset","query":"mcmeta"}` to find datasets.
+Check `get_source_policy` for usage limits and `get_evidence_bundle` for version-specific sources.
+
+`get_pack_format` and `validate_pack_files` require `domain` (`datapack` or `resourcepack`).
+Use `classify_pack_files` for paths and `get_pack_file_schema` for a single file's schema.
+Both require `domain` when the path is ambiguous, such as a root `pack.mcmeta`.
 
 ## Optional Evaluation History
 
@@ -136,23 +154,17 @@ viewing a complete record through the CLI.
 - `get_claim_policy`
 - `list_output_requirements`
 - `get_output_requirement`
-- `list_response_patterns`
-- `get_response_pattern`
 - `get_authoring_preflight`
 - `get_evidence_bundle`
-- `list_intent_lookups`
-- `get_intent_lookup`
+- `list_source_tiers`
+- `get_source_tier`
+- `list_community_datasets`
+- `get_community_dataset`
 - `list_fact_surfaces`
 - `get_fact_surface`
 - `get_coverage_summary`
 - `get_data_manifest`
 - `get_support_matrix`
-
-Use `search_catalog` without a domain for `Fabric GUI scale clipping`, then read
-`fabric-client-ui-scale-clipping`, `fabric-client-ui-scale-clipping-safety`, or
-`fabric-client-ui-scale-clipping-unsafe` with the matching authoring getter. These records are
-domain-neutral guidance; they do not claim a complete Fabric authoring context or target-version
-client API surface.
 - `list_version_support`
 - `get_cache_status`
 - `fetch_data`
@@ -163,7 +175,13 @@ client API surface.
 - `get_pack_format`
 - `find_versions_by_pack_format`
 - `compare_versions`
+- `get_pack_migration_plan`
+- `normalize_migration_block_states`
+- `compare_migration_snapshots`
+- `compare_migration_captures`
+- `migrate_legacy_item_model`
 - `search_all`
+- `search_catalog`
 - `analyze_minecraft_log`
 - `inspect_java_targets`
 - `compare_jar_inventories`
@@ -184,6 +202,10 @@ client API surface.
 - `validate_mixin_config`
 - `find_datapack_entries`
 - `find_resourcepack_assets`
+- `classify_pack_files`
+- `get_pack_file_schema`
+- `validate_pack_files`
+- `validate_texture_metadata`
 - `inspect_resourcepack_png_alpha_bounds`
 - `validate_player_skin_layout`
 - `validate_resourcepack_png`
@@ -192,11 +214,12 @@ client API surface.
 - `validate_resourcepack_project`
 - `validate_server_properties`
 - `validate_server_access_list`
+- `get_rcon_config_status`
+- `create_rcon_config`
+- `run_rcon_command` (only when RCON is configured)
 - `inspect_blockbench_project`
 - `analyze_minecraft_performance`
 - `validate_resourcepack_translations`
-- `explain_pack_path`
-- `suggest_minecraft_lookups`
 - `get_server_reports`
 - `search_registry_entries`
 - `compare_registry_entries`
@@ -204,6 +227,7 @@ client API surface.
 - `search_datapack_schema`
 - `compare_datapack_schema`
 - `search_commands`
+- `get_command_details`
 - `compare_commands`
 - `get_vanilla_inventory`
 - `get_mojang_version_metadata`
@@ -288,9 +312,13 @@ licensing. The MCP tool does not download images; pass a returned hash to the se
 [`player-texture download`](../cli/README.md#examples) command when bytes are needed. Skin layout
 inspection and face cropping remain outside this tool.
 
-Use `search_catalog` without a domain for `Fabric Client GameTest visual evidence`, then retrieve
-the matching recipe, scenario, guardrail, diagnostic, intent, claim policy, and output requirement
-with their direct getters or `get_authoring_plan`. The records use the existing `resourcepack`
+Use `search_catalog` without a domain for `Fabric GUI scale clipping`, then read
+`fabric-client-ui-scale-clipping`, `fabric-client-ui-scale-clipping-safety`, or
+`fabric-client-ui-scale-clipping-unsafe` with the matching authoring getter. These records are
+domain-neutral guidance and do not establish target-version client API coverage.
+
+For `Fabric Client GameTest visual evidence`, retrieve the matching recipe, scenario, guardrail,
+diagnostic, claim policy or output requirement by ID. The records use the existing `resourcepack`
 client-asset authoring domain and require stable case IDs and readiness,
 full-frame evidence before optional bounds-verified crops, explicit baseline-update mode, selected
 set and artifact reconciliation, causal failure phases, and separate limits for non-render,
@@ -328,6 +356,13 @@ namespaces are assumed complete by default. Set `assumeLocalNamespacesComplete` 
 another pack or mod may merge resources into the same namespace. Those unresolved dependencies,
 JSON without version-compatible schema coverage, dynamic macro commands, pack overlays, and
 unsupported graph kinds are returned as explicit completeness gaps.
+
+To check a fixed recipe output, include the recipe file and supply
+`expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count: 4 }]`.
+Use one entry per recipe ID. A different item or count yields `recipe-result-mismatch`.
+A missing recipe, dynamic output, unsupported serializer or unresolved pack overlay yields
+`recipe-result-unverified`.
+Both fail the check. Ingredients and in-game crafting still need separate verification.
 
 `inspect_java_targets` accepts `classes` containing extracted `.class` entry `path`, `majorVersion`
 and `minorVersion` fields, required `classEntriesComplete` and `multiRelease` claims, and an explicit
@@ -486,10 +521,11 @@ and Loader's v1 environment rules are checked offline under lower-only bounds. T
 solve alternative versions or prove runtime compatibility. See the
 [input schema, dependency rules, and bounds](../../docs/FABRIC_MOD_SET.md).
 
-`validate_paper_plugin_jar` accepts bounded `pluginYml` / `paperPluginYml` text and JAR entry
-metadata, not binary uploads. Callers must state whether the entry list is complete. Paper's
-`paper-plugin.yml`-first probing determines the active descriptor; a coexisting `plugin.yml` is
-reported as shadowed and is not treated as runtime configuration. An incomplete listing that only
+`validate_paper_plugin_jar` accepts `pluginYml` or `paperPluginYml` text and an `archiveEntries`
+array. Each entry needs its `path` and uncompressed `size` in bytes, for example
+`{"path":"plugin.yml","size":51}`. Set `archiveEntriesComplete` to `true` for a full JAR listing
+and `false` for a partial one. Paper checks `paper-plugin.yml` first. If both descriptors are
+present, the validator reports `plugin.yml` as shadowed. An incomplete listing that only
 observes `plugin.yml` leaves descriptor selection unknown and skips semantic validation because an
 unobserved `paper-plugin.yml` could shadow it. A missing root descriptor becomes
 an error only for a complete, fully normalized listing. A declared class absent from that listing is
@@ -531,17 +567,18 @@ Agent Skill files are exposed under `minecraft-skills://skills/<skill>/...`, inc
 - `minecraft-skills://skills/minecraft-resourcepacks/SKILL.md`
 - `minecraft-skills://skills/minecraft-paper-plugins/SKILL.md`
 
-Data resources are exposed under `minecraft-skills://data/...`, including:
+The server lists bundled guidance and the data manifest under `minecraft-skills://data/...`.
+Among downloadable entries, only versioned datapack schema and Paper API surfaces have resource
+readers. Listing them does not fetch data. Use `get_data_manifest` for the complete inventory
+and `fetch_data` to cache a missing surface before reading it.
 
 - `minecraft-skills://data/fact-surfaces.json`
-- `minecraft-skills://data/intent-lookups.json`
 - `minecraft-skills://data/authoring-recipes.json`
 - `minecraft-skills://data/authoring-scenarios.json`
 - `minecraft-skills://data/authoring-guardrails.json`
 - `minecraft-skills://data/authoring-diagnostics.json`
 - `minecraft-skills://data/claim-policies.json`
 - `minecraft-skills://data/output-requirements.json`
-- `minecraft-skills://data/response-patterns.json`
 - `minecraft-skills://data/authoring-checklists.json`
 - `minecraft-skills://data/authoring-checklists/paper-plugin.json`
 - `minecraft-skills://data/authoring-recipes/paper-event-listener.json`
@@ -626,7 +663,6 @@ Data resources are exposed under `minecraft-skills://data/...`, including:
 - `minecraft-skills://data/authoring-scenarios/fabric-client-gametest-visual-evidence-review.json`
 - `minecraft-skills://data/authoring-guardrails/fabric-client-gametest-visual-evidence-integrity.json`
 - `minecraft-skills://data/authoring-diagnostics/fabric-client-gametest-visual-evidence-gap.json`
-- `minecraft-skills://data/intent-lookups/verify-fabric-client-visual-evidence.json`
 - `minecraft-skills://data/claim-policies/fabric-client-visual-evidence-claim.json`
 - `minecraft-skills://data/output-requirements/fabric-client-visual-evidence-report.json`
 - `minecraft-skills://data/authoring-recipes/fabric-client-ui-scale-clipping.json`
@@ -654,8 +690,6 @@ Data resources are exposed under `minecraft-skills://data/...`, including:
 - `minecraft-skills://data/authoring-diagnostics/paper-region-protection-policy-incomplete.json`
 - `minecraft-skills://data/claim-policies/paper-type-or-member-exists.json`
 - `minecraft-skills://data/output-requirements/paper-plugin-output-safety.json`
-- `minecraft-skills://data/response-patterns/paper-api-answer.json`
-- `minecraft-skills://data/intent-lookups/verify-paper-type-or-member.json`
 - `minecraft-skills://data/fact-surfaces/datapack-schema-surface.json`
 - `minecraft-skills://data/data-manifest.json`
 - `minecraft-skills://data/java/datapack-schema-surfaces/26.2.json`

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { freshTestCatalog } from "./freshTestCatalog.js";
 
 const state = vi.hoisted(() => ({ hierarchy: false }));
 
@@ -16,13 +17,16 @@ vi.mock("@minecraft-skills/data", async (importOriginal) => {
   };
 });
 
-beforeEach(() => vi.resetModules());
+let catalog: typeof import("./index.js");
+
+beforeEach(async () => {
+  catalog = await freshTestCatalog();
+});
 
 describe("Paper member coverage", () => {
-  it("keeps declared-only fallback independent of the bundled version's coverage", async () => {
+  it("keeps declared-only fallback independent of the bundled version's coverage", () => {
     state.hierarchy = false;
-    const { searchPaperMembers } = await import("./index.js");
-    const result = searchPaperMembers({
+    const result = catalog.searchPaperMembers({
       version: "26.2",
       type: "org.bukkit.entity.Player",
       contains: "teleportAsync",
@@ -34,10 +38,9 @@ describe("Paper member coverage", () => {
     ).toBe(false);
   });
 
-  it("searches inherited members when the surface includes hierarchy coverage", async () => {
+  it("searches inherited members when the surface includes hierarchy coverage", () => {
     state.hierarchy = true;
-    const { searchPaperMembers } = await import("./index.js");
-    const result = searchPaperMembers({
+    const result = catalog.searchPaperMembers({
       version: "26.2",
       type: "org.bukkit.entity.Player",
       contains: "teleportAsync",

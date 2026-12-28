@@ -64,6 +64,11 @@ describe("shared search input validation at package boundaries", () => {
   it("keeps runtime validation equivalent to the generated public JSON schemas", () => {
     const ajv = new Ajv({ strict: false });
     const validators = {
+      authoringScenarios: searchInputs.authoringScenarios,
+      catalog: searchInputs.catalog,
+      crossSearch: searchInputs.crossSearch,
+      datapackEntries: searchInputs.datapackEntries,
+      resourcepackAssetFind: searchInputs.resourcepackAssetFind,
       paperTypes: searchInputs.paperTypes,
       paperMembers: searchInputs.paperMembersWithData,
       registryEntries: searchInputs.registryEntries,
@@ -73,6 +78,18 @@ describe("shared search input validation at package boundaries", () => {
     };
     const examples = [
       {},
+      { query: "listener", domain: "paper-plugin", limit: 3 },
+      { query: "minecraft:stone", edition: "java", version: "26.2" },
+      { query: "item", kind: "authoring-recipe" },
+      { query: "diamond_sword", kind: "texture" },
+      { query: "minecraft:item", domain: "minecraft" },
+      { query: "item", limit: "1" },
+      { query: "item", limit: 101 },
+      { query: "item", limit: 201 },
+      { query: "item", limit: 501 },
+      { query: "item", kind: "other" },
+      { query: "item", task: "verify this" },
+      { query: "item", version: null },
       { version: "26.3", contains: "needle", limit: 10 },
       { query: "needle" },
       { contains: 123 },

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": "minecraft-skills authoring checklists, intent lookups, claim policies, output requirements, and fact surfaces",
+  "generatedFrom": "minecraft-skills authoring checklists, claim policies, output requirements, and fact surfaces",
   "recipes": [
     {
       "id": "datapack-function-command",
@@ -14,15 +14,11 @@
       "steps": [
         {
           "id": "resolve-version-and-context",
-          "action": "Resolve the target Java version, datapack coverage, source policy, fact surfaces, and output requirements.",
+          "action": "Check the target Java version, datapack coverage and applicable output requirements.",
           "tools": {
-            "cli": ["datapack context", "datapack preflight", "datapack output-requirements"],
-            "mcp": ["get_authoring_context", "get_authoring_preflight", "list_output_requirements"],
-            "packageApis": [
-              "getAuthoringContext",
-              "getAuthoringPreflight",
-              "listOutputRequirements"
-            ]
+            "cli": ["datapack preflight", "datapack output-requirements"],
+            "mcp": ["get_authoring_preflight", "list_output_requirements"],
+            "packageApis": ["getAuthoringPreflight", "listOutputRequirements"]
           },
           "evidence": [
             "Resolved Java version and datapack coverage warnings",
@@ -32,16 +28,13 @@
         },
         {
           "id": "verify-pack-format",
-          "action": "Verify pack_format before generating or changing pack.mcmeta.",
+          "action": "Check pack_format and any minor format for the target version with domain set to datapack before changing pack.mcmeta.",
           "tools": {
-            "cli": ["minecraft pack-formats", "minecraft show", "minecraft support"],
-            "mcp": ["list_pack_formats", "get_version", "list_version_support"],
-            "packageApis": ["listPackFormats", "getVersionDetail", "listVersionSupport"]
+            "cli": ["minecraft pack-format"],
+            "mcp": ["get_pack_format"],
+            "packageApis": ["getPackFormat"]
           },
-          "evidence": [
-            "Version detail packFormats.data for the target version",
-            "Version support entry for datapack"
-          ],
+          "evidence": ["Target datapack version, format, minor format and support status"],
           "stopIfMissing": "Do not infer pack_format from neighboring versions."
         },
         {
@@ -80,9 +73,9 @@
           "id": "resolve-version-and-context",
           "action": "Resolve target version coverage and whether the observed datapack schema surface is bundled, cached, downloadable, or missing.",
           "tools": {
-            "cli": ["datapack context", "datapack preflight", "data manifest"],
-            "mcp": ["get_authoring_context", "get_authoring_preflight", "get_data_manifest"],
-            "packageApis": ["getAuthoringContext", "getAuthoringPreflight", "getDataManifest"]
+            "cli": ["datapack preflight", "data manifest"],
+            "mcp": ["get_authoring_preflight", "get_data_manifest"],
+            "packageApis": ["getAuthoringPreflight", "getDataManifest"]
           },
           "evidence": [
             "Resolved Java version and datapack coverage warnings",
@@ -154,19 +147,11 @@
       "steps": [
         {
           "id": "resolve-version-and-context",
-          "action": "Resolve target Java version, resourcepack coverage, fact surfaces, and output requirements.",
+          "action": "Check the target Java version, resourcepack coverage and applicable output requirements.",
           "tools": {
-            "cli": [
-              "resourcepack context",
-              "resourcepack preflight",
-              "resourcepack output-requirements"
-            ],
-            "mcp": ["get_authoring_context", "get_authoring_preflight", "list_output_requirements"],
-            "packageApis": [
-              "getAuthoringContext",
-              "getAuthoringPreflight",
-              "listOutputRequirements"
-            ]
+            "cli": ["resourcepack preflight", "resourcepack output-requirements"],
+            "mcp": ["get_authoring_preflight", "list_output_requirements"],
+            "packageApis": ["getAuthoringPreflight", "listOutputRequirements"]
           },
           "evidence": [
             "Resolved Java version and resourcepack coverage warnings",
@@ -176,16 +161,13 @@
         },
         {
           "id": "verify-pack-format",
-          "action": "Verify resource pack format before generating or changing pack.mcmeta.",
+          "action": "Check pack_format and any minor format for the target version with domain set to resourcepack before changing pack.mcmeta.",
           "tools": {
-            "cli": ["minecraft pack-formats", "minecraft show", "minecraft support"],
-            "mcp": ["list_pack_formats", "get_version", "list_version_support"],
-            "packageApis": ["listPackFormats", "getVersionDetail", "listVersionSupport"]
+            "cli": ["minecraft pack-format"],
+            "mcp": ["get_pack_format"],
+            "packageApis": ["getPackFormat"]
           },
-          "evidence": [
-            "Version detail packFormats.resource for the target version",
-            "Version support entry for resourcepack"
-          ],
+          "evidence": ["Target resourcepack version, format, minor format and support status"],
           "stopIfMissing": "Do not infer resource pack format from neighboring versions."
         },
         {
@@ -238,26 +220,11 @@
       "steps": [
         {
           "id": "resolve-paper-support-and-context",
-          "action": "Resolve target version, Paper support, API reference, guardrails, claim policies, and output requirements.",
+          "action": "Confirm Paper support for the target version, then check the API reference and applicable output requirements.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper info",
-              "plugin paper api",
-              "plugin paper output-requirements"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_plugin_data",
-              "get_paper_api_reference",
-              "list_output_requirements"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperPluginData",
-              "getPaperApiReference",
-              "listOutputRequirements"
-            ]
+            "cli": ["plugin paper info", "plugin paper api", "plugin paper output-requirements"],
+            "mcp": ["get_paper_plugin_data", "get_paper_api_reference", "list_output_requirements"],
+            "packageApis": ["getPaperPluginData", "getPaperApiReference", "listOutputRequirements"]
           },
           "evidence": [
             "Paper support metadata for the target version",
@@ -409,24 +376,9 @@
           "id": "resolve-paper-support-and-reference",
           "action": "Resolve the target version's Paper support, dependency coordinates, Javadocs URL, and scheduler/Folia documentation links.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper info",
-              "plugin paper api",
-              "minecraft support"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_plugin_data",
-              "get_paper_api_reference",
-              "list_version_support"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperPluginData",
-              "getPaperApiReference",
-              "listVersionSupport"
-            ]
+            "cli": ["plugin paper info", "plugin paper api", "minecraft support"],
+            "mcp": ["get_paper_plugin_data", "get_paper_api_reference", "list_version_support"],
+            "packageApis": ["getPaperPluginData", "getPaperApiReference", "listVersionSupport"]
           },
           "evidence": [
             "Paper support entry for the target version",
@@ -503,24 +455,9 @@
           "id": "verify-scheduler-and-lifecycle-surfaces",
           "action": "Resolve the target Paper version, inspect its official scheduler and lifecycle documentation, and search every scheduler, task-handle, cancellation, plugin-state, and lifecycle type or member used by the implementation. Verify BukkitScheduler, BukkitTask, Plugin lifecycle, and main-thread behavior for standard Paper. Inspect Folia scheduler documentation and target-version global, region, entity, async, ScheduledTask, cancellation, and retired-callback surfaces only when Folia support is in scope.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "Target-version type and member matches for every scheduler, task handle, cancellation call, plugin-state check, and lifecycle method named in generated code",
@@ -665,21 +602,18 @@
           "action": "Resolve target Paper support, then verify every inventory insertion, fallback, ownership, and convenience member used by the delivery path.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper info",
               "plugin paper api",
               "plugin paper types",
               "plugin paper members"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_plugin_data",
               "get_paper_api_reference",
               "search_paper_types",
               "search_paper_members"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperPluginData",
               "getPaperApiReference",
               "searchPaperTypes",
@@ -761,24 +695,9 @@
           "id": "scope-and-default-deny-the-view",
           "action": "Identify the owned custom view from its top-inventory holder or another stable identity, then cancel every InventoryClickEvent and InventoryDragEvent for that view before branching into allowed behavior.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "Target-version API matches for InventoryClickEvent, InventoryDragEvent, InventoryView, and the chosen holder identity",
@@ -917,23 +836,12 @@
           "action": "Write an operation matrix before choosing syntax. Classify required create or change, remove, list, show, status, reload, retry, repair, reset, unlock, and recovery actions, and record the intentional alternative for any required action that is not a command. Keep secrets in a dedicated secret, environment, or protected configuration path rather than command input.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper search-scenarios",
               "plugin paper guardrails",
               "plugin paper diagnostics"
             ],
-            "mcp": [
-              "get_authoring_context",
-              "search_catalog",
-              "list_authoring_guardrails",
-              "list_authoring_diagnostics"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "searchCatalog",
-              "listAuthoringGuardrails",
-              "listAuthoringDiagnostics"
-            ]
+            "mcp": ["search_catalog", "list_authoring_guardrails", "list_authoring_diagnostics"],
+            "packageApis": ["searchCatalog", "listAuthoringGuardrails", "listAuthoringDiagnostics"]
           },
           "evidence": [
             "An operation matrix with syntax, mutating or read-only classification, sender contexts, target kind, permission, outcome categories, and verification path",
@@ -1075,24 +983,9 @@
           "id": "classify-identity-input-and-presentation",
           "action": "Inventory every player-related value and surface before choosing APIs. Separate stable identity used for ownership and persistence, mutable operator input used for lookup, current account name, optional plugin-defined display label, and the final Component or text shown on each human-facing surface.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper search-scenarios",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "search_authoring_scenarios",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "searchAuthoringScenarios",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper search-scenarios", "plugin paper types", "plugin paper members"],
+            "mcp": ["search_authoring_scenarios", "search_paper_types", "search_paper_members"],
+            "packageApis": ["searchAuthoringScenarios", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "A value-flow table from command or event input through lookup, storage, cache, and output",
@@ -1222,7 +1115,6 @@
           "action": "Resolve Paper support for the target version, inspect the official Paper plugin-messaging documentation, and verify every transport type, registration call, listener signature, send call, and size constant used against the target Paper API surface.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper info",
               "plugin paper api",
               "plugin paper types",
@@ -1230,7 +1122,6 @@
               "plugin paper api-surface"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_plugin_data",
               "get_paper_api_reference",
               "search_paper_types",
@@ -1238,7 +1129,6 @@
               "get_paper_api_surface"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperPluginData",
               "getPaperApiReference",
               "searchPaperTypes",
@@ -1387,21 +1277,18 @@
           "action": "Resolve the target Paper version, then search its Paper type and member surfaces before naming lifecycle events or scheduler APIs. Treat event search as candidate discovery only. Verify any PlayerQuitEvent, PlayerKickEvent, PlayerConnectionCloseEvent, AsyncPlayerPreLoginEvent, transfer, or scheduler surface actually used, and inspect target-version documentation for ordering, cancellation, and phases. Do not assume every signal fires: define a fallback reconciliation sweep over the plugin's authoritative session registry and current connection state.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper events",
               "plugin paper types",
               "plugin paper members",
               "plugin paper api"
             ],
             "mcp": [
-              "get_authoring_context",
               "search_paper_events",
               "search_paper_types",
               "search_paper_members",
               "get_paper_api_reference"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "searchPaperEvents",
               "searchPaperTypes",
               "searchPaperMembers",
@@ -1699,7 +1586,6 @@
           "action": "Resolve the target Paper version, then verify the BossBar type, creation surface, addPlayer, removePlayer, getPlayers, removeAll, setVisible, every lifecycle event, and the scheduler context actually used. Read official behavior prose after checking the bundled type and member surface. Treat the API index as name evidence only, prefer non-deprecated target members, and do not infer ownership, arbitration, thread safety, event order, or cross-server cleanup from method presence.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper api",
               "plugin paper types",
               "plugin paper members",
@@ -1707,7 +1593,6 @@
               "plugin paper fact-surfaces"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_api_reference",
               "search_paper_types",
               "search_paper_members",
@@ -1715,7 +1600,6 @@
               "list_fact_surfaces"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperApiReference",
               "searchPaperTypes",
               "searchPaperMembers",
@@ -1907,24 +1791,9 @@
           "id": "define-logical-identity-and-version",
           "action": "Define one stable plugin-owned namespaced or domain item identifier and a separate explicit schema or migration version. Store them in target-version-supported custom persistent data rather than deriving identity from Material, custom or display name, item name, lore, item model, custom model data, tooltip styling, or client rendering. Material may be an invariant checked after identity is known, but material alone is not a logical custom-item key. Treat a missing, malformed, foreign-namespace, or unknown identifier as an unknown item with an explicit unchanged outcome.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "A stable logical item-ID registry with a plugin-owned namespace and no presentation-derived keys",
@@ -2038,24 +1907,9 @@
           "id": "map-config-files-ownership-and-lifecycle",
           "action": "Inventory every default resource, operator-edited file, generated state file, secret source, schema version, migration, immutable effective snapshot, and runtime resource derived from configuration. Define the owner, source of truth, read and write path, mutability, startup behavior, hot-reload support, restart-only keys, redaction policy, and disable cleanup for each. Keep operator configuration separate from generated runtime state when they have different ownership or durability rules.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "A configuration inventory covering defaults, operator input, generated state, secrets, schema and migration ownership, effective snapshots, and derived resources",
@@ -2233,21 +2087,18 @@
           "action": "Resolve the target Paper version, inspect the target Paper type and member surfaces for every holder and PDC method actually used, and read the current official PDC guide and matching Javadocs for behavior. Record version gates instead of copying the latest ItemStack APIs into older targets: the current Paper guide documents a read-only ItemStack PDC view from 1.21.1 and editPersistentDataContainer from 1.21.4, while older targets use ItemMeta paths. Treat API indexes as name evidence only and make no thread-safety or save-timing claim that the holder documentation does not establish.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper api",
               "plugin paper types",
               "plugin paper members",
               "plugin paper fact-surfaces"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_api_reference",
               "search_paper_types",
               "search_paper_members",
               "list_fact_surfaces"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperApiReference",
               "searchPaperTypes",
               "searchPaperMembers",
@@ -2398,19 +2249,16 @@
           "action": "Name the authoritative service or repository boundary, viewer and authorization scope, filter and sort inputs, stable record identity, and a total order with a unique tie-breaker. Choose either an opaque cursor or keyset contract whose exact position and query binding remain server-owned, or an explicit snapshot or revision contract for numbered pages. State whether results are a stable snapshot or a live feed and document the insertion and deletion behavior that choice can actually guarantee.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper search-scenarios",
               "plugin paper guardrails",
               "plugin paper diagnostics"
             ],
             "mcp": [
-              "get_authoring_context",
               "search_authoring_scenarios",
               "list_authoring_guardrails",
               "list_authoring_diagnostics"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "searchAuthoringScenarios",
               "listAuthoringGuardrails",
               "listAuthoringDiagnostics"
@@ -2526,21 +2374,18 @@
           "action": "Resolve the exact target Minecraft and Paper build, then verify ScoreboardManager, Scoreboard, Objective, Team, Score, Player scoreboard accessors, display-slot behavior, registration and unregistration members, lifecycle event candidates, and execution-context requirements against the matching official Paper API and behavior documentation. Record the target-version limits and units for every objective, team, entry, display name, rendered line, and visible-row surface used. Treat type or member indexes as existence evidence only, and do not copy numeric limits or event ordering from another release.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper api",
               "plugin paper types",
               "plugin paper members",
               "plugin paper events"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_api_reference",
               "search_paper_types",
               "search_paper_members",
               "search_paper_events"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperApiReference",
               "searchPaperTypes",
               "searchPaperMembers",
@@ -2673,24 +2518,9 @@
           "id": "map-claims-to-observable-boundaries",
           "action": "List each behavior and final claim separately, then identify the boundary that can observe it: pure domain logic, an owned adapter contract, Bukkit or Paper semantics, plugin load and registration, a real server lifecycle, or a client-visible result. Record the target Minecraft and Paper version plus high-risk transitions such as enable, reload, disconnect, duplicate callbacks, cancellation, timeout, and disable.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "A claim-to-observation matrix naming the runtime boundary required for every material behavior",
@@ -2777,21 +2607,9 @@
           "id": "report-exact-evidence-and-limitations",
           "action": "Run the smallest targeted tests that prove the changed behavior, then broaden only across shared boundaries. Report exact commands, target versions, passed and failed counts, known unrelated baselines, runtime fixtures, and remaining manual or unavailable checks. Word the conclusion no stronger than the highest evidence layer actually completed.",
           "tools": {
-            "cli": [
-              "plugin paper diagnostic",
-              "plugin paper output-requirements",
-              "plugin paper response-patterns"
-            ],
-            "mcp": [
-              "get_authoring_diagnostic",
-              "list_output_requirements",
-              "list_response_patterns"
-            ],
-            "packageApis": [
-              "getAuthoringDiagnostic",
-              "listOutputRequirements",
-              "listResponsePatterns"
-            ]
+            "cli": ["plugin paper diagnostic", "plugin paper output-requirements"],
+            "mcp": ["get_authoring_diagnostic", "list_output_requirements"],
+            "packageApis": ["getAuthoringDiagnostic", "listOutputRequirements"]
           },
           "evidence": [
             "Exact reproducible commands and target versions for each completed evidence layer",
@@ -2825,8 +2643,8 @@
           "action": "Define the complete ordered case matrix before execution. Give every case a stable semantic ID derived from named dimensions such as screen, state, viewport class, resolved GUI scale, locale, and fixture rather than array position, time, or a random value. Store those dimensions with target Minecraft, resolved Fabric stack releases and mappings, test-bundle revision, renderer, asset-revision, and environment metadata. For each case, name bounded readiness barriers for the state it needs, such as world creation, chunk rendering, asset loading, screen opening, layout completion, and deterministic animation advancement; a sleep or screenshot delay is not a readiness contract.",
           "tools": {
             "cli": ["minecraft search"],
-            "mcp": ["search_catalog", "get_authoring_guardrail", "get_intent_lookup"],
-            "packageApis": ["searchCatalog", "getAuthoringGuardrail", "getIntentLookup"]
+            "mcp": ["search_catalog", "get_authoring_guardrail"],
+            "packageApis": ["searchCatalog", "getAuthoringGuardrail"]
           },
           "evidence": [
             "A versioned suite definition containing the complete ordered case list and stable case IDs",
@@ -3032,24 +2850,9 @@
           "id": "verify-version-and-pre-enumerate-targets",
           "action": "Resolve the target Paper version and verify the exact World, Chunk, Block, Entity, teleport, RegionScheduler, EntityScheduler, and event APIs from official Paper sources. Convert the complete requested selection into deduplicated world-and-chunk coordinates, define generation allowed or forbidden, and reject unknown, unbounded, or over-limit work before loading or mutation begins.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "Target-version Javadocs matches for every overload and callback or completion context used",
@@ -3200,24 +3003,9 @@
           "id": "resolve-recipe-api-and-runtime-contract",
           "action": "Resolve the target Paper version and verify every referenced recipe, key, ingredient-choice, registration, removal, and player-discovery type or member against target-version Paper Javadocs. Read the official recipe behavior documentation before deciding when registration and client resends occur.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "Target-version matches for NamespacedKey, recipe types, RecipeChoice variants, addRecipe, removeRecipe, and any discovery methods used",
@@ -3315,7 +3103,6 @@
           "action": "Resolve the target Paper version and verify every Display subtype, Interaction member, entity lifecycle member, and interaction event actually used against the matching Paper API surface and current official behavior documentation. The official display guide says display entities were added in 1.19.4, marks the page fully accurate from 1.20, describes displays as having no hitbox by default, and distinguishes the centered ItemDisplay model origin from the BlockDisplay corner origin. Treat those statements as version-scoped behavior evidence and treat bundled type/member indexes as name evidence only. The current Display Javadocs describe a visual-only entity, while Interaction is a separate entity that records interactions and exposes its own width, height, and response settings.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper api",
               "plugin paper types",
               "plugin paper members",
@@ -3323,7 +3110,6 @@
               "plugin paper fact-surfaces"
             ],
             "mcp": [
-              "get_authoring_context",
               "get_paper_api_reference",
               "search_paper_types",
               "search_paper_members",
@@ -3331,7 +3117,6 @@
               "list_fact_surfaces"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "getPaperApiReference",
               "searchPaperTypes",
               "searchPaperMembers",
@@ -3649,24 +3434,9 @@
           "id": "verify-target-attribute-and-effect-surfaces",
           "action": "Resolve the target Paper version and verify the exact types and members used for AttributeModifier, AttributeInstance, Attribute, ItemMeta, ItemType, PotionEffect, PotionEffectType, LivingEntity, and Damageable. Read the target-version Javadocs for behavior that an index cannot prove. For Paper 1.21.11 after that exact verification, attribute modifiers are keyed, AttributeInstance has key-based lookup and removal plus transient modifiers, ItemMeta exposes copied modifier collections, and PotionEffect identifies a type and an active or hidden chain but has no plugin-owner key. Treat each statement as target-version evidence rather than a cross-version assumption.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper types",
-              "plugin paper members",
-              "plugin paper api"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "search_paper_types",
-              "search_paper_members",
-              "get_paper_api_reference"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "searchPaperTypes",
-              "searchPaperMembers",
-              "getPaperApiReference"
-            ]
+            "cli": ["plugin paper types", "plugin paper members", "plugin paper api"],
+            "mcp": ["search_paper_types", "search_paper_members", "get_paper_api_reference"],
+            "packageApis": ["searchPaperTypes", "searchPaperMembers", "getPaperApiReference"]
           },
           "evidence": [
             "Target-version type and member matches for every attribute, item-meta, potion-effect, and current-value API named in generated code",
@@ -3797,24 +3567,9 @@
           "id": "resolve-target-runtime-and-identifiers",
           "action": "Record the exact Paper build, installed Model Engine plugin artifact version and checksum or equivalent immutable identity, resolved integration artifact coordinates and immutable identity, and version-matched official API or source evidence used by the adapter. Declare supported version pairs, hard or soft dependency and load-order policy, and explicit dependency-absent, version-mismatch, and artifact-mismatch outcomes. Verify the blueprint or model identifier and every required animation identifier with exact case against the selected runtime and exported assets. If that exact generation supports aliases, record the authoritative alias-to-canonical mapping and reject missing, ambiguous, or case-mismatched input. Bundled Paper type and member indexes can verify Paper carrier surfaces only; they do not prove an external Model Engine API. Do not copy unverified class, method, event, artifact, or latest-documentation names into the contract.",
           "tools": {
-            "cli": [
-              "plugin paper context",
-              "plugin paper api",
-              "plugin paper types",
-              "plugin paper members"
-            ],
-            "mcp": [
-              "get_authoring_context",
-              "get_paper_api_reference",
-              "search_paper_types",
-              "search_paper_members"
-            ],
-            "packageApis": [
-              "getAuthoringContext",
-              "getPaperApiReference",
-              "searchPaperTypes",
-              "searchPaperMembers"
-            ]
+            "cli": ["plugin paper api", "plugin paper types", "plugin paper members"],
+            "mcp": ["get_paper_api_reference", "search_paper_types", "search_paper_members"],
+            "packageApis": ["getPaperApiReference", "searchPaperTypes", "searchPaperMembers"]
           },
           "evidence": [
             "An exact Paper and Model Engine compatibility row with immutable plugin and adapter artifact identities and version-matched official API or source evidence",
@@ -3950,7 +3705,6 @@
           "tools": {
             "cli": [
               "plugin paper recipe",
-              "plugin paper context",
               "plugin paper api",
               "plugin paper events",
               "plugin paper types",
@@ -3958,7 +3712,6 @@
             ],
             "mcp": [
               "get_authoring_recipe",
-              "get_authoring_context",
               "get_paper_api_reference",
               "search_paper_events",
               "search_paper_types",
@@ -3966,7 +3719,6 @@
             ],
             "packageApis": [
               "getAuthoringRecipe",
-              "getAuthoringContext",
               "getPaperApiReference",
               "searchPaperEvents",
               "searchPaperTypes",
@@ -4059,21 +3811,9 @@
           "id": "prove-policy-table-and-runtime-paths",
           "action": "Drive the deterministic policy with table rows spanning allow and deny, protected and public or unprotected targets, bypass and non-bypass, direct and indirect causes, vanilla or environmental and plugin-owned exceptions, unknown attribution, every boundary direction, mixed multi-target sets, and the chosen default. Add target-version loaded-Paper evidence for event selection, field normalization, cancellation or documented filtering, and preserved mechanics when runtime wiring is claimed. Built-in event constructors are not plugin API, so constructing events directly is not sufficient evidence that the server fires the expected path.",
           "tools": {
-            "cli": [
-              "plugin paper diagnostic",
-              "plugin paper output-requirements",
-              "plugin paper response-patterns"
-            ],
-            "mcp": [
-              "get_authoring_diagnostic",
-              "list_output_requirements",
-              "list_response_patterns"
-            ],
-            "packageApis": [
-              "getAuthoringDiagnostic",
-              "listOutputRequirements",
-              "listResponsePatterns"
-            ]
+            "cli": ["plugin paper diagnostic", "plugin paper output-requirements"],
+            "mcp": ["get_authoring_diagnostic", "list_output_requirements"],
+            "packageApis": ["getAuthoringDiagnostic", "listOutputRequirements"]
           },
           "evidence": [
             "A table-driven policy suite whose rows name the matched rule and expected outcome",
@@ -4109,21 +3849,18 @@
           "action": "Resolve the exact Paper version and verify the target Javadocs for PlayerDeathEvent and its EntityDeathEvent cancellation contract, revive health, drops, dropped experience, should-drop-experience, keep-inventory, items-to-keep, keep-level, and post-respawn experience fields. Verify PlayerRespawnEvent, AbstractRespawnEvent reason and bed or anchor signals, PlayerPostRespawnEvent, Location world-loaded and finite checks, and nullable Server world lookup before naming or using them. Paper 1.21.11 documents that items added to getItemsToKeep must also be removed from getDrops, setKeepInventory does not itself stop drops, setKeepLevel does not itself stop dropped experience, and state changed in PlayerRespawnEvent can be reset before PlayerPostRespawnEvent; re-check these semantics for the selected target rather than generalizing them.",
           "tools": {
             "cli": [
-              "plugin paper context",
               "plugin paper events",
               "plugin paper types",
               "plugin paper members",
               "plugin paper api"
             ],
             "mcp": [
-              "get_authoring_context",
               "search_paper_events",
               "search_paper_types",
               "search_paper_members",
               "get_paper_api_reference"
             ],
             "packageApis": [
-              "getAuthoringContext",
               "searchPaperEvents",
               "searchPaperTypes",
               "searchPaperMembers",

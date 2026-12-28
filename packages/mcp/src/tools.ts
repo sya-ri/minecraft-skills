@@ -4,7 +4,6 @@ import {
   analyzeMinecraftPerformance,
   type BlockbenchProjectInspectionOptions,
   blockbenchProjectInspectionLimits,
-  type CatalogSearchKind,
   type CommandComparisonOptions,
   classifyPackFiles,
   cleanCachedData,
@@ -18,6 +17,7 @@ import {
   compareRegistryEntries,
   compareVanillaPaths,
   compareVersions,
+  type DatapackRecipeExpectation,
   type DatapackSchemaComparisonOptions,
   type DatapackSchemaSearchOptions,
   type DatapackTagPack,
@@ -34,7 +34,6 @@ import {
   defaultResourcepackTranslationValidationLimits,
   defaultServerAccessListValidationLimits,
   defaultServerPropertiesValidationLimits,
-  explainPackPath,
   type FabricApiMemberSearchOptions,
   type FabricModSetOptions,
   fabricApiSurfaceLimits,
@@ -68,7 +67,6 @@ import {
   getFabricApiMemberDetails,
   getFabricToolchainCompatibility,
   getFactSurface,
-  getIntentLookup,
   getJavaReportsSummary,
   getMinecraftAssetsStatus,
   getModrinthResource,
@@ -83,10 +81,8 @@ import {
   getPaperMemberDetails,
   getPaperPluginData,
   getResourcepackModelSummary,
-  getResponsePattern,
   getSkillPayload,
   getSourcePolicy,
-  getSourceReport,
   getSourceTier,
   getSupportMatrix,
   getVanillaDatapackJson,
@@ -108,12 +104,10 @@ import {
   listCommunityDatasets,
   listDomains,
   listFactSurfaces,
-  listIntentLookups,
   listModrinthProjectVersions,
   listOutputRequirements,
   listPackFormats,
   listReferences,
-  listResponsePatterns,
   listSkills,
   listSourceTiers,
   listVersionSupport,
@@ -164,7 +158,6 @@ import {
   searchVanillaDatapackJsonContent,
   searchVanillaDatapackJsonFiles,
   searchVanillaPaths,
-  suggestMinecraftLookups,
   type ValidateJavaTargetMetadataOptions,
   type VanillaPathComparisonOptions,
   type VanillaPathSearchOptions,
@@ -194,6 +187,7 @@ import {
   runRconCommand,
 } from "@minecraft-skills/rcon";
 import { fabricModArchivePathMaxLength, preflightFabricModInput } from "./fabricModInput.js";
+import { searchGuidance } from "./prompts.js";
 import { preflightVelocityPluginMcpInput } from "./velocityPluginInput.js";
 
 export type ToolContent = {
@@ -216,9 +210,6 @@ type ToolDefinition = {
     additionalProperties: false;
   };
 };
-
-const semanticSearchGuidance =
-  "For intent-based discovery, use concise English canonical Minecraft terms; translate non-English user intent before calling. Use the English terms only for the lookup, and keep the user's requested response language. Keep exact identifiers, namespace IDs, file paths, project titles, and content literals unchanged.";
 
 const fabricApiSearchProperties = {
   fabricApiVersion: {
@@ -468,6 +459,17 @@ const migrationCaptureSchema = {
   additionalProperties: false,
 } as const;
 
+function keywordSearchSchema(schema: ToolDefinition["inputSchema"]) {
+  const { properties } = schema;
+  return {
+    ...schema,
+    properties: {
+      ...properties,
+      query: { ...(properties.query as object), description: searchGuidance },
+    },
+  };
+}
+
 export const tools: ToolDefinition[] = [
   {
     name: "normalize_migration_block_states",
@@ -671,17 +673,9 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "search_authoring_scenarios",
-    description: `Search authoring scenarios by task wording using scenario, recipe, and intent text. Results include matched fields only; they are routing hints, not generated facts. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: semanticSearchGuidance },
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        limit: { type: "number", minimum: 1, maximum: 100, default: 10 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
+    description:
+      "Search scenario and recipe text by keyword. Use the matching scenario ID with get_authoring_plan.",
+    inputSchema: keywordSearchSchema(searchInputJsonSchemas.authoringScenarios),
   },
   {
     name: "list_authoring_scenarios",
@@ -710,7 +704,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "get_authoring_plan",
     description:
-      "Get one authoring scenario with required recipes, intents, diagnostics, claim policies, fact surfaces, and response patterns resolved.",
+      "Get a scenario's recipes, diagnostics, claim policies and fact surfaces. Supply version to include preflight and evidence.",
     inputSchema: {
       type: "object",
       properties: {
@@ -724,37 +718,9 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "search_catalog",
-    description: `Search lightweight minecraft-skills catalog entries before listing everything. Use this to find relevant skills, references, fact surfaces, recipes, scenarios, guardrails, diagnostics, claim policies, output requirements, response patterns, intent lookups, source tiers, community datasets, and version-support entries. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: semanticSearchGuidance },
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        kind: {
-          type: "string",
-          enum: [
-            "skill",
-            "reference",
-            "fact-surface",
-            "authoring-checklist",
-            "authoring-recipe",
-            "authoring-scenario",
-            "authoring-guardrail",
-            "authoring-diagnostic",
-            "claim-policy",
-            "output-requirement",
-            "response-pattern",
-            "intent-lookup",
-            "source-tier",
-            "community-dataset",
-            "version-support",
-          ],
-        },
-        limit: { type: "number", minimum: 1, maximum: 100, default: 10 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
+    description:
+      "Search indexed catalog entries by keyword, domain and kind. Set kind to community-dataset to find community data sources.",
+    inputSchema: keywordSearchSchema(searchInputJsonSchemas.catalog),
   },
   {
     name: "validate_server_properties",
@@ -857,7 +823,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "get_authoring_context",
     description:
-      "Get preflight, task recipes, diagnostics, intent lookup routing, and evidence bundle in one source-backed context before generating Minecraft files or code.",
+      "Get version preflight, evidence and an index of authoring guides by domain. For a specific task call get_authoring_recipe or get_authoring_plan directly.",
     inputSchema: {
       type: "object",
       properties: {
@@ -918,33 +884,9 @@ export const tools: ToolDefinition[] = [
     },
   },
   {
-    name: "list_response_patterns",
-    description:
-      "List response patterns for source-backed Minecraft authoring answers, including verified facts, gaps, and non-guarantees.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "get_response_pattern",
-    description: "Get one Minecraft authoring response pattern by id.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: { type: "string" },
-      },
-      required: ["id"],
-      additionalProperties: false,
-    },
-  },
-  {
     name: "get_authoring_preflight",
     description:
-      "Get resolved version, checklist, fact surfaces, coverage, relevant downloadable data, and warnings before generating Minecraft files or code.",
+      "Check the resolved version, checklist, coverage, available downloads and warnings for a Minecraft authoring domain.",
     inputSchema: {
       type: "object",
       properties: {
@@ -968,20 +910,6 @@ export const tools: ToolDefinition[] = [
         version: { type: "string", default: "latest" },
       },
       required: ["domain"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "get_source_report",
-    description:
-      "Get source tiers, prohibited automation, community structured datasets, and optional domain/version provenance. Use this before deciding whether an external source is allowed.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-      },
       additionalProperties: false,
     },
   },
@@ -1018,46 +946,8 @@ export const tools: ToolDefinition[] = [
     },
   },
   {
-    name: "search_community_datasets",
-    description: `Search recommended structured community datasets for corroborating Minecraft facts, including misode/mcmeta and PrismarineJS/minecraft-data. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: semanticSearchGuidance },
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        limit: { type: "number", default: 10 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
-  },
-  {
     name: "get_community_dataset",
     description: "Get one recommended structured community dataset by id.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: { type: "string" },
-      },
-      required: ["id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "list_intent_lookups",
-    description:
-      "List intent-to-lookup routing entries that tell an AI which exact minecraft-skills surfaces to inspect for a user request.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "get_intent_lookup",
-    description: "Get one intent-to-lookup routing entry by id.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1249,8 +1139,9 @@ export const tools: ToolDefinition[] = [
       properties: {
         edition: { type: "string", enum: ["java"], default: "java" },
         version: { type: "string", default: "latest" },
-        domain: { type: "string", enum: ["datapack", "resourcepack"], default: "datapack" },
+        domain: { type: "string", enum: ["datapack", "resourcepack"] },
       },
+      required: ["domain"],
       additionalProperties: false,
     },
   },
@@ -1434,7 +1325,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "classify_pack_files",
     description:
-      "Classify datapack or resourcepack file paths into known Minecraft file kinds and report whether observed schema data is available.",
+      "Classify pack file paths and report schema availability. Supply domain for shared paths such as pack.mcmeta.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1448,7 +1339,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "get_pack_file_schema",
     description:
-      "Get an observed JSON Schema-style shape for one datapack or resourcepack file path when schema-backed data is available. Results are non-normative.",
+      "Get the file classification and available non-normative JSON schema for a pack path. Supply domain for shared paths such as pack.mcmeta.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1464,7 +1355,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "validate_pack_files",
     description:
-      "Validate datapack or resourcepack file contents against the version-aware non-normative pack file schemas exposed by minecraft-skills.",
+      "Check supplied pack files against version-specific schemas. Set domain to datapack for data pack JSON or resourcepack for resource pack files.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1485,32 +1376,6 @@ export const tools: ToolDefinition[] = [
         },
       },
       required: ["domain", "files"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "validate_datapack_json",
-    description:
-      "Validate one or more datapack JSON files for a target Java version. This is a discoverable datapack JSON validator alias for validate_pack_files using domain=datapack.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        files: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              path: { type: "string" },
-              content: {},
-            },
-            required: ["path", "content"],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ["files"],
       additionalProperties: false,
     },
   },
@@ -1681,7 +1546,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "validate_datapack_project",
     description:
-      "Validate a complete datapack project's safe and version-correct paths, pack.mcmeta, command-position function calls, function and registry tags, advancement parents, local cycles, and bounded reference evidence. Optional merged-namespace dependencies, pack overlays, schema-unavailable JSON, macro commands, and unsupported graph kinds are reported as incomplete instead of guessed.",
+      "Check datapack paths, metadata, function calls, tags, advancement parents and local cycles. Supply expectedRecipeResults to check fixed output items and counts. Merged namespaces, overlays, missing schemas, macros and unsupported references can leave coverage incomplete.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1692,6 +1557,30 @@ export const tools: ToolDefinition[] = [
           default: true,
           description:
             "Treat unresolved references in submitted namespaces and unresolved minecraft references as hard missing errors. Set false when another pack or mod may merge resources into those namespaces.",
+        },
+        expectedRecipeResults: {
+          type: "array",
+          description:
+            "One expectation per recipe ID. Missing, dynamic or unsupported results and unresolved overlays fail the check.",
+          maxItems: defaultDatapackProjectValidationLimits.maxFiles,
+          items: {
+            type: "object",
+            properties: {
+              recipe: {
+                type: "string",
+                minLength: 1,
+                maxLength: defaultDatapackProjectValidationLimits.maxPathLength,
+              },
+              item: {
+                type: "string",
+                minLength: 1,
+                maxLength: defaultDatapackProjectValidationLimits.maxPathLength,
+              },
+              count: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+            },
+            required: ["recipe", "item", "count"],
+            additionalProperties: false,
+          },
         },
         files: {
           type: "array",
@@ -1728,12 +1617,18 @@ export const tools: ToolDefinition[] = [
   {
     name: "validate_resourcepack_project",
     description:
-      "Validate supplied target-version pack.mcmeta, blockstate variants/multipart model references, item-definition and legacy override model references, model parents, inherited texture references, local model-parent cycles, sounds.json graphs, bounded Ogg/Vorbis identification headers, and complete PNG bytes across a resource-pack project. Missing root metadata, unsupported asset graphs, overlays, and omitted PNG bytes remain explicit completeness gaps. Blockstate conditions, property values, and rendering are not validated. For OGG files, pass at most the first 58 bytes as contentBase64.",
+      "Check supplied resource-pack files for the target version. Covers pack.mcmeta, known asset JSON syntax, blockstate, item, model, texture and sound references, complete PNG bytes and paired .png.mcmeta frame bounds. Omitted metadata or binary inputs and unsupported graphs can leave coverage incomplete. Rendering and blockstate conditions are outside scope. Pass at most 58 OGG header bytes as contentBase64.",
     inputSchema: {
       type: "object",
       properties: {
         edition: { type: "string", enum: ["java"], default: "java" },
         version: { type: "string", default: "latest" },
+        embeddedAssets: {
+          type: "boolean",
+          default: false,
+          description:
+            "For embedded mod assets, allow missing pack.mcmeta and warn about unverified model or texture references to absent non-vanilla namespaces.",
+        },
         files: {
           type: "array",
           maxItems: defaultResourcepackProjectValidationLimits.maxFiles,
@@ -2021,7 +1916,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "get_pack_migration_plan",
     description:
-      "Build a datapack or resourcepack version migration plan from from/to versions and optional pack file paths. Includes pack format changes, file classification, observed schema lookups, path changes, and considerations.",
+      "Plan a pack migration between two versions using optional file paths. Includes format changes, file classification, observed schemas and path changes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2236,19 +2131,9 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "search_all",
-    description: `Search across Minecraft catalog guidance, datapack command/schema/path indexes, resourcepack path/model/asset indexes, and Paper API indexes. Read-only: unavailable downloadable indexes are skipped, with searchComplete=false, unavailableSurfaces, and explicit fetch_data recovery guidance; no data is downloaded automatically. searchComplete describes indexed-source availability, not complete Minecraft behavior coverage. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        query: { type: "string", description: semanticSearchGuidance },
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        limit: { type: "number", default: 20 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
+    description:
+      "Search indexed catalog, datapack, resourcepack and Paper API entries by keyword. Set domain to scope the search. Missing indexes set searchComplete=false and include recovery steps in unavailableSurfaces and gaps. This lookup never downloads data.",
+    inputSchema: keywordSearchSchema(searchInputJsonSchemas.crossSearch),
   },
   {
     name: "validate_modrinth_pack",
@@ -2606,11 +2491,12 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "search_modrinth_projects",
-    description: `Search public Modrinth projects by text with optional Minecraft version, project type, loader, category, sorting, and pagination filters. ${semanticSearchGuidance}`,
+    description:
+      "Search public Modrinth projects by text with optional Minecraft version, project type, loader, category, sorting, and pagination filters.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: semanticSearchGuidance },
+        query: { type: "string", description: searchGuidance },
         version: { type: "string" },
         projectType: { type: "string" },
         loader: { type: "string" },
@@ -2701,80 +2587,14 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "find_datapack_entries",
-    description: `Search datapack commands, observed schema paths, and vanilla datapack paths. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        query: { type: "string", description: semanticSearchGuidance },
-        limit: { type: "number", default: 25 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
+    description: "Search datapack commands, observed schema paths, and vanilla datapack paths.",
+    inputSchema: keywordSearchSchema(searchInputJsonSchemas.datapackEntries),
   },
   {
     name: "find_resourcepack_assets",
-    description: `Search resourcepack vanilla paths, model/item summaries, and cached external asset indexes together. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        query: { type: "string", description: semanticSearchGuidance },
-        kind: {
-          type: "string",
-          enum: [
-            "model",
-            "item-definition",
-            "texture",
-            "sound",
-            "language",
-            "blockstate",
-            "atlas",
-            "font",
-            "any",
-          ],
-          default: "any",
-        },
-        limit: { type: "number", default: 25 },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "explain_pack_path",
     description:
-      "Classify one datapack/resourcepack path, return its best schema, notes, and next lookup commands.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        path: { type: "string" },
-        domain: { type: "string", enum: ["datapack", "resourcepack"] },
-      },
-      required: ["path"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "suggest_minecraft_lookups",
-    description: `Suggest the next minecraft-skills tools to call for a natural-language Minecraft task. ${semanticSearchGuidance}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        edition: { type: "string", enum: ["java"], default: "java" },
-        version: { type: "string", default: "latest" },
-        task: { type: "string", description: semanticSearchGuidance },
-        domain: { type: "string", enum: ["datapack", "resourcepack", "paper-plugin"] },
-        limit: { type: "number", default: 8 },
-      },
-      required: ["task"],
-      additionalProperties: false,
-    },
+      "Search resourcepack vanilla paths, model/item summaries, and cached external asset indexes together.",
+    inputSchema: keywordSearchSchema(searchInputJsonSchemas.resourcepackAssetFind),
   },
   {
     name: "search_commands",
@@ -3104,11 +2924,11 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "search_paper_events",
-    description: `Search Paper/Bukkit events through the configured sya-ri/spigot-event-list API. ${semanticSearchGuidance}`,
+    description: "Search Paper/Bukkit events through the configured sya-ri/spigot-event-list API.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: semanticSearchGuidance },
+        query: { type: "string", description: searchGuidance },
         version: { type: "string", default: "latest" },
         source: { type: "string" },
         limit: { type: "number", default: 20 },
@@ -3120,7 +2940,7 @@ export const tools: ToolDefinition[] = [
   {
     name: "get_source_policy",
     description:
-      "Get source priority and license policy for redistributable Minecraft Skills data.",
+      "Get source priorities, usage limits and recommended community datasets. For version-specific provenance use get_evidence_bundle.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -3678,7 +3498,7 @@ function optionalIntegerArg(
   return value;
 }
 
-function vanillaDatapackJsonEditionArg(args: Record<string, unknown>, tool: string): "java" {
+function javaEditionArg(args: Record<string, unknown>, tool: string): "java" {
   const edition = optionalStringArg(args, tool, "edition") ?? "java";
   if (edition !== "java") {
     throw new Error(`${tool} edition must be java`);
@@ -3762,11 +3582,11 @@ function boundedVanillaDatapackJsonResult(
   return serializedToolResult(boundedText);
 }
 
-function packFormatDomainArg(value: unknown): "datapack" | "resourcepack" {
+function packDomainArg(value: unknown): "datapack" | "resourcepack" {
   if (value === "datapack" || value === "resourcepack") {
     return value;
   }
-  throw new Error("pack format domain must be datapack or resourcepack");
+  throw new Error("domain must be datapack or resourcepack");
 }
 
 function integerArg(value: unknown, label: string): number {
@@ -3774,62 +3594,6 @@ function integerArg(value: unknown, label: string): number {
     throw new Error(`${label} must be a non-negative integer`);
   }
   return value;
-}
-
-function authoringDomainArg(
-  value: unknown,
-): "datapack" | "resourcepack" | "paper-plugin" | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (value === "datapack" || value === "resourcepack" || value === "paper-plugin") {
-    return value;
-  }
-  throw new Error("domain must be datapack, resourcepack, or paper-plugin");
-}
-
-function optionalPackDomainArg(value: unknown): "datapack" | "resourcepack" | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (value === "datapack" || value === "resourcepack") {
-    return value;
-  }
-  throw new Error("domain must be datapack or resourcepack");
-}
-
-function resourcepackAssetKindArg(
-  value: unknown,
-):
-  | "model"
-  | "item-definition"
-  | "texture"
-  | "sound"
-  | "language"
-  | "blockstate"
-  | "atlas"
-  | "font"
-  | "any"
-  | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (
-    value === "model" ||
-    value === "item-definition" ||
-    value === "texture" ||
-    value === "sound" ||
-    value === "language" ||
-    value === "blockstate" ||
-    value === "atlas" ||
-    value === "font" ||
-    value === "any"
-  ) {
-    return value;
-  }
-  throw new Error(
-    "kind must be model, item-definition, texture, sound, language, blockstate, atlas, font, or any",
-  );
 }
 
 function isTextLikeAsset(path: string): boolean {
@@ -4211,16 +3975,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       return text(getAuthoringRecipe(args.id));
     }
     if (name === "search_authoring_scenarios") {
-      if (typeof args.query !== "string") {
-        throw new Error("search_authoring_scenarios requires string query");
-      }
-      return text(
-        searchAuthoringScenarios({
-          query: args.query,
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      return text(searchAuthoringScenarios(searchInputs.authoringScenarios.assert(input)));
     }
     if (name === "list_authoring_scenarios") {
       return text(
@@ -4248,17 +4003,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "search_catalog") {
-      if (typeof args.query !== "string") {
-        throw new Error("search_catalog requires string query");
-      }
-      return text(
-        searchCatalog({
-          query: args.query,
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-          ...(typeof args.kind === "string" ? { kind: args.kind as CatalogSearchKind } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      return text(searchCatalog(searchInputs.catalog.assert(input)));
     }
     if (name === "validate_server_properties") {
       assertToolArgs(input, args, name, ["content", "targetVersion"]);
@@ -4387,19 +4132,6 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       }
       return text(getOutputRequirement(args.id));
     }
-    if (name === "list_response_patterns") {
-      return text(
-        listResponsePatterns({
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-        }),
-      );
-    }
-    if (name === "get_response_pattern") {
-      if (typeof args.id !== "string") {
-        throw new Error("get_response_pattern requires string id");
-      }
-      return text(getResponsePattern(args.id));
-    }
     if (name === "get_authoring_preflight") {
       if (typeof args.domain !== "string") {
         throw new Error("get_authoring_preflight requires string domain");
@@ -4424,15 +4156,6 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
         }),
       );
     }
-    if (name === "get_source_report") {
-      return text(
-        getSourceReport({
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-          edition,
-          ...(typeof args.version === "string" ? { version: args.version } : {}),
-        }),
-      );
-    }
     if (name === "list_source_tiers") {
       return text(listSourceTiers());
     }
@@ -4445,37 +4168,11 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
     if (name === "list_community_datasets") {
       return text(listCommunityDatasets());
     }
-    if (name === "search_community_datasets") {
-      if (typeof args.query !== "string") {
-        throw new Error("search_community_datasets requires string query");
-      }
-      return text(
-        searchCatalog({
-          query: args.query,
-          kind: "community-dataset",
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
-    }
     if (name === "get_community_dataset") {
       if (typeof args.id !== "string") {
         throw new Error("get_community_dataset requires string id");
       }
       return text(getCommunityDataset(args.id));
-    }
-    if (name === "list_intent_lookups") {
-      return text(
-        listIntentLookups({
-          ...(typeof args.domain === "string" ? { domain: args.domain } : {}),
-        }),
-      );
-    }
-    if (name === "get_intent_lookup") {
-      if (typeof args.id !== "string") {
-        throw new Error("get_intent_lookup requires string id");
-      }
-      return text(getIntentLookup(args.id));
     }
     if (name === "list_fact_surfaces") {
       return text(
@@ -4556,14 +4253,14 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
     }
     if (name === "get_pack_format") {
       const version = typeof args.version === "string" ? args.version : "latest";
-      const domain = packFormatDomainArg(args.domain ?? "datapack");
+      const domain = packDomainArg(args.domain);
       return text(getPackFormat(edition, version, domain));
     }
     if (name === "find_versions_by_pack_format") {
       return text(
         findVersionsByPackFormat({
           edition,
-          domain: packFormatDomainArg(args.domain),
+          domain: packDomainArg(args.domain),
           format: integerArg(args.format, "format"),
           ...(args.minor === undefined ? {} : { minor: integerArg(args.minor, "minor") }),
         }),
@@ -4680,8 +4377,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       if (!Array.isArray(args.paths) || !args.paths.every((path) => typeof path === "string")) {
         throw new Error("classify_pack_files requires string[] paths");
       }
-      const domain =
-        args.domain === "datapack" || args.domain === "resourcepack" ? args.domain : undefined;
+      const domain = args.domain === undefined ? undefined : packDomainArg(args.domain);
       return text(
         classifyPackFiles({
           paths: args.paths,
@@ -4693,8 +4389,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       if (typeof args.path !== "string") {
         throw new Error("get_pack_file_schema requires string path");
       }
-      const domain =
-        args.domain === "datapack" || args.domain === "resourcepack" ? args.domain : undefined;
+      const domain = args.domain === undefined ? undefined : packDomainArg(args.domain);
       return text(
         getPackFileSchema({
           edition,
@@ -4735,34 +4430,6 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
         }),
       );
     }
-    if (name === "validate_datapack_json") {
-      if (!Array.isArray(args.files)) {
-        throw new Error("validate_datapack_json requires files array");
-      }
-      const files = args.files.map((file) => {
-        if (
-          typeof file !== "object" ||
-          file === null ||
-          !("path" in file) ||
-          typeof file.path !== "string" ||
-          !("content" in file)
-        ) {
-          throw new Error("validate_datapack_json files must include string path and content");
-        }
-        return {
-          path: file.path,
-          content: file.content as string | unknown,
-        };
-      });
-      return text(
-        validatePackFilesContent({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          domain: "datapack",
-          files,
-        }),
-      );
-    }
     if (name === "validate_resourcepack_png") {
       const requestedLimits = resourcepackPngLimitsArg(
         args.limits,
@@ -4778,7 +4445,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
     if (name === "resolve_datapack_tag") {
       return text(
         resolveDatapackTag({
-          edition: vanillaDatapackJsonEditionArg(args, name),
+          edition: javaEditionArg(args, name),
           version: requiredStringArg(args, name, "version"),
           registry: requiredStringArg(args, name, "registry"),
           tag: requiredStringArg(args, name, "tag"),
@@ -4847,6 +4514,9 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
           edition,
           version: typeof args.version === "string" ? args.version : "latest",
           files,
+          ...(args.expectedRecipeResults !== undefined
+            ? { expectedRecipeResults: args.expectedRecipeResults as DatapackRecipeExpectation[] }
+            : {}),
           ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
           ...(typeof args.assumeLocalNamespacesComplete === "boolean"
             ? { assumeLocalNamespacesComplete: args.assumeLocalNamespacesComplete }
@@ -4949,6 +4619,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       return text(
         validateResourcepackProject({
           edition,
+          embeddedAssets: optionalBooleanArg(args, name, "embeddedAssets") ?? false,
           version: typeof args.version === "string" ? args.version : "latest",
           files,
           ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
@@ -5005,6 +4676,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "get_pack_migration_plan") {
+      assertToolArgs(input, args, name, ["edition", "domain", "from", "to", "paths", "limit"]);
       if (args.domain !== "datapack" && args.domain !== "resourcepack") {
         throw new Error("get_pack_migration_plan requires domain datapack or resourcepack");
       }
@@ -5018,7 +4690,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       }
       return text(
         getPackMigrationPlan({
-          edition,
+          edition: javaEditionArg(args, name),
           domain: args.domain,
           from: args.from,
           to: args.to,
@@ -5028,19 +4700,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "search_all") {
-      if (typeof args.query !== "string") {
-        throw new Error("search_all requires string query");
-      }
-      const domain = authoringDomainArg(args.domain);
-      return text(
-        searchAll({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          query: args.query,
-          ...(domain ? { domain } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      return text(searchAll(searchInputs.crossSearch.assert(input)));
     }
     if (name === "validate_fabric_mod_set") {
       return text(validateFabricModSet(args as unknown as FabricModSetOptions));
@@ -5427,6 +5087,14 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "resolve_modrinth_compatibility") {
+      assertToolArgs(input, args, name, [
+        "projects",
+        "gameVersion",
+        "loader",
+        "featured",
+        "limit",
+        "timeoutMs",
+      ]);
       if (!Array.isArray(args.projects)) {
         throw new Error("resolve_modrinth_compatibility requires string[] projects");
       }
@@ -5507,61 +5175,10 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
       );
     }
     if (name === "find_datapack_entries") {
-      if (typeof args.query !== "string") {
-        throw new Error("find_datapack_entries requires string query");
-      }
-      return text(
-        findDatapackEntries({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          query: args.query,
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      return text(findDatapackEntries(searchInputs.datapackEntries.assert(input)));
     }
     if (name === "find_resourcepack_assets") {
-      if (typeof args.query !== "string") {
-        throw new Error("find_resourcepack_assets requires string query");
-      }
-      const kind = resourcepackAssetKindArg(args.kind);
-      return text(
-        findResourcepackAssets({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          query: args.query,
-          ...(kind ? { kind } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
-    }
-    if (name === "explain_pack_path") {
-      if (typeof args.path !== "string") {
-        throw new Error("explain_pack_path requires string path");
-      }
-      const domain = optionalPackDomainArg(args.domain);
-      return text(
-        explainPackPath({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          path: args.path,
-          ...(domain ? { domain } : {}),
-        }),
-      );
-    }
-    if (name === "suggest_minecraft_lookups") {
-      if (typeof args.task !== "string") {
-        throw new Error("suggest_minecraft_lookups requires string task");
-      }
-      const domain = authoringDomainArg(args.domain);
-      return text(
-        suggestMinecraftLookups({
-          edition,
-          version: typeof args.version === "string" ? args.version : "latest",
-          task: args.task,
-          ...(domain ? { domain } : {}),
-          ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-        }),
-      );
+      return text(findResourcepackAssets(searchInputs.resourcepackAssetFind.assert(input)));
     }
     if (name === "search_commands") {
       return text(searchCommands(searchInputs.commands.assert(input === undefined ? {} : input)));
@@ -5671,7 +5288,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
         "contains",
         "limit",
       ]);
-      const toolEdition = vanillaDatapackJsonEditionArg(args, name);
+      const toolEdition = javaEditionArg(args, name);
       const version =
         optionalStringArg(args, name, "version", { minLength: 1, maxLength: 128 }) ?? "latest";
       const kind = optionalStringArg(args, name, "kind", { maxLength: 128 });
@@ -5701,7 +5318,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
         "limit",
         "matchesPerFile",
       ]);
-      const toolEdition = vanillaDatapackJsonEditionArg(args, name);
+      const toolEdition = javaEditionArg(args, name);
       const version =
         optionalStringArg(args, name, "version", { minLength: 1, maxLength: 128 }) ?? "latest";
       const query = requiredStringArg(args, name, "query", { minLength: 1, maxLength: 256 });
@@ -5736,7 +5353,7 @@ export async function callMinecraftSkillsTool(name: string, input: unknown): Pro
     }
     if (name === "get_vanilla_datapack_json") {
       assertToolArgs(input, args, name, ["edition", "version", "path", "output"]);
-      const toolEdition = vanillaDatapackJsonEditionArg(args, name);
+      const toolEdition = javaEditionArg(args, name);
       const version =
         optionalStringArg(args, name, "version", { minLength: 1, maxLength: 128 }) ?? "latest";
       const path = requiredStringArg(args, name, "path", { minLength: 1, maxLength: 4096 });

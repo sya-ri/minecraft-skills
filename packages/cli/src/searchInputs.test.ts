@@ -59,7 +59,7 @@ describe("shared search inputs in the CLI", () => {
   it("validates asset filters before an opt-in cache fetch", async () => {
     const errors: string[] = [];
     const code = await runCli(
-      ["resourcepack-assets-search", "26.3", "--fetch", "--limit", "wrong-number"],
+      ["resourcepack", "assets", "search", "26.3", "--fetch", "--limit", "wrong-number"],
       {
         write: () => {},
         error: (value) => errors.push(value),

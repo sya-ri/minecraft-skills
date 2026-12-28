@@ -25,7 +25,8 @@
   },
   "dependencies": {
     "@minecraft-skills/catalog": "workspace:0.1.14",
-    "@minecraft-skills/data": "workspace:0.1.14"
+    "@minecraft-skills/data": "workspace:0.1.14",
+    "@minecraft-skills/lint": "workspace:0.1.14"
   },
   "devDependencies": {
     "@types/node": "26.0.0",

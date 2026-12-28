@@ -263,22 +263,16 @@ describe("MCP tools", () => {
     expect(tools.map((tool) => tool.name)).toContain("get_claim_policy");
     expect(tools.map((tool) => tool.name)).toContain("list_output_requirements");
     expect(tools.map((tool) => tool.name)).toContain("get_output_requirement");
-    expect(tools.map((tool) => tool.name)).toContain("list_response_patterns");
-    expect(tools.map((tool) => tool.name)).toContain("get_response_pattern");
     expect(tools.map((tool) => tool.name)).toContain("get_authoring_preflight");
     expect(tools.map((tool) => tool.name)).toContain("get_evidence_bundle");
-    expect(tools.map((tool) => tool.name)).toContain("get_source_report");
     expect(tools.map((tool) => tool.name)).toContain("list_source_tiers");
     expect(tools.map((tool) => tool.name)).toContain("get_source_tier");
     expect(tools.map((tool) => tool.name)).toContain("list_community_datasets");
-    expect(tools.map((tool) => tool.name)).toContain("search_community_datasets");
     expect(tools.map((tool) => tool.name)).toContain("get_community_dataset");
     expect(tools.map((tool) => tool.name)).toContain("get_rcon_config_status");
     expect(tools.map((tool) => tool.name)).toContain("validate_server_properties");
     expect(tools.map((tool) => tool.name)).toContain("create_rcon_config");
     expect(tools.map((tool) => tool.name)).not.toContain("run_rcon_command");
-    expect(tools.map((tool) => tool.name)).toContain("list_intent_lookups");
-    expect(tools.map((tool) => tool.name)).toContain("get_intent_lookup");
     expect(tools.map((tool) => tool.name)).toContain("list_fact_surfaces");
     expect(tools.map((tool) => tool.name)).toContain("get_fact_surface");
     expect(tools.map((tool) => tool.name)).toContain("get_coverage_summary");
@@ -306,7 +300,6 @@ describe("MCP tools", () => {
     expect(tools.map((tool) => tool.name)).toContain("classify_pack_files");
     expect(tools.map((tool) => tool.name)).toContain("get_pack_file_schema");
     expect(tools.map((tool) => tool.name)).toContain("validate_pack_files");
-    expect(tools.map((tool) => tool.name)).toContain("validate_datapack_json");
     expect(tools.map((tool) => tool.name)).toContain("inspect_resourcepack_png_alpha_bounds");
     expect(tools.map((tool) => tool.name)).toContain("validate_player_skin_layout");
     expect(tools.map((tool) => tool.name)).toContain("validate_resourcepack_png");
@@ -348,8 +341,6 @@ describe("MCP tools", () => {
     expect(tools.map((tool) => tool.name)).toContain("validate_velocity_plugin_jar");
     expect(tools.map((tool) => tool.name)).toContain("find_datapack_entries");
     expect(tools.map((tool) => tool.name)).toContain("find_resourcepack_assets");
-    expect(tools.map((tool) => tool.name)).toContain("explain_pack_path");
-    expect(tools.map((tool) => tool.name)).toContain("suggest_minecraft_lookups");
     expect(tools.map((tool) => tool.name)).toContain("get_resourcepack_model_summary");
     expect(tools.map((tool) => tool.name)).toContain("search_resourcepack_models");
     expect(tools.map((tool) => tool.name)).toContain("get_resourcepack_assets_status");
@@ -397,34 +388,22 @@ describe("MCP tools", () => {
     }
   });
 
-  it("documents caller-side English normalization for intent-based searches", () => {
-    const semanticInputs = new Map([
-      ["search_authoring_scenarios", "query"],
-      ["search_catalog", "query"],
-      ["search_community_datasets", "query"],
-      ["search_all", "query"],
-      ["search_modrinth_projects", "query"],
-      ["find_datapack_entries", "query"],
-      ["find_resourcepack_assets", "query"],
-      ["suggest_minecraft_lookups", "task"],
-      ["search_paper_events", "query"],
-    ]);
-
-    for (const [name, propertyName] of semanticInputs) {
-      const tool = tools.find((candidate) => candidate.name === name);
-      const property = tool?.inputSchema.properties[propertyName] as
-        | Record<string, unknown>
-        | undefined;
-
-      expect(tool?.description).toContain("translate non-English user intent");
-      expect(tool?.description).toContain("keep the user's requested response language");
-      expect(property).toMatchObject({
-        type: "string",
-        description: expect.stringContaining("concise English canonical Minecraft terms"),
-      });
-      expect(property).not.toHaveProperty("pattern");
-      expect(property).not.toHaveProperty("enum");
-    }
+  it.each([
+    "search_authoring_scenarios",
+    "search_catalog",
+    "search_all",
+    "search_modrinth_projects",
+    "find_datapack_entries",
+    "find_resourcepack_assets",
+    "search_paper_events",
+  ])("documents literal search terms on %s", (name) => {
+    const property = tools.find((tool) => tool.name === name)?.inputSchema.properties.query;
+    expect(property).toMatchObject({
+      type: "string",
+      description: expect.stringContaining("Preserve namespace IDs, paths, project titles"),
+    });
+    expect(property).not.toHaveProperty("pattern");
+    expect(property).not.toHaveProperty("enum");
   });
 
   it("publishes bounded metadata-only Velocity validator input", () => {
@@ -807,15 +786,10 @@ describe("MCP tools", () => {
         "get_claim_policy",
         "list_output_requirements",
         "get_output_requirement",
-        "list_response_patterns",
-        "get_response_pattern",
         "get_authoring_preflight",
         "get_evidence_bundle",
-        "get_source_report",
         "list_source_tiers",
         "list_community_datasets",
-        "list_intent_lookups",
-        "get_intent_lookup",
         "list_fact_surfaces",
         "get_fact_surface",
         "get_source_policy",
@@ -882,7 +856,7 @@ describe("MCP tools", () => {
 
   it("bounds validate_server_properties before catalog validation", async () => {
     const utf8Oversized = await callMinecraftSkillsTool("validate_server_properties", {
-      content: "あ".repeat(Math.floor(defaultServerPropertiesValidationLimits.maxInputBytes / 2)),
+      content: "€".repeat(Math.floor(defaultServerPropertiesValidationLimits.maxInputBytes / 2)),
     });
     const unknownArgument = await callMinecraftSkillsTool("validate_server_properties", {
       content: "pvp=true",
@@ -1026,7 +1000,7 @@ describe("MCP tools", () => {
     expect(inventory.content[0]?.text).toContain('"id": "paper-inventory-gui-interaction-review"');
   });
 
-  it("routes Paper plugin protocol tasks through authoring tools", async () => {
+  it("looks up Paper plugin protocol guidance by scenario ID", async () => {
     const scenarioSearch = await callMinecraftSkillsTool("search_authoring_scenarios", {
       query: "custom payload request correlation",
       domain: "paper-plugin",
@@ -1054,12 +1028,11 @@ describe("MCP tools", () => {
     expect(diagnostic.content[0]?.text).toContain("authenticated connection");
     expect(diagnostic.content[0]?.text).toContain("Messenger.MAX_MESSAGE_SIZE");
 
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "custom payload request correlation",
+    const plan = await callMinecraftSkillsTool("get_authoring_plan", {
+      scenario: "paper-plugin-protocol-safety-review",
       version: "1.21.11",
     });
-    expect(suggestions.content[0]?.text).toContain("plugin paper search");
-    expect(suggestions.content[0]?.text).toContain('"id": "paper-plugin-protocol-safety-review"');
+    expect(plan.content[0]?.text).toContain('"id": "paper-plugin-protocol-safety"');
   });
 
   it("serves domain-neutral Fabric client UI scale and clipping guidance", async () => {
@@ -1089,6 +1062,16 @@ describe("MCP tools", () => {
     expect(diagnostic.content[0]?.text).toContain("normal, hover, pressed, and disabled states");
   });
 
+  it("omits version-specific checks when the plan has no requested version", async () => {
+    const result = await callMinecraftSkillsTool("get_authoring_plan", {
+      scenario: "paper-event-listener-review",
+    });
+    const plan = JSON.parse(result.content[0]?.text ?? "{}");
+    expect(plan).toMatchObject({ schemaVersion: 2, domain: "paper-plugin" });
+    expect(plan).not.toHaveProperty("preflight");
+    expect(plan).not.toHaveProperty("evidence");
+  });
+
   it("calls authoring plan tool", async () => {
     const result = await callMinecraftSkillsTool("get_authoring_plan", {
       scenario: "paper-event-listener-review",
@@ -1101,8 +1084,10 @@ describe("MCP tools", () => {
     expect(result.content[0]?.text).toContain('"diagnostics"');
     expect(result.content[0]?.text).toContain('"id": "paper-event-candidate-unverified"');
     expect(result.content[0]?.text).toContain('"id": "paper-event-listener-semantics-unsafe"');
-    expect(result.content[0]?.text).toContain('"preflight"');
-    expect(result.content[0]?.text).toContain('"resolvedVersion": "1.21.11"');
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      preflight: { resolvedVersion: "1.21.11" },
+      evidence: { resolvedVersion: "1.21.11" },
+    });
 
     const itemDelivery = await callMinecraftSkillsTool("get_authoring_plan", {
       scenario: "paper-item-delivery-review",
@@ -1265,7 +1250,7 @@ describe("MCP tools", () => {
     expect(diagnostic.content[0]?.text).toContain("only persistent player key");
   });
 
-  it("calls and routes Paper ItemStack semantic identity guidance tools", async () => {
+  it("looks up Paper ItemStack semantic identity guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1309,17 +1294,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("possibly aliased ItemStack");
     expect(diagnostic.content[0]?.text).toContain("unrelated-state preservation");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "ItemStack PDC identity migration preserving enchantments and attributes",
-      version: "26.2",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain("plugin paper search");
-    expect(suggestions.content[0]?.text).toContain(
-      '"id": "paper-itemstack-semantic-identity-review"',
-    );
-    expect(suggestions.content[0]?.text).not.toContain("minecraft pack-format");
   });
 
   it("calls Paper player-session lifecycle safety guidance tools", async () => {
@@ -1455,7 +1429,7 @@ describe("MCP tools", () => {
     expect(catalog.content[0]?.text).toContain('"id": "paper-high-frequency-persistence"');
   });
 
-  it("calls and routes Paper persistent data contract guidance tools", async () => {
+  it("looks up Paper persistent data contract guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1496,14 +1470,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("set receives null as deletion");
     expect(diagnostic.content[0]?.text).toContain("unsupported-future record");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "migrate a PersistentDataContainer schema between holders",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain('"id": "paper-persistent-data-contract-review"');
-    expect(suggestions.content[0]?.text).not.toContain("minecraft pack-format");
   });
 
   it("calls Paper BossBar audience lifecycle guidance tools", async () => {
@@ -1585,14 +1551,6 @@ describe("MCP tools", () => {
       id: "paper-plugin-configuration-lifecycle-unsafe",
     });
     expect(diagnostic.content[0]?.text).toContain("older slow reload");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "Review a Paper plugin config hot reload transaction",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain(
-      "plugin paper plan paper-plugin-configuration-lifecycle-review 1.21.11",
-    );
   });
 
   it("calls Paper scheduled-task lifecycle safety guidance tools", async () => {
@@ -1637,7 +1595,7 @@ describe("MCP tools", () => {
     expect(catalog.content[0]?.text).toContain('"id": "paper-scheduled-task-lifecycle"');
   });
 
-  it("calls and routes Paper display interaction contract guidance tools", async () => {
+  it("looks up Paper display interaction contract guidance", async () => {
     const checklist = await callMinecraftSkillsTool("get_authoring_checklist", {
       domain: "paper-plugin",
     });
@@ -1682,26 +1640,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("both parent and position-specific");
     expect(diagnostic.content[0]?.text).toContain("foreign Display or Interaction entities");
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "align a Paper ItemDisplay and Interaction entity hitbox",
-      version: "1.21.11",
-    });
-    expect(suggestions.content[0]?.text).toContain('"domain": "paper-plugin"');
-    expect(suggestions.content[0]?.text).toContain(
-      '"id": "paper-display-interaction-contract-review"',
-    );
-    expect(suggestions.content[0]?.text).not.toContain("resourcepack assets");
-
-    const customModelSuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      task: "ItemDisplay custom resource pack model with Interaction entity hitbox offset",
-      version: "1.21.11",
-    });
-    expect(customModelSuggestions.content[0]?.text).toContain("plugin paper search");
-    expect(customModelSuggestions.content[0]?.text).toContain("resourcepack assets find");
-    expect(customModelSuggestions.content[0]?.text).toContain(
-      '"id": "paper-display-interaction-contract-review"',
-    );
   });
 
   it("calls bounded server-backed paged Minecraft UI guidance tools", async () => {
@@ -2015,48 +1953,42 @@ describe("MCP tools", () => {
     expect(single.content[0]?.text).toContain("unverified event class names");
   });
 
-  it("calls response pattern tools", async () => {
-    const list = await callMinecraftSkillsTool("list_response_patterns", {
-      domain: "paper-plugin",
-    });
-    expect(list.content[0]?.text).toContain('"id": "verified-authoring-answer"');
-    expect(list.content[0]?.text).toContain('"id": "paper-api-answer"');
-
-    const single = await callMinecraftSkillsTool("get_response_pattern", {
-      id: "paper-api-answer",
-    });
-    expect(single.content[0]?.text).toContain("Javadocs type/member evidence");
-    expect(single.content[0]?.text).toContain("name presence, not behavior");
-  });
-
   it("calls authoring preflight tool", async () => {
     const result = await callMinecraftSkillsTool("get_authoring_preflight", {
       domain: "paper-plugin",
       version: "26.1",
     });
-    expect(result.content[0]?.text).toContain('"resolvedVersion": "26.1"');
+    const preflight = JSON.parse(result.content[0]?.text ?? "{}");
+    expect(preflight).toMatchObject({ schemaVersion: 2, resolvedVersion: "26.1" });
+    expect(preflight).not.toHaveProperty("supportMatrix");
+    expect(preflight.checklist.steps[0]).not.toHaveProperty("tools");
     expect(result.content[0]?.text).toContain("Paper is not marked supported for 26.1");
   });
 
-  it("calls authoring context tool", async () => {
+  it("indexes domain guidance while retaining version-specific evidence", async () => {
     const result = await callMinecraftSkillsTool("get_authoring_context", {
       domain: "paper-plugin",
       version: "1.21.11",
     });
-    expect(result.content[0]?.text).toContain('"resolvedVersion": "1.21.11"');
-    expect(result.content[0]?.text).toContain('"recipes"');
-    expect(result.content[0]?.text).toContain('"id": "paper-event-listener"');
-    expect(result.content[0]?.text).toContain('"scenarios"');
-    expect(result.content[0]?.text).toContain('"id": "paper-event-listener-review"');
-    expect(result.content[0]?.text).toContain('"guardrails"');
-    expect(result.content[0]?.text).toContain('"diagnostics"');
-    expect(result.content[0]?.text).toContain('"id": "paper-api-member-unverified"');
-    expect(result.content[0]?.text).toContain('"claimPolicies"');
-    expect(result.content[0]?.text).toContain('"outputRequirements"');
-    expect(result.content[0]?.text).toContain('"responsePatterns"');
-    expect(result.content[0]?.text).toContain('"intentLookups"');
-    expect(result.content[0]?.text).toContain('"id": "verify-paper-type-or-member"');
-    expect(result.content[0]?.text).toContain('"id": "paper-javadocs"');
+    const context = JSON.parse(result.content[0]?.text ?? "{}");
+    expect(context).toMatchObject({
+      schemaVersion: 2,
+      resolvedVersion: "1.21.11",
+      evidence: {
+        links: expect.arrayContaining([expect.objectContaining({ id: "paper-javadocs" })]),
+      },
+    });
+    for (const key of ["recipes", "scenarios", "guardrails", "diagnostics", "outputRequirements"]) {
+      expect(context[key]).toContainEqual({ id: expect.any(String), title: expect.any(String) });
+    }
+    expect(context.claimPolicies).toContainEqual({
+      id: expect.any(String),
+      claim: expect.any(String),
+    });
+    expect(context.recipes).toContainEqual({
+      id: "paper-event-listener",
+      title: expect.any(String),
+    });
   });
 
   it("calls evidence bundle tool", async () => {
@@ -2069,8 +2001,8 @@ describe("MCP tools", () => {
     expect(result.content[0]?.text).toContain('"kind": "paper-api-surface"');
   });
 
-  it("calls source report tool", async () => {
-    const result = await callMinecraftSkillsTool("get_source_report", {
+  it("exposes community sources through domain evidence and filtered catalog search", async () => {
+    const result = await callMinecraftSkillsTool("get_evidence_bundle", {
       domain: "resourcepack",
       version: "26.2",
     });
@@ -2081,7 +2013,8 @@ describe("MCP tools", () => {
     const datasets = await callMinecraftSkillsTool("list_community_datasets", {});
     expect(datasets.content[0]?.text).toContain('"id": "prismarinejs-minecraft-data"');
 
-    const search = await callMinecraftSkillsTool("search_community_datasets", {
+    const search = await callMinecraftSkillsTool("search_catalog", {
+      kind: "community-dataset",
       query: "misode mcmeta datapack recipes",
       domain: "datapack",
     });
@@ -2092,20 +2025,6 @@ describe("MCP tools", () => {
       id: "human-only-background",
     });
     expect(tier.content[0]?.text).toContain("Minecraft Wiki pages");
-  });
-
-  it("calls intent lookup tools", async () => {
-    const list = await callMinecraftSkillsTool("list_intent_lookups", {
-      domain: "paper-plugin",
-    });
-    expect(list.content[0]?.text).toContain('"id": "verify-paper-type-or-member"');
-    expect(list.content[0]?.text).toContain('"id": "discover-paper-event-candidates"');
-
-    const single = await callMinecraftSkillsTool("get_intent_lookup", {
-      id: "verify-command-syntax",
-    });
-    expect(single.content[0]?.text).toContain('"search_commands"');
-    expect(single.content[0]?.text).toContain("does not prove gameplay behavior");
   });
 
   it("calls get_coverage_summary", async () => {
@@ -2232,6 +2151,35 @@ describe("MCP tools", () => {
     const result = await callMinecraftSkillsTool("list_pack_formats", {});
     expect(result.content[0]?.text).toContain('"version": "26.2"');
     expect(result.content[0]?.text).toContain('"data": 107');
+  });
+
+  it.each([
+    ["get_pack_format", { version: "1.21" }],
+    ["get_pack_file_schema", { path: "pack.mcmeta", version: "1.21" }],
+    ["classify_pack_files", { paths: ["pack.mcmeta"] }],
+  ] as const)("requires an explicit pack type in %s for ambiguous inputs", async (name, input) => {
+    for (const args of [input, { ...input, domain: "paper-plugin" }]) {
+      const result = await callMinecraftSkillsTool(name, args);
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("domain");
+    }
+  });
+
+  it.each([
+    ["resourcepack", 34],
+    ["datapack", 48],
+  ] as const)("selects the %s format for shared pack.mcmeta paths", async (domain, format) => {
+    const args = { version: "1.21", domain };
+    const pack = await callMinecraftSkillsTool("get_pack_format", args);
+    expect(JSON.parse(pack.content[0]?.text ?? "{}")).toMatchObject({ domain, format });
+    const schema = await callMinecraftSkillsTool("get_pack_file_schema", {
+      ...args,
+      path: "pack.mcmeta",
+    });
+    expect(JSON.parse(schema.content[0]?.text ?? "{}")).toMatchObject({
+      file: { domain, kind: "pack-metadata" },
+      jsonSchema: { properties: { pack: { properties: { pack_format: { const: format } } } } },
+    });
   });
 
   it("calls pack format lookup tools", async () => {
@@ -2586,16 +2534,6 @@ describe("MCP tools", () => {
             },
           },
         },
-      ],
-    });
-    expect(result.content[0]?.text).toContain('"validatedFiles": 1');
-    expect(result.content[0]?.text).toContain('"validFiles": 1');
-  });
-
-  it("calls validate_datapack_json", async () => {
-    const result = await callMinecraftSkillsTool("validate_datapack_json", {
-      version: "26.2",
-      files: [
         {
           path: "data/example/recipe/widget.json",
           content: {
@@ -2609,7 +2547,8 @@ describe("MCP tools", () => {
       ],
     });
     expect(result.content[0]?.text).toContain('"requestedDomain": "datapack"');
-    expect(result.content[0]?.text).toContain('"validatedFiles": 1');
+    expect(result.content[0]?.text).toContain('"validatedFiles": 2');
+    expect(result.content[0]?.text).toContain('"validFiles": 2');
   });
 
   it("calls validate_datapack_project", async () => {
@@ -2658,6 +2597,38 @@ describe("MCP tools", () => {
     expect(mergedNamespace.content[0]?.text).toContain('"valid": true');
     expect(mergedNamespace.content[0]?.text).toContain('"validationComplete": false');
     expect(mergedNamespace.content[0]?.text).toContain('"external-reference"');
+  });
+
+  it("checks fixed recipe results through the datapack tool and rejects invalid expectations", async () => {
+    const name = "validate_datapack_project";
+    const tool = tools.find((candidate) => candidate.name === name);
+    expect(tool?.inputSchema.properties.expectedRecipeResults).toMatchObject({
+      type: "array",
+      maxItems: defaultDatapackProjectValidationLimits.maxFiles,
+      items: { required: ["recipe", "item", "count"], additionalProperties: false },
+    });
+    const files = [
+      { path: "pack.mcmeta", content: { pack: { pack_format: 48, description: "test" } } },
+      {
+        path: "data/demo/recipe/arrows.json",
+        content: {
+          type: "minecraft:crafting_shapeless",
+          ingredients: [{ item: "minecraft:arrow" }],
+          result: { id: "minecraft:spectral_arrow", count: 4 },
+        },
+      },
+    ];
+    const check = (count: unknown) =>
+      callMinecraftSkillsTool(name, {
+        version: "1.21",
+        files,
+        expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count }],
+      });
+    expect((await check(4)).content[0]?.text).toContain('"valid": true');
+    const mismatch = await check(1);
+    expect(mismatch.isError).toBeUndefined();
+    expect(mismatch.content[0]?.text).toContain("recipe-result-mismatch");
+    expect((await check("4")).isError).toBe(true);
   });
 
   it("publishes and enforces bounded datapack project requests", async () => {
@@ -2736,6 +2707,72 @@ describe("MCP tools", () => {
     expect(sparseJson.isError).toBeUndefined();
     expect(sparseJson.content[0]?.text).toContain('"valid": false');
     expect(sparseJson.content[0]?.text).toContain('"maxContentNodes"');
+  });
+
+  it.each([
+    "search_catalog",
+    "search_authoring_scenarios",
+    "search_all",
+    "find_datapack_entries",
+    "find_resourcepack_assets",
+  ])("rejects undeclared search filters in %s even outside the MCP transport", async (name) => {
+    const result = await callMinecraftSkillsTool(name, {
+      query: "plugin.yml",
+      task: "check the descriptor",
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain("task");
+  });
+
+  it.each([
+    "plugin.yml",
+    "plugin.yml の説明をして",
+    "validate_paper_plugin_jar",
+    "migrate a data pack",
+    "Modrinth compatibility",
+  ])("keeps %s as search terms without selecting a tool", async (query) => {
+    const search = await callMinecraftSkillsTool("search_all", { query, limit: 3 });
+    const results = JSON.parse(search.content[0]?.text ?? "{}");
+    expect(results.query).toBe(query);
+    expect(results.results).not.toContainEqual(
+      expect.objectContaining({
+        lookup: expect.stringMatching(
+          /validate-jar|modrinth compatibility|pack-format|migration-plan/,
+        ),
+      }),
+    );
+  });
+
+  it("detects broken language files during a project check", async () => {
+    const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      version: "1.21",
+      files: [
+        { path: "pack.mcmeta", content: { pack: { pack_format: 34, description: "fixture" } } },
+        { path: "assets/demo/lang/ja_jp.json", content: "{" },
+      ],
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      valid: false,
+      diagnostics: [{ code: "invalid-json", path: "assets/demo/lang/ja_jp.json" }],
+    });
+  });
+
+  it("allows metadata-free embedded assets only when selected", async () => {
+    const result = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      version: "1.21",
+      embeddedAssets: true,
+      files: [{ path: "assets/demo/lang/en_us.json", content: { title: "Example" } }],
+    });
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      valid: true,
+      validationComplete: true,
+      validationIncompleteReasons: [],
+    });
+    const typo = await callMinecraftSkillsTool("validate_resourcepack_project", {
+      files: [],
+      embeddedAssets: "false",
+    });
+    expect(typo.isError).toBe(true);
   });
 
   it("calls validate_resourcepack_project", async () => {
@@ -3627,6 +3664,23 @@ describe("MCP tools", () => {
     expect(unboundedPngContent.content[0]?.text).toContain("must use bounded contentBase64");
   });
 
+  it("rejects unstructured fields on migration and compatibility tools before performing a lookup", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const [name, input] of [
+      [
+        "get_pack_migration_plan",
+        { domain: "datapack", from: "1.20.6", to: "1.21", task: "migrate" },
+      ],
+      ["resolve_modrinth_compatibility", { projects: ["sodium", "iris"], query: "check these" }],
+    ] as const) {
+      const result = await callMinecraftSkillsTool(name, input);
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("unknown argument");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("calls get_pack_migration_plan", async () => {
     const result = await callMinecraftSkillsTool("get_pack_migration_plan", {
       domain: "resourcepack",
@@ -3637,7 +3691,10 @@ describe("MCP tools", () => {
     });
     expect(result.content[0]?.text).toContain('"domain": "resourcepack"');
     expect(result.content[0]?.text).toContain('"schemaBackedFiles": 0');
-    expect(result.content[0]?.text).toContain('"resourcepack file-schema"');
+    expect(JSON.parse(result.content[0]?.text ?? "{}")).toMatchObject({
+      schemaVersion: 2,
+      pathChanges: { from: "1.20.6", to: "1.21", domain: "resourcepack" },
+    });
   });
 
   it("calls search_vanilla_paths", async () => {
@@ -3747,7 +3804,7 @@ describe("MCP tools", () => {
   it("calls discovery-oriented search tools", async () => {
     const search = await callMinecraftSkillsTool("search_all", {
       version: "26.2",
-      query: "bundle item model",
+      query: "bundle",
       domain: "resourcepack",
       limit: 80,
     });
@@ -3770,88 +3827,14 @@ describe("MCP tools", () => {
     });
     expect(resourcepack.content[0]?.text).toContain("assets/minecraft/items/diamond_sword.json");
 
-    const explanation = await callMinecraftSkillsTool("explain_pack_path", {
+    const schema = await callMinecraftSkillsTool("get_pack_file_schema", {
       version: "26.2",
       domain: "resourcepack",
       path: "assets/example/items/widget.json",
     });
-    expect(explanation.content[0]?.text).toContain('"kind": "item-definition"');
-
-    const suggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "26.2",
-      domain: "resourcepack",
-      task: "migrate resource pack item model",
+    expect(JSON.parse(schema.content[0]?.text ?? "{}")).toMatchObject({
+      file: { domain: "resourcepack", kind: "item-definition" },
     });
-    expect(suggestions.content[0]?.text).toContain("resourcepack assets find");
-
-    const itemDelivery = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "handle full inventory reward leftovers",
-    });
-    expect(itemDelivery.content[0]?.text).toContain("plugin paper search");
-    expect(itemDelivery.content[0]?.text).toContain('"id": "paper-item-delivery-review"');
-    expect(itemDelivery.content[0]?.text).not.toContain("resourcepack assets find");
-
-    const itemModel = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "give an item model a custom texture",
-    });
-    const itemModelOutput = JSON.parse(itemModel.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      itemModelOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(false);
-
-    const experienceReward = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "reward a player with experience points",
-    });
-    const experienceRewardOutput = JSON.parse(experienceReward.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      experienceRewardOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(false);
-
-    const inventorySuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      domain: "paper-plugin",
-      task: "inventory GUI shift-click drag",
-    });
-    const inventoryOutput = JSON.parse(inventorySuggestions.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-      scenarios: { results: Array<{ scenario: { id: string } }> };
-    };
-    expect(
-      inventoryOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(true);
-    expect(
-      inventoryOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("minecraft pack-format"),
-      ),
-    ).toBe(false);
-    expect(inventoryOutput.scenarios.results[0]?.scenario.id).toBe(
-      "paper-inventory-gui-interaction-review",
-    );
-
-    const resourcepackSuggestions = await callMinecraftSkillsTool("suggest_minecraft_lookups", {
-      version: "1.21.11",
-      task: "design a resource pack inventory GUI texture",
-    });
-    const resourcepackOutput = JSON.parse(resourcepackSuggestions.content[0]?.text ?? "{}") as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("resourcepack assets"),
-      ),
-    ).toBe(true);
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("plugin paper search"),
-      ),
-    ).toBe(false);
   });
 
   it("calls external resourcepack asset cache tools", async () => {
@@ -5006,7 +4989,6 @@ describe("MCP tools", () => {
     expect(plan.content[0]?.text).toContain('"domain": "resourcepack"');
     expect(plan.content[0]?.text).toContain('"id": "fabric-client-gametest-visual-evidence-gap"');
     expect(plan.content[0]?.text).toContain('"id": "java-version-metadata"');
-    expect(plan.content[0]?.text).toContain('"id": "verified-authoring-answer"');
 
     const guardrail = await callMinecraftSkillsTool("get_authoring_guardrail", {
       id: "fabric-client-gametest-visual-evidence-integrity",
@@ -5019,11 +5001,6 @@ describe("MCP tools", () => {
     });
     expect(diagnostic.content[0]?.text).toContain("fixed project-specific crop dimensions");
     expect(diagnostic.content[0]?.text).toContain("Paper GameTest");
-
-    const intent = await callMinecraftSkillsTool("get_intent_lookup", {
-      id: "verify-fabric-client-visual-evidence",
-    });
-    expect(intent.content[0]?.text).toContain("final-report contract");
 
     const policy = await callMinecraftSkillsTool("get_claim_policy", {
       id: "fabric-client-visual-evidence-claim",

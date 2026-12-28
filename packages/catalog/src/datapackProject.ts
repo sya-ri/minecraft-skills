@@ -12,6 +12,7 @@ export type DatapackProjectDiagnostic = {
   path: string;
   reference: string | null;
   source?: string;
+  line?: number;
   message: string;
 };
 
@@ -35,6 +36,8 @@ export type DatapackProjectValidationIncompleteReason =
   | "file-schema-unavailable"
   | "limit-exceeded"
   | "registry-index-unavailable"
+  | "no-recognized-pack-content"
+  | "unknown-command-root"
   | "unsupported-reference-kind";
 
 export const defaultDatapackProjectValidationLimits: Readonly<DatapackProjectValidationLimits> =
@@ -49,8 +52,15 @@ export const defaultDatapackProjectValidationLimits: Readonly<DatapackProjectVal
     maxDiagnosticTextLength: 2_048,
   });
 
+export type DatapackRecipeExpectation = {
+  recipe: string;
+  item: string;
+  count: number;
+};
+
 export type DatapackProjectValidationOptions = {
   files: DatapackProjectFile[];
+  expectedRecipeResults?: DatapackRecipeExpectation[];
   edition?: string;
   version?: string;
   limit?: number;
@@ -110,8 +120,11 @@ export type DatapackProjectContentValidation = {
 
 type ResolvedValidationOptions = {
   files: DatapackProjectFile[];
+  expectedRecipeResults?: DatapackRecipeExpectation[];
+  usesItemStackRecipeResults: boolean;
   version: string;
   directoryLayout: DatapackDirectoryLayout;
+  supportsFunctionContinuations: boolean;
   assumeLocalNamespacesComplete: boolean;
   commandRoots: ReadonlySet<string>;
   vanillaPaths: readonly string[];
@@ -141,7 +154,7 @@ type ParsedElement = DatapackElement & {
   json: JsonObject;
 };
 
-function datapackElementGraphKey(element: DatapackElement): string {
+function datapackElementGraphKey(element: Pick<DatapackElement, "kind" | "id">): string {
   return `${element.kind}\0${element.id}`;
 }
 
@@ -416,10 +429,9 @@ function parseExecuteCommand(
 }
 
 function literalFunctionCommandReferences(
-  command: string,
+  tokens: readonly string[],
   commandRoots: ReadonlySet<string>,
 ): string[] {
-  const tokens = tokenizeCommand(command);
   const references: string[] = [];
   let start = 0;
   while (start < tokens.length) {
@@ -519,6 +531,11 @@ export function resolveDatapackProjectValidationLimits(
   };
 }
 
+// Keep the existing display string alongside the physical line for editor and CI annotations.
+function diagnosticLocation(value: string | number) {
+  return typeof value === "number" ? { source: `line ${value}`, line: value } : { source: value };
+}
+
 type DiagnosticCollector = {
   add: (diagnostic: DatapackProjectDiagnostic) => void;
   finish: () => {
@@ -542,6 +559,7 @@ function createDiagnosticCollector(options: {
     left.severity.localeCompare(right.severity) ||
     left.path.localeCompare(right.path) ||
     left.code.localeCompare(right.code) ||
+    (left.line ?? 0) - (right.line ?? 0) ||
     (left.source ?? "").localeCompare(right.source ?? "") ||
     (left.reference ?? "").localeCompare(right.reference ?? "");
   return {
@@ -562,7 +580,7 @@ function createDiagnosticCollector(options: {
         bounded.severity,
         bounded.code,
         bounded.path,
-        bounded.source ?? "",
+        bounded.line ?? bounded.source ?? "",
         bounded.reference ?? "",
       ].join("\0");
       if (keys.has(key)) {
@@ -780,6 +798,90 @@ function parseResourceLocation(
   return { namespace: matched[1], path: matched[2], id: `${matched[1]}:${matched[2]}` };
 }
 
+function recipeResourceId(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string" || value.length > maxLength) {
+    return null;
+  }
+  const location = parseResourceLocation(value);
+  if (!location || location.namespace === "." || location.namespace === "..") {
+    return null;
+  }
+  return location.id;
+}
+
+function validRecipeCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function validateRecipeExpectations(
+  values: unknown,
+  limits: DatapackProjectValidationLimits,
+): DatapackRecipeExpectation[] {
+  if (values === undefined) {
+    return [];
+  }
+  if (!Array.isArray(values) || values.length > limits.maxFiles) {
+    throw new Error(
+      `expectedRecipeResults must be an array of at most ${limits.maxFiles} entries.`,
+    );
+  }
+  const seen = new Set<string>();
+  const expectations: DatapackRecipeExpectation[] = [];
+  for (const [index, entry] of values.entries()) {
+    if (!isJsonObject(entry) || Object.keys(entry).length !== 3) {
+      throw new Error(`expectedRecipeResults[${index}] must contain only recipe, item and count.`);
+    }
+    const recipe = recipeResourceId(entry.recipe, limits.maxPathLength);
+    const item = recipeResourceId(entry.item, limits.maxPathLength);
+    const count = entry.count;
+    if (!recipe || !item || !validRecipeCount(count)) {
+      throw new Error(
+        `expectedRecipeResults[${index}] requires valid recipe and item IDs and a positive integer count.`,
+      );
+    }
+    if (seen.has(recipe)) {
+      throw new Error(`expectedRecipeResults[${index}] repeats a recipe ID.`);
+    }
+    seen.add(recipe);
+    expectations.push({ recipe, item, count });
+  }
+  return expectations;
+}
+
+function fixedRecipeResult(json: JsonObject, options: ResolvedValidationOptions) {
+  const maxLength = options.limits.maxPathLength;
+  const type = recipeResourceId(json.type, maxLength);
+  const result = json.result;
+  // Only serializers with a fixed item and count can be checked without crafting inputs.
+  switch (type) {
+    case "minecraft:crafting_shaped":
+    case "minecraft:crafting_shapeless":
+      break;
+    case "minecraft:stonecutting":
+    case "minecraft:smelting":
+    case "minecraft:blasting":
+    case "minecraft:smoking":
+    case "minecraft:campfire_cooking":
+      if (!options.usesItemStackRecipeResults) {
+        const item = recipeResourceId(result, maxLength);
+        const count = type === "minecraft:stonecutting" ? json.count : 1;
+        return item && validRecipeCount(count) ? { item, count } : null;
+      }
+      break;
+    default:
+      return null;
+  }
+  if (!isJsonObject(result)) {
+    return null;
+  }
+  const item = recipeResourceId(
+    options.usesItemStackRecipeResults ? result.id : result.item,
+    maxLength,
+  );
+  const count = result.count === undefined ? 1 : result.count;
+  return item && validRecipeCount(count) ? { item, count } : null;
+}
+
 function referenceCandidatePaths(
   kind: FileReferenceKind,
   id: string,
@@ -974,9 +1076,9 @@ function parseProjectJson(
   if (typeof file.content === "string") {
     try {
       parsed = JSON.parse(file.content) as unknown;
-    } catch (error) {
+    } catch {
       return {
-        error: `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        error: "Invalid JSON syntax.",
         nodes: 0,
         textCharacters: 0,
       };
@@ -1068,6 +1170,7 @@ export function validateDatapackReferenceGraph(
   options: ResolvedValidationOptions,
 ): DatapackProjectValidationResult {
   const limits = options.limits;
+  const expectedRecipeResults = validateRecipeExpectations(options.expectedRecipeResults, limits);
   const diagnostics = createDiagnosticCollector({
     limit: options.limit,
     maxTextLength: limits.maxDiagnosticTextLength,
@@ -1267,7 +1370,7 @@ export function validateDatapackReferenceGraph(
     if (!element) {
       continue;
     }
-    const key = `${element.kind}\0${element.id}`;
+    const key = datapackElementGraphKey(element);
     if (elements.has(key)) {
       diagnostics.add({
         severity: "error",
@@ -1380,7 +1483,8 @@ export function validateDatapackReferenceGraph(
   const packMetadata = parsedJsonByPath.get("pack.mcmeta");
   const overlays =
     packMetadata && isJsonObject(packMetadata.overlays) ? packMetadata.overlays : null;
-  if (overlays && Array.isArray(overlays.entries) && overlays.entries.length > 0) {
+  const hasOverlays = Array.isArray(overlays?.entries) && overlays.entries.length > 0;
+  if (hasOverlays) {
     unsupportedReferenceKinds.add("pack-overlays");
     incompleteReasons.add("unsupported-reference-kind");
     diagnostics.add({
@@ -1417,6 +1521,39 @@ export function validateDatapackReferenceGraph(
 
   if (unsupportedReferenceKinds.size > 0) {
     incompleteReasons.add("unsupported-reference-kind");
+  }
+
+  for (const { recipe, item, count } of expectedRecipeResults) {
+    if (hasOverlays) {
+      diagnostics.add({
+        severity: "error",
+        code: "recipe-result-unverified",
+        path: "pack.mcmeta",
+        reference: recipe,
+        source: "$.overlays.entries",
+        message: `Cannot verify ${item} x${count} because a pack overlay may replace the recipe.`,
+      });
+      continue;
+    }
+    const element = parsedElements.get(datapackElementGraphKey({ kind: "recipe", id: recipe }));
+    const actual = element && fixedRecipeResult(element.json, options);
+    if (actual?.item === item && actual.count === count) {
+      continue;
+    }
+    if (element) {
+      invalidContentPaths.add(element.file.path);
+    }
+    const directory = options.directoryLayout === "singular" ? "recipe" : "recipes";
+    diagnostics.add({
+      severity: "error",
+      code: actual ? "recipe-result-mismatch" : "recipe-result-unverified",
+      path: element?.file.path ?? `data/${recipe.replace(":", `/${directory}/`)}.json`,
+      reference: recipe,
+      source: "$.result",
+      message: actual
+        ? `Expected ${item} x${count}, got ${actual.item} x${actual.count}.`
+        : `Expected ${item} x${count}, but no supported fixed recipe result was available in the submitted files.`,
+    });
   }
 
   const registryEntries = new Set(
@@ -1463,7 +1600,7 @@ export function validateDatapackReferenceGraph(
 
   const resolveFileReference = (reference: {
     source: DatapackElement;
-    sourceLocation: string;
+    sourceLocation: string | number;
     value: string;
     kind: FileReferenceKind;
     required: boolean;
@@ -1481,7 +1618,7 @@ export function validateDatapackReferenceGraph(
         code: "invalid-resource-location",
         path: reference.source.file.path,
         reference: reference.value,
-        source: reference.sourceLocation,
+        ...diagnosticLocation(reference.sourceLocation),
         message: "Datapack references must be valid lowercase resource locations.",
       });
       return;
@@ -1525,7 +1662,7 @@ export function validateDatapackReferenceGraph(
         code: "external-reference-unverified",
         path: reference.source.file.path,
         reference: parsed.id,
-        source: reference.sourceLocation,
+        ...diagnosticLocation(reference.sourceLocation),
         message:
           "Reference may be supplied by another pack or mod and cannot be verified from the submitted project alone.",
       });
@@ -1537,7 +1674,7 @@ export function validateDatapackReferenceGraph(
       code: "missing-datapack-reference",
       path: reference.source.file.path,
       reference: parsed.id,
-      source: reference.sourceLocation,
+      ...diagnosticLocation(reference.sourceLocation),
       message: `Required ${reference.kind} reference does not exist in the submitted project or bundled vanilla paths for Java ${options.version}.`,
     });
   };
@@ -1795,6 +1932,7 @@ export function validateDatapackReferenceGraph(
     }
     inspectedFunctionFiles += 1;
     const lines = element.file.content.split(/\r\n?|\n/);
+    const continued: string[] = [];
     for (let index = 0; index < lines.length; index += 1) {
       functionLines += 1;
       if (functionLines > limits.maxFunctionLines) {
@@ -1805,12 +1943,25 @@ export function validateDatapackReferenceGraph(
           code: "function-line-limit-exceeded",
           path: element.file.path,
           reference: element.id,
-          source: `line ${index + 1}`,
+          ...diagnosticLocation(index + 1),
           message: `Function inspection exceeds the applied ${limits.maxFunctionLines}-line aggregate limit.`,
         });
         break;
       }
-      const line = lines[index]?.trim() ?? "";
+      const part = lines[index]?.trim() ?? "";
+      if (!continued.length && part.startsWith("#")) continue;
+      // Charge each physical line against the limit and join each command only once.
+      if (
+        options.supportsFunctionContinuations &&
+        part.endsWith("\\") &&
+        index + 1 < lines.length
+      ) {
+        continued.push(part.slice(0, -1));
+        continue;
+      }
+      const lineNumber = index + 1 - continued.length;
+      const line = continued.length ? continued.join("") + part : part;
+      continued.length = 0;
       if (!line || line.startsWith("#")) {
         continue;
       }
@@ -1824,15 +1975,33 @@ export function validateDatapackReferenceGraph(
           code: "dynamic-function-reference-unverified",
           path: element.file.path,
           reference: null,
-          source: `line ${index + 1}`,
+          ...diagnosticLocation(lineNumber),
           message: "Macro-expanded function references cannot be resolved statically.",
         });
       }
-      const references = literalFunctionCommandReferences(command, options.commandRoots);
+      const tokens = tokenizeCommand(command);
+      const root = canonicalCommandRoot(tokens[0]);
+      if (
+        root !== null &&
+        !options.commandRoots.has(root) &&
+        !(macroLine && hasDynamicCommandMacro(root))
+      ) {
+        incompleteReasons.add("unknown-command-root");
+        diagnostics.add({
+          severity: "warning",
+          code: "command-root-unverified",
+          path: element.file.path,
+          reference: tokens[0] && /^[\w.:-]+$/.test(tokens[0]) ? tokens[0] : null,
+          ...diagnosticLocation(lineNumber),
+          message: `Command name absent from the vanilla Java ${options.version} report. Check the spelling or required extensions.`,
+        });
+        continue;
+      }
+      const references = literalFunctionCommandReferences(tokens, options.commandRoots);
       for (const reference of references) {
         resolveFileReference({
           source: element,
-          sourceLocation: `line ${index + 1}`,
+          sourceLocation: lineNumber,
           value: reference.startsWith("#") ? reference.slice(1) : reference,
           kind: reference.startsWith("#") ? "tag/function" : "function",
           required: true,
@@ -1882,6 +2051,22 @@ export function validateDatapackReferenceGraph(
     },
   });
 
+  if (
+    elements.size === 0 &&
+    incompleteReasons.size === 0 &&
+    projectFiles.some((file) => file.normalizedPath.startsWith("data/")) &&
+    diagnostics.finish().errorCount === 0
+  ) {
+    incompleteReasons.add("no-recognized-pack-content");
+    diagnostics.add({
+      severity: "warning",
+      code: "no-recognized-pack-content",
+      path: "data/",
+      reference: null,
+      message:
+        "No supported data pack resources were inspected. Check directory names and file extensions.",
+    });
+  }
   const finished = diagnostics.finish();
   const omittedDiagnosticCount = Math.max(
     0,
@@ -1934,7 +2119,7 @@ export function validateDatapackReferenceGraph(
         ? "Tag entries with required=false are allowed to be absent; unresolved references in submitted namespaces are errors because assumeLocalNamespacesComplete was enabled."
         : "Tag entries with required=false are allowed to be absent; unresolved references remain warnings because other packs or mods can merge the same namespace.",
       "JSON files without version-compatible schema or supported graph-parser coverage remain valid-but-unverified completeness gaps.",
-      "Function inspection resolves literal function targets in recognized command positions; macro-expanded targets are reported as unverified.",
+      "Function inspection checks top-level command names and resolves literal function targets in recognized positions. Custom commands and macro-expanded targets remain unverified.",
       "Pack overlay format ranges and overlay-root reference graphs are reported as unsupported rather than treated as part of the root datapack.",
       "Only function calls, tag entries, and advancement parents have dedicated graph parsers; every other recognized datapack resource kind is surfaced through unsupportedReferenceKinds until its semantic references are covered.",
       "NBT structure payload semantics and general command behavior are outside this validation surface.",

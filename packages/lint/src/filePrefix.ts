@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 
 type PrefixReader = (
   file: number,
@@ -14,7 +14,10 @@ export function readFilePrefix(
   reader: PrefixReader = readSync,
   isRegularFile: (file: number) => boolean = (file) => fstatSync(file).isFile(),
 ): Buffer {
-  const file = openSync(filePath, "r");
+  const file = openSync(
+    filePath,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+  );
   try {
     if (!isRegularFile(file)) {
       throw new Error("resourcepack validate-project requires regular local OGG files");
@@ -51,7 +54,10 @@ export function readBoundedPngFile(
     throw new Error(`${command} requires regular local PNG files`);
   }
 
-  const file = openSync(filePath, "r");
+  const file = openSync(
+    filePath,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+  );
   try {
     const before = fstatSync(file);
     const openedPathStatus = lstatSync(filePath);
@@ -96,40 +102,6 @@ export function readBoundedPngFile(
       throw new Error(`${command} PNG file changed while it was being read`);
     }
     return contents;
-  } finally {
-    closeSync(file);
-  }
-}
-
-export function readBoundedUtf8File(
-  filePath: string,
-  maxBytes: number,
-): { content: string; bytes: number } {
-  const file = openSync(filePath, "r");
-  try {
-    const before = fstatSync(file);
-    if (!before.isFile()) {
-      throw new Error("resourcepack validate-project requires regular local JSON files");
-    }
-    if (before.size > maxBytes) {
-      throw new Error(
-        `resourcepack validate-project refuses JSON content larger than the remaining ${maxBytes}-byte project budget`,
-      );
-    }
-    const contents = Buffer.allocUnsafe(before.size);
-    let offset = 0;
-    while (offset < contents.byteLength) {
-      const bytesRead = readSync(file, contents, offset, contents.byteLength - offset, offset);
-      if (bytesRead === 0) {
-        break;
-      }
-      offset += bytesRead;
-    }
-    const after = fstatSync(file);
-    if (offset !== before.size || after.size !== before.size) {
-      throw new Error("resourcepack validate-project JSON file changed while it was being read");
-    }
-    return { content: contents.toString("utf8"), bytes: contents.byteLength };
   } finally {
     closeSync(file);
   }

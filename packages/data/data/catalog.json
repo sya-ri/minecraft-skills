@@ -77,9 +77,7 @@
       {
         "id": "human-reviewed-guidance",
         "title": "Human-reviewed guidance",
-        "useFor": [
-          "workflow ordering, output guardrails, response patterns, and source-use policy"
-        ],
+        "useFor": ["workflow ordering, output guardrails, and source-use policy"],
         "examples": [
           "reviewed minecraft-skills recipes",
           "claim policies",

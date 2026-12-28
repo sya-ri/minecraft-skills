@@ -146,22 +146,10 @@ describe("MCP resources", () => {
       "minecraft-skills://data/output-requirements/paper-plugin-output-safety.json",
     );
     expect(resources.map((resource) => resource.uri)).toContain(
-      "minecraft-skills://data/response-patterns.json",
-    );
-    expect(resources.map((resource) => resource.uri)).toContain(
-      "minecraft-skills://data/response-patterns/paper-api-answer.json",
-    );
-    expect(resources.map((resource) => resource.uri)).toContain(
       "minecraft-skills://data/fact-surfaces.json",
     );
     expect(resources.map((resource) => resource.uri)).toContain(
       "minecraft-skills://data/fact-surfaces/datapack-schema-surface.json",
-    );
-    expect(resources.map((resource) => resource.uri)).toContain(
-      "minecraft-skills://data/intent-lookups.json",
-    );
-    expect(resources.map((resource) => resource.uri)).toContain(
-      "minecraft-skills://data/intent-lookups/verify-paper-type-or-member.json",
     );
     expect(resources.map((resource) => resource.uri)).toContain(
       "minecraft-skills://data/data-manifest.json",
@@ -172,6 +160,16 @@ describe("MCP resources", () => {
     expect(resources.map((resource) => resource.uri)).toContain(
       "minecraft-skills://data/java/paper-api-surfaces/1.21.11.json",
     );
+  });
+
+  it("advertises only downloadable surfaces that have a resource reader", () => {
+    const uris = new Set(listMinecraftSkillsResources().map((resource) => resource.uri));
+    for (const entry of getDataManifest().downloadable) {
+      const supported =
+        entry.kind === "datapack-schema-surface" || entry.kind === "paper-api-surface";
+      const uri = `minecraft-skills://data/${entry.path}`;
+      expect(uris.has(uri), uri).toBe(supported && !!entry.version);
+    }
   });
 
   it("exposes and reads Paper custom recipe guidance resources", () => {
@@ -380,16 +378,6 @@ describe("MCP resources", () => {
     );
     expect(outputRequirement.contents[0]?.text).toContain("Javadocs type/member evidence");
 
-    const responsePatterns = readMinecraftSkillsResource(
-      "minecraft-skills://data/response-patterns.json",
-    );
-    expect(responsePatterns.contents[0]?.text).toContain('"id": "paper-api-answer"');
-
-    const responsePattern = readMinecraftSkillsResource(
-      "minecraft-skills://data/response-patterns/paper-api-answer.json",
-    );
-    expect(responsePattern.contents[0]?.text).toContain("name presence, not behavior");
-
     const factSurfaces = readMinecraftSkillsResource("minecraft-skills://data/fact-surfaces.json");
     expect(factSurfaces.contents[0]?.text).toContain('"id": "paper-api-surface"');
 
@@ -397,16 +385,6 @@ describe("MCP resources", () => {
       "minecraft-skills://data/fact-surfaces/datapack-schema-surface.json",
     );
     expect(factSurface.contents[0]?.text).toContain("not a normative schema");
-
-    const intentLookups = readMinecraftSkillsResource(
-      "minecraft-skills://data/intent-lookups.json",
-    );
-    expect(intentLookups.contents[0]?.text).toContain('"id": "verify-command-syntax"');
-
-    const intentLookup = readMinecraftSkillsResource(
-      "minecraft-skills://data/intent-lookups/verify-paper-type-or-member.json",
-    );
-    expect(intentLookup.contents[0]?.text).toContain('"search_paper_members"');
 
     const manifest = readMinecraftSkillsResource("minecraft-skills://data/data-manifest.json");
     const manifestOutput = JSON.parse(manifest.contents[0]?.text ?? "{}") as {
@@ -941,7 +919,6 @@ describe("MCP resources", () => {
         "minecraft-skills://data/authoring-scenarios/fabric-client-gametest-visual-evidence-review.json",
         "minecraft-skills://data/authoring-guardrails/fabric-client-gametest-visual-evidence-integrity.json",
         "minecraft-skills://data/authoring-diagnostics/fabric-client-gametest-visual-evidence-gap.json",
-        "minecraft-skills://data/intent-lookups/verify-fabric-client-visual-evidence.json",
         "minecraft-skills://data/claim-policies/fabric-client-visual-evidence-claim.json",
         "minecraft-skills://data/output-requirements/fabric-client-visual-evidence-report.json",
       ]),
@@ -967,11 +944,6 @@ describe("MCP resources", () => {
       "minecraft-skills://data/authoring-diagnostics/fabric-client-gametest-visual-evidence-gap.json",
     );
     expect(diagnostic.contents[0]?.text).toContain("Paper GameTest");
-
-    const intent = readMinecraftSkillsResource(
-      "minecraft-skills://data/intent-lookups/verify-fabric-client-visual-evidence.json",
-    );
-    expect(intent.contents[0]?.text).toContain("final-report contract");
 
     const policy = readMinecraftSkillsResource(
       "minecraft-skills://data/claim-policies/fabric-client-visual-evidence-claim.json",

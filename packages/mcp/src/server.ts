@@ -15,7 +15,7 @@ import {
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import type { JsonSchemaType } from "@modelcontextprotocol/sdk/validation/types.js";
 import { createEvaluationIntegration, minecraftSkillsMcpVersion } from "./evaluation.js";
-import { getMinecraftSkillsPrompt, prompts } from "./prompts.js";
+import { getMinecraftSkillsPrompt, operationGuidance, prompts } from "./prompts.js";
 import { listMinecraftSkillsResources, readMinecraftSkillsResource } from "./resources.js";
 import { callMinecraftSkillsTool, listMinecraftSkillsTools } from "./tools.js";
 
@@ -67,8 +67,7 @@ export function createServer(): Server {
   const tools = [...listMinecraftSkillsTools(), ...evaluation.tools];
   const validateInput = createToolInputValidator(tools);
   const managementToolNames = new Set(evaluation.tools.map((tool) => tool.name));
-  const baseInstructions =
-    "Use minecraft-skills tools and resources for version-aware Minecraft datapack, resourcepack, and Paper plugin facts. Treat unknown or not-extracted fields as gaps, not facts.";
+  const baseInstructions = `Use minecraft-skills tools and resources for version-aware Minecraft datapack, resourcepack, and Paper plugin facts. Treat unknown or unextracted fields as gaps. ${operationGuidance}`;
   const server = new Server(
     {
       name: "minecraft-skills",

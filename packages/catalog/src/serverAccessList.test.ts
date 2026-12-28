@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { searchAll, suggestMinecraftLookups } from "./index.js";
 import {
   defaultServerAccessListValidationLimits,
   inferServerAccessListKind,
@@ -230,7 +229,7 @@ describe("server access-list validation", () => {
   it("bounds bytes, characters, entries, fields, strings, nodes, depth, and diagnostics", () => {
     const byteLimited = validateServerAccessList({
       kind: "whitelist",
-      content: '["雪"]',
+      content: '["❄"]',
       limits: { maxInputBytes: 4 },
     });
     expect(byteLimited.exceededLimits).toContain("maxInputBytes");
@@ -363,32 +362,6 @@ describe("server access-list validation", () => {
         evaluatedAt: "2026-08-25T21:34:56+09:00",
       }),
     ).toThrow("canonical UTC timestamp");
-  });
-
-  it("routes English access-list validation requests without broad ban-command matches", () => {
-    const suggestions = suggestMinecraftLookups({
-      version: "26.2",
-      task: "check my banned-players.json file",
-    });
-    expect(suggestions.suggestedTools.map((entry) => entry.tool)).toContain(
-      "minecraft validate-access-list <file> [--kind whitelist|ops|banned-players|banned-ips]",
-    );
-
-    const search = searchAll({ version: "26.2", query: "validate server operator list" });
-    expect(search.results).toContainEqual(
-      expect.objectContaining({
-        surface: "server-access-list-tools",
-        kind: "offline-validator",
-      }),
-    );
-
-    const unrelated = suggestMinecraftLookups({
-      version: "26.2",
-      task: "create a Paper ban command",
-    });
-    expect(
-      unrelated.suggestedTools.some((entry) => entry.tool.includes("validate-access-list")),
-    ).toBe(false);
   });
 
   it("publishes conservative fixed default limits", () => {

@@ -4,6 +4,47 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Added
+
+- Offline `@minecraft-skills/lint` package and `minecraft-skills-lint` executable with text, JSON
+  and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
+- Project checks now cover command names, recognized asset JSON, embedded dependencies
+  and paired texture metadata.
+- Datapack project checks can compare requested recipe outputs with declared items and counts.
+  Use `--expect-recipe` in either CLI or `expectedRecipeResults` in the API and MCP.
+- Local resource pack checks accept separate limits for total text, content nodes and model
+  graph operations. The defaults stay the same.
+
+### Changed
+
+- **Breaking change** — Removed task-based tool suggestions from the catalog, CLI and MCP.
+  [Call the operation directly](docs/USAGE.md#choose-an-operation) for validation, migration
+  or compatibility. Search matches indexed fields without guessing intent.
+- **Breaking change** — Removed intent lookup tables and response templates. Pick a scenario
+  directly and use its evidence requirements to decide what to report.
+  Use `validate_pack_files` for individual data pack JSON files, `get_pack_file_schema` for
+  path details, `search_catalog` with `kind: "community-dataset"` for dataset search and
+  `get_evidence_bundle` for domain-specific sources.
+- **Breaking change** — Specify the pack domain for format lookups and ambiguous
+  `pack.mcmeta` paths. Grouped CLI commands reject entries from a different domain.
+- Authoring contexts, preflights, plans and pack migration plans use `schemaVersion: 2`.
+  Contexts return summaries. Fetch full entries by ID or use a scenario plan for details.
+- The catalog, CLI and MCP share search filters and limits. Search commands reject unknown
+  and repeated options. A domain flag cannot override the CLI command group.
+- The skill linter checks local Markdown paths next to Unicode punctuation and matches whole
+  CLI command names. It recognizes registered MCP tools while allowing CLI arguments and paths.
+- Chat and general log messages no longer count as evidence of installed mods or loader versions.
+  Fabric startup lines with parenthesized logger names retain their version evidence.
+- Scenario search favors whole terms while preserving substring matches and punctuated IDs.
+- Data pack diagnostics carry numeric line numbers for editors and GitHub Actions.
+  Pack syntax errors omit parser excerpts that could contain file contents.
+- The skill linter reads an explicit inline `latestJava=<version>` pin. It no longer
+  treats the English phrase "Latest Java release" as a version declaration.
+- Shortened the three skill workflows and MCP prompts. Skill validation now checks examples
+  against the CLI command registry and verifies the packaged references.
+- Pack `validate-files` commands return exit status 1 for invalid files. Missing optional schema
+  data leaves the supported offline checks available.
+
 ## 0.1.14 - 2026-12-12
 
 ### Added

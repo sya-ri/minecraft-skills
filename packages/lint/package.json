@@ -1,0 +1,65 @@
+{
+  "name": "@minecraft-skills/lint",
+  "version": "0.1.14",
+  "type": "module",
+  "description": "Offline static checks for Minecraft Java packs, plugins, mods, server settings and Minecraft Skills.",
+  "license": "MIT",
+  "keywords": [
+    "minecraft",
+    "lint",
+    "datapack",
+    "resourcepack",
+    "paper",
+    "fabric"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sya-ri/minecraft-skills.git",
+    "directory": "packages/lint"
+  },
+  "bugs": {
+    "url": "https://github.com/sya-ri/minecraft-skills/issues"
+  },
+  "homepage": "https://github.com/sya-ri/minecraft-skills#readme",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./files": {
+      "types": "./dist/files.d.mts",
+      "default": "./dist/files.mjs"
+    }
+  },
+  "types": "./dist/index.d.mts",
+  "bin": {
+    "minecraft-skills-lint": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown",
+    "typecheck": "tsgo -p tsconfig.json --noEmit",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@minecraft-skills/catalog": "workspace:0.1.14",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.0.0",
+    "@typescript/native-preview": "7.0.0-dev.20260621.1",
+    "tsdown": "0.22.3",
+    "typescript": "6.0.3",
+    "vitest": "4.1.9"
+  }
+}

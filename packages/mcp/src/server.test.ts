@@ -89,6 +89,15 @@ describe("MCP server input and evaluation surface", () => {
     }
   });
 
+  it("guides clients to direct operations even without a skill prompt", async () => {
+    const client = await connectClient();
+    const instructions = client.getInstructions();
+    expect(instructions).toContain("call the matching tool directly with the supplied data");
+    expect(instructions).toContain("get_pack_migration_plan");
+    expect(instructions).toContain("resolve_modrinth_compatibility");
+    expect(instructions).toContain("search_all");
+  });
+
   it("advertises management tools alongside normal tools and the actual package version", async () => {
     const client = await connectClient();
 
@@ -190,6 +199,11 @@ describe("MCP server input and evaluation surface", () => {
       ["search_fabric_api_types", { gameVersion: "invalid/path" }],
       ["search_paper_members", { kind: "invalid" }],
       ["latest_version", { edition: "invalid" }],
+      ["get_pack_format", { version: "1.21" }],
+      ["get_pack_format", { version: "1.21", domain: "paper-plugin" }],
+      ["validate_paper_plugin_jar", { archiveEntries: [] }],
+      ["get_pack_migration_plan", { domain: "datapack", task: "migrate from 1.21 to 26.2" }],
+      ["resolve_modrinth_compatibility", { query: "compare sodium and iris" }],
       ["validate_pack_files", { domain: "datapack" }],
       ["validate_pack_files", { domain: "datapack", files: "wrong-type" }],
       ["validate_pack_files", { domain: "datapack", files: [{ path: "pack.mcmeta" }] }],
@@ -242,6 +256,21 @@ describe("MCP server input and evaluation surface", () => {
       (await client.callTool({ name: "search_paper_members", arguments: filters })).isError,
     ).not.toBe(true);
     expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith("search_paper_members", filters);
+    for (const [name, request] of [
+      ["get_pack_format", { domain: "resourcepack", version: "1.21" }],
+      [
+        "validate_paper_plugin_jar",
+        { pluginYml: "name: Demo", archiveEntries: [], archiveEntriesComplete: false },
+      ],
+      ["get_pack_migration_plan", { domain: "datapack", from: "1.20.6", to: "1.21" }],
+      [
+        "resolve_modrinth_compatibility",
+        { projects: ["sodium", "iris"], gameVersion: "1.21.11", loader: "fabric" },
+      ],
+    ] as const) {
+      expect((await client.callTool({ name, arguments: request })).isError).not.toBe(true);
+      expect(tool.callMinecraftSkillsTool).toHaveBeenLastCalledWith(name, request);
+    }
   });
 
   it("records rejected normal calls as tool errors with their own receipt", async () => {

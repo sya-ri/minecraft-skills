@@ -200,6 +200,27 @@ describe("Minecraft log analysis", () => {
     ]);
   });
 
+  it("keeps four-part loader versions across separators while redacting nearby addresses", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:00:00] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5.1",
+        "Quilt Loader\t0.29.1.2",
+        "NeoForge version   :   21.1.2.3",
+        "Forge Mod Loader version 52.0.1.2",
+        "[12:00:01] [main/INFO] (CHAT) Fabric Loader 203.0.113.40",
+        "[12:00:02] [main/INFO]: NeoForge version   peer=203.0.113.41",
+      ].join("\n"),
+    });
+    expect(result.platforms.map(({ version }) => version)).toEqual([
+      "26.3",
+      "0.19.5.1",
+      "0.29.1.2",
+      "21.1.2.3",
+      "52.0.1.2",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("203.0.113.");
+  });
+
   it("extracts Paper-style events and explicit exception causes without assigning blame", () => {
     const result = analyzeMinecraftLog({
       text: [
@@ -403,6 +424,27 @@ describe("Minecraft log analysis", () => {
     expect(result.analysisComplete).toBe(true);
   });
 
+  it("separates parenthesized loggers from Fabric startup and failure messages", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:00:00] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5",
+        "[12:00:01] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11",
+        "[12:00:02] [main/ERROR] (FabricLoader/Mixin) Mixin apply for mod demo failed",
+      ].join("\n"),
+    });
+
+    expect(result.events[0]).toMatchObject({
+      logger: "FabricLoader/GameProvider",
+      message: "Loading Minecraft 26.3 with Fabric Loader 0.19.5",
+    });
+    expect(result.platforms).toEqual([
+      { platform: "minecraft", version: "26.3", line: 1 },
+      { platform: "fabric-loader", version: "0.19.5", line: 1 },
+      { platform: "minecraft", version: "1.21.11", line: 2 },
+    ]);
+    expect(result.components).toMatchObject([{ kind: "mod", id: "demo", firstLine: 3 }]);
+  });
+
   it("bounds game-version statements and does not infer versions from mentions", () => {
     const result = analyzeMinecraftLog({
       text: [
@@ -425,6 +467,31 @@ describe("Minecraft log analysis", () => {
     expect(result.crashReport).toBeNull();
   });
 
+  it("keeps chat as events without treating quoted diagnostics or prose as runtime evidence", () => {
+    const result = analyzeMinecraftLog({
+      text: [
+        "[12:01:01] [Server thread/INFO]: <Alex> Thanks for mod support",
+        "[12:01:02] [Server thread/INFO]: <Alex> Fabric Loader is helpful",
+        "[12:01:03] [Render thread/INFO]: [CHAT] <Alex> Mixin apply for mod fake failed",
+        "[12:01:04] [main/INFO] [CHAT]: Fabric Loader 203.0.113.42 fake.jar",
+        "[12:01:05] [Render thread/INFO] (Minecraft) [CHAT] <Alex> Mixin apply for mod fake failed in fake.jar",
+        "[12:01:06] [main/INFO] (CHAT) Fabric Loader 0.19.5 fake.jar",
+        "[12:01:07] [main/INFO]: (Example) Loading Minecraft 26.3 with Fabric Loader 0.19.5",
+        "Fabric Loader is helpful",
+        "A guide for mod support provided by 'Alex' mentions Fabric Loader 0.18.1",
+      ].join("\n"),
+    });
+
+    expect(result.events).toHaveLength(7);
+    expect(result.events[3]?.message).toBe("Fabric Loader [IP_REDACTED] fake.jar");
+    expect(result.events[4]?.logger).toBe("Minecraft");
+    expect(result.events[5]?.logger).toBe("CHAT");
+    expect(result.events[6]?.logger).toBeNull();
+    expect(result.platforms).toEqual([]);
+    expect(result.components).toEqual([]);
+    expect(result.artifacts).toEqual([]);
+  });
+
   it("extracts only explicitly named mod and plugin components", () => {
     const result = analyzeMinecraftLog({
       text: [
@@ -432,12 +499,13 @@ describe("Minecraft log analysis", () => {
         "at hiddenpackage.internal.Component.run(Component.java:1)",
         "Could not execute entrypoint stage 'client' due to errors, provided by 'emotecraft'!",
         "Mixin apply for mod examplemod failed",
-        "Error occurred while enabling ExamplePlugin v1.2.3",
+        "[12:01:05] [Server thread/ERROR]: Error occurred while enabling ExamplePlugin v1.2.3",
+        "Caused by: java.lang.RuntimeException: Could not execute entrypoint stage 'client' due to errors, provided by 'emotecraft'!",
       ].join("\n"),
     });
 
     expect(result.components).toEqual([
-      { id: "emotecraft", kind: "mod", firstLine: 3, occurrences: 1 },
+      { id: "emotecraft", kind: "mod", firstLine: 3, occurrences: 2 },
       { id: "examplemod", kind: "mod", firstLine: 4, occurrences: 1 },
       { id: "ExamplePlugin", kind: "plugin", firstLine: 5, occurrences: 1 },
     ]);
@@ -457,6 +525,9 @@ describe("Minecraft log analysis", () => {
       ].join("\n"),
     });
 
+    expect(result.components).toEqual([
+      { id: "example", kind: "mod", firstLine: 5, occurrences: 2 },
+    ]);
     expect(result.mixinFailureTotal).toBe(5);
     expect(result.retainedMixinFailureCount).toBe(5);
     expect(result.omittedMixinFailureCount).toBe(0);

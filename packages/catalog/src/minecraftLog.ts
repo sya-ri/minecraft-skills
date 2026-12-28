@@ -252,8 +252,10 @@ type MutableExceptionChain = {
 };
 
 const logLevels = "TRACE|DEBUG|INFO|WARN|ERROR|FATAL";
+// Fabric development logs put a parenthesized logger before the message.
+const threadedLogger = String.raw`\[[^\]]+\]|\([\w./$-]{1,128}\)`;
 const threadedLogPattern = new RegExp(
-  `^\\[([^\\]]+)\\]\\s+\\[([^/\\]]+)\\/(${logLevels})\\](?:\\s+\\[([^\\]]+)\\])?:? ?(.*)$`,
+  `^\\[([^\\]]+)\\]\\s+\\[([^/\\]]+)\\/(${logLevels})\\](?:\\s+(${threadedLogger}))?:? ?(.*)$`,
 );
 const simpleLogPattern = new RegExp(`^\\[([^\\]]+?)\\s+(${logLevels})\\]:? ?(.*)$`);
 const exceptionPattern =
@@ -513,8 +515,17 @@ function isIpv6Address(value: string): boolean {
 
 function isExplicitPlatformVersionContext(value: string, offset: number): boolean {
   const prefix = value.slice(Math.max(0, offset - 96), offset);
-  return /(?:Minecraft Version:|Loading Minecraft|Starting (?:integrated )?minecraft server version|This server is running Paper version|Booting up Velocity|(?:Fabric|Quilt) Loader(?: version)?\s*[: ]|NeoForge(?: version)?\s*[: ]|Forge Mod Loader(?: version)?\s*[: ])\s*$/i.test(
-    prefix,
+  const message = evidenceMessage(prefix, parseLogEvent(prefix)).trimStart();
+  if (
+    /^(?:Minecraft Version:|Loading Minecraft|Starting (?:integrated )?minecraft server version|(?:\[bootstrap\] )?This server is running Paper version|Booting up Velocity)\s*$/i.test(
+      message,
+    )
+  ) {
+    return true;
+  }
+  // Match the same colon or whitespace separators as collectPlatforms.
+  return /^(?:(?:Loading Minecraft\s+\S+\s+with )?(?:Fabric|Quilt) Loader|NeoForge|Forge Mod Loader)(?: version)?(?:\s*:\s*|\s+)$/i.test(
+    message,
   );
 }
 
@@ -659,7 +670,7 @@ function parseLogEvent(line: string): ParsedLogEvent | null {
         timestamp,
         thread,
         level,
-        logger: threaded[4] ?? null,
+        logger: threaded[4]?.slice(1, -1) ?? null,
         message,
       };
     }
@@ -674,6 +685,12 @@ function parseLogEvent(line: string): ParsedLogEvent | null {
   return timestamp && level && message !== undefined
     ? { timestamp, thread: null, level, logger: null, message }
     : null;
+}
+
+function evidenceMessage(line: string, event: ParsedLogEvent | null): string {
+  const message = event?.message ?? line;
+  // Keep player chat in events, but never treat quoted diagnostics as runtime evidence.
+  return event?.logger === "CHAT" || /^\s*(?:<|\[CHAT\])/.test(message) ? "" : message;
 }
 
 function parseExceptionHeader(value: string): ParsedExceptionHeader | null {
@@ -948,6 +965,7 @@ function addComponent(
 
 function collectComponents(
   line: string,
+  exception: ParsedExceptionHeader | null,
   lineNumber: number,
   components: Map<string, MinecraftLogComponent>,
   limits: MinecraftLogAnalysisLimits,
@@ -963,13 +981,16 @@ function collectComponents(
     seen.add(key);
     addComponent(components, { id, kind }, lineNumber, limits, exceeded, retain);
   };
+  const message = exception?.message ?? line;
   const modPatterns = [
-    /provided by ['"]([A-Za-z0-9_.-]{1,128})['"]/gi,
-    /Mixin apply for mod ([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])/gi,
-    /(?:from|for) mod ['"]?([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])['"]?/gi,
+    /^Could not execute entrypoint stage\b.*?\bprovided by ['"]([A-Za-z0-9_.-]{1,128})['"]/gi,
+    /^Mixin apply for mod ([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])/gi,
   ];
+  if (exception?.type.startsWith(mixinExceptionPrefix)) {
+    modPatterns.push(/\b(?:from|for) mod ['"]?([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])['"]?/gi);
+  }
   for (const pattern of modPatterns) {
-    for (const matched of line.matchAll(pattern)) {
+    for (const matched of message.matchAll(pattern)) {
       const id = matched[1];
       if (id) {
         addDetected(id, "mod");
@@ -977,11 +998,11 @@ function collectComponents(
     }
   }
   const pluginPatterns = [
-    /Error occurred while (?:enabling|disabling|loading) ([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])(?:\s+v[^\s]+)?/gi,
-    /Could not load ['"]plugins[\\/]([A-Za-z0-9_.-]{1,128}?)(?:\.jar)?['"]/gi,
+    /^Error occurred while (?:enabling|disabling|loading) ([A-Za-z0-9_.-]{1,128})(?![A-Za-z0-9_.-])(?:\s+v[^\s]+)?/gi,
+    /^Could not load ['"]plugins[\\/]([A-Za-z0-9_.-]{1,128}?)(?:\.jar)?['"]/gi,
   ];
   for (const pattern of pluginPatterns) {
-    for (const matched of line.matchAll(pattern)) {
+    for (const matched of message.matchAll(pattern)) {
       const id = matched[1];
       if (id) {
         addDetected(id, "plugin");
@@ -1005,34 +1026,36 @@ function collectPlatforms(
     { platform: "minecraft", pattern: /^Minecraft Version:\s*([^\s]{1,256})/i },
     {
       platform: "minecraft",
-      pattern: /Loading Minecraft\s+([^\s]{1,256})\s+with Fabric Loader\b/i,
+      pattern: /^Loading Minecraft\s+([^\s]{1,256})\s+with Fabric Loader\b/i,
     },
     {
       platform: "minecraft",
-      pattern: /Starting (?:integrated )?minecraft server version\s+([^\s]{1,256})/i,
+      pattern: /^Starting (?:integrated )?minecraft server version\s+([^\s]{1,256})/i,
     },
     {
       platform: "paper",
-      pattern: /This server is running Paper version\s+([^\s]{1,256})/i,
+      pattern: /^(?:\[bootstrap\] )?This server is running Paper version\s+([^\s]{1,256})/i,
     },
-    { platform: "velocity", pattern: /Booting up Velocity\s+([^\s(]{1,256})/i },
+    { platform: "velocity", pattern: /^Booting up Velocity\s+([^\s(]{1,256})/i },
     {
       platform: "fabric-loader",
-      pattern: /Fabric Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
+      pattern:
+        /^(?:Loading Minecraft\s+\S{1,256}\s+with )?Fabric Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
     },
     {
       platform: "quilt-loader",
-      pattern: /Quilt Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
+      pattern:
+        /^(?:Loading Minecraft\s+\S{1,256}\s+with )?Quilt Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
     },
-    { platform: "neoforge", pattern: /NeoForge(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i },
+    { platform: "neoforge", pattern: /^NeoForge(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i },
     {
       platform: "forge",
-      pattern: /Forge Mod Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
+      pattern: /^Forge Mod Loader(?: version)?(?:\s*:\s*|\s+)([^\s]{1,256})/i,
     },
   ];
   for (const candidate of candidates) {
     const version = candidate.pattern.exec(line)?.[1]?.replace(/[),;]+$/, "");
-    if (!version) {
+    if (!version || !/\d/.test(version)) {
       continue;
     }
     const key = `${candidate.platform}\0${version.toLowerCase()}`;
@@ -1441,11 +1464,11 @@ export function analyzeMinecraftLog(
 
   const processTrace = (
     value: string,
+    exception: ParsedExceptionHeader | null,
     line: number,
     event: ParsedLogEvent | null,
     retainClassLoadingEvidence: boolean,
   ): boolean => {
-    const exception = parseExceptionHeader(value);
     if (exception) {
       addException(exception, line, event, retainClassLoadingEvidence);
       return true;
@@ -1491,21 +1514,24 @@ export function analyzeMinecraftLog(
       Math.max(0, limits.maxLineCharacters - transportCharacters),
     );
 
-    if (line.includes("---- Minecraft Crash Report ----")) {
+    const event = parseLogEvent(line);
+    const message = evidenceMessage(line, event);
+    const exception = parseExceptionHeader(message);
+    const statement = message.trimStart();
+    if (statement.trimEnd() === "---- Minecraft Crash Report ----") {
       hasCrashReportMarker = true;
     }
     setCrashMetadata(line.trim(), crashReport, sanitize);
-    collectPlatforms(line, lineNumber, platforms, limits, exceeded, sanitize);
-    collectComponents(line, lineNumber, components, limits, exceeded, sanitize);
+    collectPlatforms(statement, lineNumber, platforms, limits, exceeded, sanitize);
+    collectComponents(statement, exception, lineNumber, components, limits, exceeded, sanitize);
     jarPattern.lastIndex = 0;
-    for (const matched of line.matchAll(jarPattern)) {
+    for (const matched of message.matchAll(jarPattern)) {
       const artifact = matched[1];
       if (artifact) {
         addArtifact(artifacts, artifact, lineNumber, limits, exceeded, sanitize);
       }
     }
 
-    const event = parseLogEvent(line);
     if (event) {
       eventTotal += 1;
       if (events.length < limits.maxEvents) {
@@ -1520,10 +1546,8 @@ export function analyzeMinecraftLog(
       } else {
         exceeded.add("maxEvents");
       }
-      if (!processTrace(event.message, lineNumber, event, lineComplete)) {
-        finishChain();
-      }
-    } else if (!processTrace(line, lineNumber, null, lineComplete)) {
+    }
+    if (!processTrace(message, exception, lineNumber, event, lineComplete)) {
       finishChain();
     }
 

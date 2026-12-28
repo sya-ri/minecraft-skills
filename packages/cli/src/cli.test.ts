@@ -26,18 +26,18 @@ import {
   getVersionDetail,
   getVersionIndex,
 } from "@minecraft-skills/catalog";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { readBoundedArchiveFile } from "./boundedArchiveFile.js";
-import { runCli } from "./cli.js";
-import { classifyDatapackProjectEntry, readDatapackProjectFiles } from "./datapackProjectFiles.js";
-import { readFabricModJarFile } from "./fabricModJarFile.js";
-import { readFilePrefix } from "./filePrefix.js";
-import { readBoundedMinecraftLog } from "./minecraftLogFile.js";
 import {
-  classifyResourcepackProjectEntry,
+  classifyProjectEntry,
+  readBoundedArchiveFile,
+  readBoundedServerProperties,
+  readDatapackProjectFiles,
+  readFilePrefix,
   readResourcepackProjectFiles,
-} from "./resourcepackProjectFiles.js";
-import { readBoundedServerProperties } from "./serverPropertiesFile.js";
+} from "@minecraft-skills/lint/files";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { runCli } from "./cli.js";
+import { readFabricModJarFile } from "./fabricModJarFile.js";
+import { readBoundedMinecraftLog } from "./minecraftLogFile.js";
 
 type FakeFileKind = "file" | "symlink" | "fifo" | "device";
 
@@ -1040,7 +1040,11 @@ describe("minecraft-skills CLI", () => {
       "1.21.11",
     ]);
     expect(result.code).toBe(0);
-    expect(result.stdout.join("\n")).toContain('"scenario"');
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      scenario: { id: "paper-event-listener-review" },
+      domain: "paper-plugin",
+    });
     expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener-review"');
     expect(result.stdout.join("\n")).toContain('"recipes"');
     expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener"');
@@ -1800,20 +1804,6 @@ describe("minecraft-skills CLI", () => {
     expect(search.code).toBe(0);
     expect(search.stdout.join("\n")).toContain('"id": "paper-display-interaction-contract-review"');
 
-    const customModelSuggestions = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "ItemDisplay custom resource pack model with Interaction entity hitbox offset",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(customModelSuggestions.code).toBe(0);
-    expect(customModelSuggestions.stdout.join("\n")).toContain("plugin paper search");
-    expect(customModelSuggestions.stdout.join("\n")).toContain("resourcepack assets find");
-    expect(customModelSuggestions.stdout.join("\n")).toContain(
-      '"id": "paper-display-interaction-contract-review"',
-    );
-
     const plan = await capture([
       "plugin",
       "paper",
@@ -1846,6 +1836,19 @@ describe("minecraft-skills CLI", () => {
     expect(diagnostic.code).toBe(0);
     expect(diagnostic.stdout.join("\n")).toContain("both parent and position-specific");
     expect(diagnostic.stdout.join("\n")).toContain("foreign Display or Interaction entities");
+  });
+
+  it("refuses a task in place of migration arguments", async () => {
+    const result = await capture([
+      "datapack",
+      "migration-plan",
+      "1.20.6",
+      "1.21",
+      "--task",
+      "pack.mcmeta",
+    ]);
+    expect(result.code).toBe(1);
+    expect(result.stderr.join("\n")).toContain("--task");
   });
 
   it("prints and routes bounded server-backed paged Minecraft UI guidance", async () => {
@@ -2214,22 +2217,38 @@ describe("minecraft-skills CLI", () => {
     expect(single.stdout.join("\n")).toContain("unverified event class names");
   });
 
-  it("prints response patterns", async () => {
-    const list = await capture(["plugin", "paper", "response-patterns"]);
-    expect(list.code).toBe(0);
-    expect(list.stdout.join("\n")).toContain('"id": "verified-authoring-answer"');
-    expect(list.stdout.join("\n")).toContain('"id": "paper-api-answer"');
+  it.each([
+    ["plan", "paper-event-listener-review"],
+    ["scenario", "paper-event-listener-review"],
+    ["recipe", "paper-event-listener"],
+    ["guardrail", "paper-api-surface-limits"],
+    ["diagnostic", "paper-api-member-unverified"],
+    ["claim-policy", "paper-type-or-member-exists"],
+    ["output-requirement", "paper-plugin-output-safety"],
+    ["fact-surface", "paper-api-surface"],
+  ])("rejects %s from another domain", async (command, id) => {
+    const result = await capture(["datapack", command, id]);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr.join("\n")).toContain("datapack command group");
+  });
 
-    const single = await capture(["plugin", "paper", "response-pattern", "paper-api-answer"]);
-    expect(single.code).toBe(0);
-    expect(single.stdout.join("\n")).toContain("Javadocs type/member evidence");
-    expect(single.stdout.join("\n")).toContain("name presence, not behavior");
+  it("accepts guidance shared by several domains", async () => {
+    const result = await capture([
+      "resourcepack",
+      "output-requirement",
+      "global-version-and-evidence",
+    ]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n")).domains).toContain("resourcepack");
   });
 
   it("prints authoring preflight payloads", async () => {
     const datapack = await capture(["datapack", "preflight", "26.2"]);
     expect(datapack.code).toBe(0);
-    expect(datapack.stdout.join("\n")).toContain('"resolvedVersion": "26.2"');
+    const preflight = JSON.parse(datapack.stdout.join("\n"));
+    expect(preflight).toMatchObject({ schemaVersion: 2, resolvedVersion: "26.2" });
+    expect(preflight).not.toHaveProperty("supportMatrix");
     expect(datapack.stdout.join("\n")).toContain('"id": "verify-commands-and-paths"');
 
     const paper = await capture(["plugin", "paper", "preflight", "26.1"]);
@@ -2240,24 +2259,35 @@ describe("minecraft-skills CLI", () => {
   it("prints authoring contexts", async () => {
     const result = await capture(["plugin", "paper", "context", "1.21.11"]);
     expect(result.code).toBe(0);
-    expect(result.stdout.join("\n")).toContain('"resolvedVersion": "1.21.11"');
-    expect(result.stdout.join("\n")).toContain('"recipes"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener"');
-    expect(result.stdout.join("\n")).toContain('"scenarios"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-event-listener-review"');
-    expect(result.stdout.join("\n")).toContain('"guardrails"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-surface-limits"');
-    expect(result.stdout.join("\n")).toContain('"diagnostics"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-member-unverified"');
-    expect(result.stdout.join("\n")).toContain('"claimPolicies"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-type-or-member-exists"');
-    expect(result.stdout.join("\n")).toContain('"outputRequirements"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-plugin-output-safety"');
-    expect(result.stdout.join("\n")).toContain('"responsePatterns"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-api-answer"');
-    expect(result.stdout.join("\n")).toContain('"intentLookups"');
-    expect(result.stdout.join("\n")).toContain('"id": "verify-paper-type-or-member"');
-    expect(result.stdout.join("\n")).toContain('"id": "paper-javadocs"');
+    const context = JSON.parse(result.stdout.join("\n"));
+    expect(context).toMatchObject({ schemaVersion: 2, resolvedVersion: "1.21.11" });
+    expect(context.recipes).toContainEqual({
+      id: "paper-event-listener",
+      title: expect.any(String),
+    });
+    expect(context.scenarios).toContainEqual({
+      id: "paper-event-listener-review",
+      title: expect.any(String),
+    });
+    expect(context.guardrails).toContainEqual({
+      id: "paper-api-surface-limits",
+      title: expect.any(String),
+    });
+    expect(context.diagnostics).toContainEqual({
+      id: "paper-api-member-unverified",
+      title: expect.any(String),
+    });
+    expect(context.claimPolicies).toContainEqual({
+      id: "paper-type-or-member-exists",
+      claim: expect.any(String),
+    });
+    expect(context.outputRequirements).toContainEqual({
+      id: "paper-plugin-output-safety",
+      title: expect.any(String),
+    });
+    expect(context.evidence.links).toContainEqual(
+      expect.objectContaining({ id: "paper-javadocs" }),
+    );
   });
 
   it("prints evidence bundles", async () => {
@@ -2268,16 +2298,16 @@ describe("minecraft-skills CLI", () => {
     expect(result.stdout.join("\n")).toContain('"kind": "paper-api-surface"');
   });
 
-  it("prints source reports", async () => {
-    const result = await capture(["source", "report", "datapack", "26.2"]);
+  it("reports provenance through domain evidence and source commands", async () => {
+    const result = await capture(["datapack", "evidence", "26.2"]);
     expect(result.code).toBe(0);
     expect(result.stdout.join("\n")).toContain('"minecraftWikiAutomation": "forbidden"');
     expect(result.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-data"');
     expect(result.stdout.join("\n")).toContain('"id": "misode-mcmeta-data-json"');
 
-    const alias = await capture(["minecraft", "sources", "resourcepack", "26.2"]);
-    expect(alias.code).toBe(0);
-    expect(alias.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-assets"');
+    const resourcepack = await capture(["resourcepack", "evidence", "26.2"]);
+    expect(resourcepack.code).toBe(0);
+    expect(resourcepack.stdout.join("\n")).toContain('"id": "prismarinejs-minecraft-assets"');
 
     const datasets = await capture(["source", "datasets"]);
     expect(datasets.code).toBe(0);
@@ -2286,18 +2316,6 @@ describe("minecraft-skills CLI", () => {
     const tier = await capture(["source", "tier", "community-structured"]);
     expect(tier.code).toBe(0);
     expect(tier.stdout.join("\n")).toContain("PrismarineJS/minecraft-data");
-  });
-
-  it("prints intent lookups", async () => {
-    const list = await capture(["plugin", "paper", "intents"]);
-    expect(list.code).toBe(0);
-    expect(list.stdout.join("\n")).toContain('"id": "verify-paper-type-or-member"');
-    expect(list.stdout.join("\n")).toContain('"id": "discover-paper-event-candidates"');
-
-    const single = await capture(["datapack", "intent", "verify-command-syntax"]);
-    expect(single.code).toBe(0);
-    expect(single.stdout.join("\n")).toContain('"search_commands"');
-    expect(single.stdout.join("\n")).toContain("does not prove gameplay behavior");
   });
 
   it("prints data manifest and cache state", async () => {
@@ -2424,6 +2442,27 @@ describe("minecraft-skills CLI", () => {
     expect(versions.code).toBe(0);
     expect(versions.stdout.join("\n")).toContain('"version": "26.2"');
     expect(versions.stdout.join("\n")).toContain('"domain": "resourcepack"');
+  });
+
+  it("requires an explicit pack type for format lookup", async () => {
+    const result = await capture(["minecraft", "pack-format", "1.21", "--domain", "resourcepack"]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({
+      domain: "resourcepack",
+      format: 34,
+    });
+    const latest = await capture(["minecraft", "pack-format", "datapack"]);
+    expect(latest.code).toBe(0);
+    expect(JSON.parse(latest.stdout.join("\n")).version).toBe(
+      getVersionIndex("java").latest.release,
+    );
+
+    for (const args of [[], ["1.21"], ["1.21", "datapack", "--domain", "resourcepack"]]) {
+      const invalid = await capture(["minecraft", "pack-format", ...args]);
+      expect(invalid.code).toBe(1);
+      expect(invalid.stderr.join("\n")).toContain("domain");
+      expect(invalid.stdout).toEqual([]);
+    }
   });
 
   it("filters references by domain", async () => {
@@ -3605,6 +3644,27 @@ describe("minecraft-skills CLI", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it.each([
+    "datapack",
+    "resourcepack",
+  ])("fails CI on invalid %s files and extra project roots", async (domain) => {
+    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-invalid-pack-"));
+    try {
+      const file = join(root, "pack.mcmeta");
+      writeFileSync(file, "{");
+      const result = await capture([domain, "validate-files", "1.21", file, "--pack-root", root]);
+      expect(JSON.parse(result.stdout.join("\n"))).toMatchObject({ invalidFiles: 1 });
+      expect(result.code).toBe(1);
+      const extra = await capture([domain, "validate-project", "1.21", root, root]);
+      expect(extra.code).toBe(1);
+      expect(extra.stderr.join("\n")).toContain("exactly one");
+      const typo = await capture([domain, "validate-project", "1.21", root, "--limt", "2"]);
+      expect(typo.stderr.join("\n")).toContain("Unknown option");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("validates a complete datapack directory and its reference graph", async () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-datapack-"));
     const functionDirectory = join(root, "data", "example", "function");
@@ -3625,6 +3685,40 @@ describe("minecraft-skills CLI", () => {
       expect(result.stdout.join("\n")).toContain('"valid": true');
       expect(result.stdout.join("\n")).toContain('"validationComplete": true');
       expect(result.stdout.join("\n")).toContain('"checkedReferences": 2');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("checks the requested recipe output and handles repeated expectations", async () => {
+    const root = mkdtempSync(join(tmpdir(), "minecraft-skills-recipe-"));
+    try {
+      const directory = join(root, "data", "demo", "recipe");
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        join(root, "pack.mcmeta"),
+        JSON.stringify({ pack: { pack_format: 48, description: "test" } }),
+      );
+      writeFileSync(
+        join(directory, "arrows.json"),
+        JSON.stringify({
+          type: "minecraft:crafting_shapeless",
+          ingredients: [{ item: "minecraft:arrow" }],
+          result: { id: "minecraft:spectral_arrow", count: 4 },
+        }),
+      );
+      const args = ["datapack", "validate-project", "1.21", root, "--expect-recipe"];
+      const correct = "demo:arrows=minecraft:spectral_arrow,4";
+      expect((await capture([...args, correct])).code).toBe(0);
+      const mismatch = await capture([...args, "demo:arrows=minecraft:spectral_arrow,3"]);
+      expect(mismatch.code).toBe(1);
+      expect(mismatch.stdout.join("\n")).toContain("recipe-result-mismatch");
+      const missing = await capture([...args, correct, "--expect-recipe", "demo:other=stone,1"]);
+      expect(missing.code).toBe(1);
+      expect(missing.stdout.join("\n")).toContain("recipe-result-unverified");
+      const malformed = await capture([...args, "demo:arrows=minecraft:spectral_arrow"]);
+      expect(malformed.code).toBe(1);
+      expect(malformed.stderr.join("\n")).toContain("--expect-recipe");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -3712,7 +3806,7 @@ describe("minecraft-skills CLI", () => {
       isSocket: () => false,
       isSymbolicLink: () => true,
     };
-    expect(classifyDatapackProjectEntry(specialEntry, "link")).toBe("unsupported");
+    expect(classifyProjectEntry(specialEntry, "link")).toBe("unsupported");
   });
 
   it("rejects a text handle whose identity differs from the classified project file", () => {
@@ -3848,6 +3942,41 @@ describe("minecraft-skills CLI", () => {
       const partial = await capture(["resourcepack", "validate-project", "1.21", root]);
       expect(partial.code).toBe(0);
       expect(partial.stdout.join("\n")).toContain('"pack-metadata-unavailable"');
+      const embedded = await capture([
+        "resourcepack",
+        "validate-project",
+        "1.21",
+        root,
+        "--embedded-assets",
+        "--max-text-bytes",
+        "37000000",
+        "--max-content-nodes",
+        "2300000",
+        "--max-model-graph-operations",
+        "4500000",
+      ]);
+      expect(embedded.code).toBe(0);
+      expect(embedded.stdout.join("\n")).not.toContain('"pack-metadata-unavailable"');
+      expect(JSON.parse(embedded.stdout.join("\n")).appliedLimits).toMatchObject({
+        maxTextContentCharacters: 37_000_000,
+        maxContentNodes: 2_300_000,
+        maxModelGraphOperations: 4_500_000,
+      });
+      for (const options of [
+        ["--max-text-bytes", "0"],
+        ["--max-content-nodes", "1.2"],
+        ["--max-model-graph-operations", "2", "--max-model-graph-operations", "3"],
+      ]) {
+        const invalidOption = await capture([
+          "resourcepack",
+          "validate-project",
+          "1.21",
+          root,
+          ...options,
+        ]);
+        expect(invalidOption.code).toBe(1);
+        expect(invalidOption.stderr.join("\n")).toContain(options[0]);
+      }
       writeFileSync(
         join(blockstateDirectory, "test.json"),
         JSON.stringify({
@@ -4358,13 +4487,9 @@ describe("minecraft-skills CLI", () => {
       isSymbolicLink: () => kind === "link",
     });
 
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("directory"))).toBe(
-      "directory",
-    );
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("file"))).toBe("file");
-    expect(classifyResourcepackProjectEntry(unknownEntry, "unknown", status("link"))).toBe(
-      "unsupported",
-    );
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("directory"))).toBe("directory");
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("file"))).toBe("file");
+    expect(classifyProjectEntry(unknownEntry, "unknown", status("link"))).toBe("unsupported");
   });
 
   it("returns a failing status for an unsupported resource-pack sound codec", async () => {
@@ -4454,9 +4579,11 @@ describe("minecraft-skills CLI", () => {
       "5",
     ]);
     expect(datapack.code).toBe(0);
-    expect(datapack.stdout.join("\n")).toContain('"domain": "datapack"');
-    expect(datapack.stdout.join("\n")).toContain('"schemaBackedFiles": 2');
-    expect(datapack.stdout.join("\n")).toContain('"datapack compare-schema"');
+    expect(JSON.parse(datapack.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      domain: "datapack",
+      summary: { classifiedFiles: 2, schemaBackedFiles: 2 },
+    });
 
     const resourcepack = await capture([
       "resourcepack",
@@ -4468,8 +4595,13 @@ describe("minecraft-skills CLI", () => {
       "5",
     ]);
     expect(resourcepack.code).toBe(0);
-    expect(resourcepack.stdout.join("\n")).toContain('"domain": "resourcepack"');
-    expect(resourcepack.stdout.join("\n")).toContain('"resourcepack file-schema"');
+    expect(JSON.parse(resourcepack.stdout.join("\n"))).toMatchObject({
+      schemaVersion: 2,
+      domain: "resourcepack",
+      fileClassification: {
+        files: [{ path: "assets/example/items/widget.json", kind: "item-definition" }],
+      },
+    });
   });
 
   it("searches vanilla paths", async () => {
@@ -4773,7 +4905,7 @@ describe("minecraft-skills CLI", () => {
     const searchAll = await capture([
       "minecraft",
       "search-all",
-      "bundle item model",
+      "bundle",
       "--domain",
       "resourcepack",
       "--limit",
@@ -4800,134 +4932,47 @@ describe("minecraft-skills CLI", () => {
     ]);
     expect(resourcepack.code).toBe(0);
     expect(resourcepack.stdout.join("\n")).toContain("assets/minecraft/items/diamond_sword.json");
-
-    const explain = await capture([
-      "minecraft",
-      "explain-path",
-      "26.2",
-      "assets/example/items/widget.json",
-      "--domain",
-      "resourcepack",
-    ]);
-    expect(explain.code).toBe(0);
-    expect(explain.stdout.join("\n")).toContain('"kind": "item-definition"');
-
-    const suggestions = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "migrate resource pack item model",
-      "--domain",
-      "resourcepack",
-    ]);
-    expect(suggestions.code).toBe(0);
-    expect(suggestions.stdout.join("\n")).toContain("resourcepack assets find");
-
-    const itemDelivery = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "handle full inventory reward leftovers",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(itemDelivery.code).toBe(0);
-    expect(itemDelivery.stdout.join("\n")).toContain("plugin paper search");
-    expect(itemDelivery.stdout.join("\n")).toContain('"id": "paper-item-delivery-review"');
-    expect(itemDelivery.stdout.join("\n")).not.toContain("resourcepack assets find");
-
-    const configurationLifecycle = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "review a Paper plugin config hot reload transaction",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(configurationLifecycle.code).toBe(0);
-    expect(configurationLifecycle.stdout.join("\n")).toContain(
-      "plugin paper plan paper-plugin-configuration-lifecycle-review 1.21.11",
-    );
-    expect(configurationLifecycle.stdout.join("\n")).toContain(
-      '"id": "paper-plugin-configuration-lifecycle-review"',
-    );
-
-    const itemModel = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "give an item model a custom texture",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(itemModel.code).toBe(0);
-    const itemModelOutput = JSON.parse(itemModel.stdout.join("\n")) as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      itemModelOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(false);
-
-    const experienceReward = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "reward a player with experience points",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(experienceReward.code).toBe(0);
-    const experienceRewardOutput = JSON.parse(experienceReward.stdout.join("\n")) as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      experienceRewardOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper ")),
-    ).toBe(false);
   });
 
-  it("routes inventory GUI lookup suggestions to Paper without migration false positives", async () => {
-    const inventory = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "inventory GUI shift-click drag",
-      "--domain",
-      "paper-plugin",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(inventory.code).toBe(0);
-    const inventoryOutput = JSON.parse(inventory.stdout.join("\n")) as {
-      suggestedTools: Array<{ tool: string }>;
-      scenarios: { results: Array<{ scenario: { id: string } }> };
-    };
-    expect(
-      inventoryOutput.suggestedTools.some((entry) => entry.tool.startsWith("plugin paper search")),
-    ).toBe(true);
-    expect(
-      inventoryOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("minecraft pack-format"),
-      ),
-    ).toBe(false);
-    expect(inventoryOutput.scenarios.results[0]?.scenario.id).toBe(
-      "paper-inventory-gui-interaction-review",
-    );
-
-    const resourcepack = await capture([
-      "minecraft",
-      "suggest-lookups",
-      "design a resource pack inventory GUI texture",
-      "--version",
-      "1.21.11",
-    ]);
-    expect(resourcepack.code).toBe(0);
-    const resourcepackOutput = JSON.parse(resourcepack.stdout.join("\n")) as {
-      suggestedTools: Array<{ tool: string }>;
-    };
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("resourcepack assets"),
-      ),
-    ).toBe(true);
-    expect(
-      resourcepackOutput.suggestedTools.some((entry) =>
-        entry.tool.startsWith("plugin paper search"),
-      ),
-    ).toBe(false);
+  it.each([
+    { args: ["datapack", "migration-plan", "1.21.11", "26.2", "--domain", "resourcepack"] },
+    { args: ["datapack", "migration-plan", "1.21.11", "26.2", "--limit", "3", "--limit", "4"] },
+    { args: ["minecraft", "search-all", "plugin.yml", "--kind", "reference"] },
+    { args: ["minecraft", "search-all", "plugin.yml", "--limit", "3", "--limit", "4"] },
+    { args: ["plugin", "paper", "search-scenarios", "listener", "--domain", "resourcepack"] },
+    { args: ["plugin", "paper", "preflight", "1.21.11", "--domain", "datapack"] },
+    { args: ["resourcepack", "plan", "paper-event-listener-review", "--domain", "paper-plugin"] },
+    {
+      args: [
+        "datapack",
+        "scenario",
+        "datapack-json-shape-review",
+        "--domain",
+        "datapack",
+        "--domain",
+        "datapack",
+      ],
+    },
+    { args: ["minecraft", "search", "plugin.yml", "--task", "anything"] },
+    { args: ["minecraft", "search", "plugin.yml", "--edition", "bedrock"] },
+    { args: ["datapack", "find", "execute", "--kind", "command"] },
+    {
+      args: [
+        "resourcepack",
+        "assets",
+        "find",
+        "diamond_sword",
+        "--kind",
+        "texture",
+        "--kind",
+        "model",
+      ],
+    },
+  ])("rejects conflicting, repeated or unsupported lookup options in $args", async ({ args }) => {
+    const result = await capture(args);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr.join("\n")).toContain(args.at(-2));
   });
 
   it("caches and searches external resourcepack assets", async () => {
@@ -5374,10 +5419,16 @@ describe("minecraft-skills CLI", () => {
     expect(velocityResult.stderr).toEqual(["Unknown subcommand: velocity nope"]);
   });
 
-  it("rejects flat public command forms", async () => {
-    const result = await capture(["paper-members", "1.21.11"]);
+  it.each([
+    { args: ["paper-members", "1.21.11"], path: "plugin paper members" },
+    { args: ["plugin", "member-details"], path: "plugin paper member-details" },
+    { args: ["search-all", "stone"], path: "minecraft search-all" },
+    { args: ["pack-format", "1.21", "datapack"], path: "minecraft pack-format" },
+  ])("directs unregistered forms to $path", async ({ args, path }) => {
+    const result = await capture(args);
     expect(result.code).toBe(1);
-    expect(result.stderr).toEqual(["Use subcommands: minecraft-skills plugin paper members"]);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr).toEqual([`Use subcommands: minecraft-skills ${path}`]);
   });
 
   it("searches complete Fabric Client GameTest visual evidence guidance", async () => {
@@ -5407,12 +5458,6 @@ describe("minecraft-skills CLI", () => {
         "fixed project-specific crop dimensions",
       ],
       [
-        "intent-lookup",
-        "verify Fabric Client GameTest visual evidence",
-        "verify-fabric-client-visual-evidence",
-        "final-report contract",
-      ],
-      [
         "claim-policy",
         "Fabric visual suite baseline claim",
         "fabric-client-visual-evidence-claim",
@@ -5436,17 +5481,29 @@ describe("minecraft-skills CLI", () => {
     }
   });
 
+  it("shows focused help for registered commands before trying to open files", async () => {
+    const result = await capture(["resourcepack", "validate-translations", "--help"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout.join("\n")).toContain("--required-locale");
+    expect(result.stdout.join("\n")).not.toContain("validate-files");
+    const nested = await capture(["plugin", "paper", "validate-jar", "-h"]);
+    expect(nested.code).toBe(0);
+    expect(nested.stdout.join("\n")).toContain("--max-archive-bytes");
+    expect((await capture(["resourcepack", "validate-typo", "--help"])).code).toBe(1);
+  });
+
   it("prints practical help with workflows and safety notes", async () => {
     const result = await capture(["--help"]);
     const output = result.stdout.join("\n");
     expect(result.code).toBe(0);
     expect(output).toContain("Start here:");
     expect(output).toContain("Common workflows:");
-    expect(output).toMatch(
-      /translate non-English user intent into concise English\s+canonical Minecraft terms/,
-    );
-    expect(output).toMatch(/Keep exact identifiers, namespace IDs, file\s+paths, project titles/);
-    expect(output).toMatch(/keep the user's requested response language/);
+    expect(output).toContain("minecraft-skills datapack validate-project <version> <directory>");
+    expect(output).toContain("minecraft-skills plugin paper validate-jar ./plugin.jar");
+    expect(output).toContain("migration-plan <from> <to>");
+    expect(output).toContain("modrinth compatibility <project-id-or-slug");
+    expect(output).toContain("Preserve exact identifiers, paths and content");
+    expect(output).toContain("the user's requested language");
     expect(output).toContain(
       'minecraft-skills plugin paper search-scenarios "Paper event listener"',
     );
@@ -5466,10 +5523,10 @@ describe("minecraft-skills CLI", () => {
   });
 
   it("continues to accept Unicode literal search input", async () => {
-    const result = await capture(["minecraft", "search", "日本語プロジェクト"]);
+    const result = await capture(["minecraft", "search", "Builder’s project"]);
     expect(result.code).toBe(0);
     expect(result.stderr).toEqual([]);
-    expect(result.stdout.join("\n")).toContain('"query": "日本語プロジェクト"');
+    expect(result.stdout.join("\n")).toContain('"query": "Builder’s project"');
   });
 
   it("prints and routes Paper mob navigation ownership guidance", async () => {

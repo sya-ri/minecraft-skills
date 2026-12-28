@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": "minecraft-skills authoring recipes, diagnostics, intent lookups, fact surfaces, and response patterns",
+  "generatedFrom": "minecraft-skills authoring recipes, diagnostics, claim policies, and fact surfaces",
   "scenarios": [
     {
       "id": "datapack-function-command-review",
@@ -15,11 +15,9 @@
       ],
       "requiredLookups": {
         "recipes": ["datapack-function-command"],
-        "intents": ["prepare-generation", "verify-command-syntax"],
         "diagnostics": ["target-version-missing", "datapack-command-unverified"],
         "claimPolicies": ["command-syntax-exists"],
-        "factSurfaces": ["java-version-metadata", "command-paths"],
-        "responsePatterns": ["datapack-command-answer"]
+        "factSurfaces": ["java-version-metadata", "command-paths"]
       },
       "successCriteria": [
         "the target Java version is resolved or explicitly assumed",
@@ -39,21 +37,19 @@
       "title": "Review or generate datapack JSON using observed vanilla shapes",
       "userPrompt": "Create or review advancement, loot table, predicate, tag, recipe, or item modifier JSON.",
       "useWhen": [
-        "the request writes datapack JSON",
+        "the request writes datapack JSON, including tags, predicates, loot tables or worldgen files",
         "the request asks whether a JSON field shape appears in vanilla data",
         "the request migrates datapack JSON between versions"
       ],
       "requiredLookups": {
         "recipes": ["datapack-observed-json"],
-        "intents": ["prepare-generation", "verify-datapack-json-shape", "verify-vanilla-data-path"],
         "diagnostics": [
           "target-version-missing",
           "observed-json-overstated",
           "vanilla-path-unverified"
         ],
         "claimPolicies": ["datapack-json-field-shape", "vanilla-path-exists"],
-        "factSurfaces": ["datapack-schema-surface", "vanilla-paths"],
-        "responsePatterns": ["verified-authoring-answer", "missing-or-unsupported-answer"]
+        "factSurfaces": ["datapack-schema-surface", "vanilla-paths"]
       },
       "successCriteria": [
         "observed vanilla JSON shape evidence is tied to the target version",
@@ -74,17 +70,12 @@
       "userPrompt": "Create or review resource pack pack.mcmeta, vanilla asset references, model JSON, or item definitions.",
       "useWhen": [
         "the request writes resource pack files",
-        "the request references vanilla assets, models, item definitions, textures, sounds, or language files",
+        "the request needs the resource pack's pack_format or minor format",
+        "the request references vanilla assets, models, item definitions, textures, sounds, atlases or language files",
         "the request migrates resource pack paths or model JSON between versions"
       ],
       "requiredLookups": {
         "recipes": ["resourcepack-asset-model"],
-        "intents": [
-          "prepare-generation",
-          "verify-pack-format",
-          "verify-resourcepack-asset-path",
-          "verify-resourcepack-model-shape"
-        ],
         "diagnostics": [
           "target-version-missing",
           "pack-format-unverified",
@@ -96,8 +87,7 @@
           "resourcepack-model-field-shape",
           "vanilla-path-exists"
         ],
-        "factSurfaces": ["pack-formats", "vanilla-paths", "resourcepack-model-summary"],
-        "responsePatterns": ["resourcepack-asset-answer"]
+        "factSurfaces": ["pack-formats", "vanilla-paths", "resourcepack-model-summary"]
       },
       "successCriteria": [
         "resource pack format is verified for the target version when pack.mcmeta is emitted",
@@ -118,16 +108,11 @@
       "userPrompt": "Create or review Paper listener code for a described gameplay event.",
       "useWhen": [
         "the request asks which event class to use",
-        "the request emits listener code",
+        "the request emits listener code or uses @EventHandler",
         "the request describes behavior that should run on a Bukkit or Paper event"
       ],
       "requiredLookups": {
         "recipes": ["paper-event-listener"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -135,8 +120,7 @@
           "paper-event-listener-semantics-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "paper-event-candidate"],
-        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"]
       },
       "successCriteria": [
         "Paper support is resolved before dependency coordinates are emitted",
@@ -168,15 +152,13 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-api-or-scheduler-code"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
           "paper-threading-assumption"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "Paper support and API reference are resolved for the target version",
@@ -205,7 +187,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-scheduled-task-lifecycle"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -214,8 +195,7 @@
           "paper-plugin-test-evidence-gap"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "target-version scheduler, task-handle, cancellation, plugin-state, and lifecycle members are verified before code is emitted",
@@ -255,15 +235,13 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-safe-item-delivery"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
           "paper-inventory-leftovers-unhandled"
         ],
         "claimPolicies": ["paper-type-or-member-exists"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "the target Paper version and every selected insertion or fallback member are verified",
@@ -292,11 +270,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-inventory-gui-interactions"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -309,8 +282,7 @@
           "paper-event-candidate",
           "folia-or-thread-safety"
         ],
-        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"]
       },
       "successCriteria": [
         "the owned view is identified independently of mutable title text and both click and drag events are cancelled before policy branches",
@@ -347,7 +319,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-administrative-command-operability"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -355,8 +326,7 @@
           "paper-administrative-command-incomplete"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "the operational surface explicitly covers required mutation, inspection, reload, recovery, and retry paths, or documents why a path is intentionally unavailable",
@@ -396,7 +366,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-player-identity-and-display"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -404,8 +373,7 @@
           "paper-player-identity-display-confusion"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "stable player identity is distinct from mutable lookup input, current account name, optional display label, and rendered output",
@@ -442,7 +410,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-plugin-protocol-safety"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -450,8 +417,7 @@
           "paper-threading-assumption"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "channels are namespaced, registered, and unregistered with the plugin lifecycle using target-version verified API members",
@@ -489,11 +455,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-player-session-lifecycle"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -511,8 +472,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "durable player data is separated from per-connection transient state",
@@ -555,11 +515,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-bossbar-audience-lifecycle", "paper-plugin-testing-evidence"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -579,8 +534,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "each logical BossBar slot has exactly one current plugin-owned generation, revision, writer, winner, viewer state, and terminal owner",
@@ -630,15 +584,13 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-itemstack-semantic-identity"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
           "paper-itemstack-identity-or-state-loss"
         ],
         "claimPolicies": ["paper-type-or-member-exists"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "a stable plugin-owned namespaced logical item ID is stored separately from an explicit schema or migration version",
@@ -679,7 +631,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-plugin-configuration-lifecycle"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -688,8 +639,7 @@
           "paper-plugin-test-evidence-gap"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "defaults, operator files, generated state, secrets, schema versions, migrations, effective snapshots, and derived resources have explicit ownership and lifecycle rules",
@@ -729,7 +679,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-persistent-data-contract"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -737,8 +686,7 @@
           "paper-persistent-data-contract-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "every key has an explicit plugin or cross-plugin namespace owner, exact primitive and complex type, holder scope, optionality, bounds, version, readers, and writers",
@@ -779,7 +727,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-server-backed-paged-ui"],
-        "intents": ["prepare-generation"],
         "diagnostics": [
           "paper-server-backed-paged-ui-unsafe",
           "paper-player-session-lifecycle-unsafe",
@@ -787,8 +734,7 @@
           "paper-threading-assumption"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "the source boundary accepts a bounded page request and does not fetch all matching records or silently truncate a fixed prefix",
@@ -830,11 +776,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-scoreboard-ownership-lifecycle"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -854,8 +795,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "every viewer has a distinct session and scoreboard-owner generation, installed-board identity, captured prior scoreboard, explicit restore policy, and desired and applied revisions",
@@ -899,11 +839,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-mob-navigation-ownership"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -921,8 +856,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "each mob is in exactly one VANILLA_GOALS, PLUGIN_TARGET, PLUGIN_PATH, or STOPPED controller phase, and PLUGIN_PATH retains the same target lease and rights rather than creating a second owner",
@@ -965,7 +899,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-plugin-testing-evidence"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -973,8 +906,7 @@
           "paper-plugin-test-evidence-gap"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "every material behavior and final claim names an observable boundary and minimum sufficient evidence layer",
@@ -1005,18 +937,16 @@
       "title": "Design or review Fabric Client GameTest visual evidence",
       "userPrompt": "Create or review a reproducible Fabric Client GameTest screenshot workflow with stable cases, explicit baseline updates, artifact reconciliation, and evidence claims limited to the environment that actually ran.",
       "useWhen": [
-        "a Fabric client UI or renderer needs automated screenshot or visual-regression evidence",
+        "a Fabric client UI or renderer needs automated screenshots or visual-regression evidence",
         "the test suite supports selected cases, ranges, shards, resume, or baseline updates",
         "CI runs under a virtual framebuffer or another non-interactive display environment",
         "a report must prove which cases ran and distinguish test, render, capture, and compare failures"
       ],
       "requiredLookups": {
         "recipes": ["fabric-client-gametest-visual-evidence"],
-        "intents": ["verify-fabric-client-visual-evidence"],
         "diagnostics": ["fabric-client-gametest-visual-evidence-gap"],
         "claimPolicies": ["fabric-client-visual-evidence-claim"],
-        "factSurfaces": ["java-version-metadata"],
-        "responsePatterns": ["verified-authoring-answer"]
+        "factSurfaces": ["java-version-metadata"]
       },
       "successCriteria": [
         "the versioned suite definition has stable semantic case IDs, complete case metadata, and bounded readiness barriers",
@@ -1056,7 +986,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-world-operation-safety"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1064,8 +993,7 @@
           "paper-world-operation-unbounded"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "the exact target Paper version, official API behavior sources, complete deduplicated chunk set, generation policy, chunk and target caps, per-tick and per-region budgets, timeout, and rejection rules are known before mutation",
@@ -1111,7 +1039,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-custom-recipe-registration"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1119,8 +1046,7 @@
           "paper-custom-recipe-registration-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "every recipe has a stable plugin-owned NamespacedKey",
@@ -1166,11 +1092,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-display-interaction-contract", "paper-event-listener"],
-        "intents": [
-          "prepare-generation",
-          "verify-paper-type-or-member",
-          "discover-paper-event-candidates"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1189,8 +1110,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "the target Paper version and every Display subtype, Interaction member, lifecycle member, and event are verified before behavior is claimed",
@@ -1233,7 +1153,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-high-frequency-persistence"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-threading-assumption",
@@ -1241,8 +1160,7 @@
           "paper-high-frequency-persistence-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "an event-rate, key-cardinality, pending-byte, durability, visibility, and ordering matrix exists for every producer",
@@ -1287,15 +1205,13 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-attribute-effect-ownership"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
           "paper-attribute-effect-ownership-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "each equipment and session attribute contribution has a stable plugin-owned NamespacedKey derived from its logical source and surface",
@@ -1338,7 +1254,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-modelengine-runtime-binding"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1347,8 +1262,7 @@
           "paper-modelengine-runtime-binding-unsafe"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "folia-or-thread-safety"],
-        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-index", "paper-api-surface"]
       },
       "successCriteria": [
         "the exact Paper build, immutable Model Engine plugin and integration artifact identities, supported version pair, dependency and load-order policy, and version-matched official API or source evidence are recorded",
@@ -1389,7 +1303,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-region-protection-policy", "paper-event-listener"],
-        "intents": ["prepare-generation", "verify-paper-type-or-member"],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1397,8 +1310,7 @@
           "paper-region-protection-policy-incomplete"
         ],
         "claimPolicies": ["paper-type-or-member-exists", "paper-event-candidate"],
-        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"],
-        "responsePatterns": ["paper-api-answer"]
+        "factSurfaces": ["paper-builds", "paper-api-surface", "paper-event-search"]
       },
       "successCriteria": [
         "the exact Paper version and a behavior-to-event inventory identify every verified direct, indirect, multi-event, multi-target, and cross-boundary path plus remaining gaps",
@@ -1437,11 +1349,6 @@
       ],
       "requiredLookups": {
         "recipes": ["paper-death-respawn-handoff"],
-        "intents": [
-          "prepare-generation",
-          "discover-paper-event-candidates",
-          "verify-paper-type-or-member"
-        ],
         "diagnostics": [
           "target-version-missing",
           "paper-api-member-unverified",
@@ -1454,8 +1361,7 @@
           "paper-api-index",
           "paper-api-surface",
           "paper-event-search"
-        ],
-        "responsePatterns": ["paper-api-answer"]
+        ]
       },
       "successCriteria": [
         "VANILLA_DEATH, PLUGIN_OWNED_DOWNED, and RESPAWN_PENDING are mutually exclusive and correlated by one plugin-owned death epoch",
