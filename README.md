@@ -1,51 +1,44 @@
 # minecraft-skills
 
-[![npm](https://img.shields.io/npm/v/minecraft-skills.svg)](https://www.npmjs.com/package/minecraft-skills)
-[![npm data](https://img.shields.io/npm/v/%40minecraft-skills%2Fdata.svg?label=%40minecraft-skills%2Fdata)](https://www.npmjs.com/package/@minecraft-skills/data)
-[![npm catalog](https://img.shields.io/npm/v/%40minecraft-skills%2Fcatalog.svg?label=%40minecraft-skills%2Fcatalog)](https://www.npmjs.com/package/@minecraft-skills/catalog)
-[![npm lint](https://img.shields.io/npm/v/%40minecraft-skills%2Flint.svg?label=%40minecraft-skills%2Flint)](https://www.npmjs.com/package/@minecraft-skills/lint)
-[![npm rcon](https://img.shields.io/npm/v/%40minecraft-skills%2Frcon.svg?label=%40minecraft-skills%2Frcon)](https://www.npmjs.com/package/@minecraft-skills/rcon)
-[![npm mcp](https://img.shields.io/npm/v/%40minecraft-skills%2Fmcp.svg?label=%40minecraft-skills%2Fmcp)](https://www.npmjs.com/package/@minecraft-skills/mcp)
+Minecraft Skills helps you build and review data packs, resource packs and Paper plugins
+for Minecraft Java Edition.
 
-Version-aware Minecraft authoring data, Agent Skills, CLI commands, and MCP tools for AI agents
-that create or review Java data packs, Java resource packs, and Paper plugins.
+An [agent skill](#agent-skills) guides a project review. The [MCP server](#mcp-server)
+gives your agent tools to look up Minecraft data and validate file contents. You can use
+either on its own, combine them or [run the CLI yourself](#run-a-check-yourself).
+The examples require Node.js 22.12 or newer.
 
-minecraft-skills helps agents verify Minecraft facts before writing code or pack files and handle
-incomplete evidence without guessing.
+## Agent skills
 
-See the [version support matrix](docs/VERSION_SUPPORT.md) for exact Java and Paper versions,
-available data surfaces, and their limits.
+Each skill tells the agent which files to inspect, how to check them against your
+target version and what to test in game.
 
-## Installation
+| Skill                                                                                   | Example request                                             |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [`minecraft-datapacks`](packages/data/data/skills/minecraft-datapacks/SKILL.md)         | Which function calls broke when I upgraded this pack?       |
+| [`minecraft-resourcepacks`](packages/data/data/skills/minecraft-resourcepacks/SKILL.md) | Which texture file is my wand model trying to load?         |
+| [`minecraft-paper-plugins`](packages/data/data/skills/minecraft-paper-plugins/SKILL.md) | Does the built JAR contain the class named in `plugin.yml`? |
 
-Node.js 22.12 or newer is required.
-
-### CLI
-
-Run the published CLI without a global installation:
+From the project root, pass the skill name and the directory your agent reads.
+For example, install the data pack skill in `.agents/skills`.
 
 ```sh
-npx minecraft-skills minecraft latest
+npx minecraft-skills skill write minecraft-datapacks --output .agents/skills
 ```
 
-Use the same `npx minecraft-skills` prefix for the commands in the
-[usage guide](docs/USAGE.md).
+The command writes `SKILL.md` and its supporting files to `.agents/skills/minecraft-datapacks/`.
+Reopen the project and try this request.
 
-### Offline checks and GitHub Actions
+> Use $minecraft-datapacks to review this pack for Java 1.21. Show me each missing
+> function and the file that calls it. Leave the pack unchanged.
 
-Check local packs, mod assets, JARs, Mixin configs, server properties and skill folders.
+If your agent can't find the CLI, ask it to use `npx minecraft-skills`. See the
+[agent guide](https://minecraft-skills.s7a.dev/agents.html#update-a-local-copy) to update a skill.
 
-```sh
-npm install --save-dev --save-exact @minecraft-skills/lint
-npx minecraft-skills-lint datapack packs/example --version 1.21
-```
+## MCP server
 
-The [linter guide](packages/lint/README.md) covers exit codes, warning policies, the
-Node.js API and GitHub Actions annotations.
-
-### MCP
-
-For AI clients that support stdio MCP servers, add this entry to the client's MCP configuration:
+Your Model Context Protocol (MCP) client starts the server locally over stdio.
+If your client uses `mcpServers`, add the `minecraft-skills` entry to its configuration.
 
 ```json
 {
@@ -58,48 +51,36 @@ For AI clients that support stdio MCP servers, add this entry to the client's MC
 }
 ```
 
-The server runs as `npx -y @minecraft-skills/mcp`. After running the CLI or configuring the MCP
-server, see the [usage guide](docs/USAGE.md) for its command and capability reference.
+For clients that accept a single command line, enter `npx -y @minecraft-skills/mcp`.
+Restart the client and try this request.
 
-## Optional Evaluation History
+> Use the minecraft-skills MCP server to look up the pack format for a Java 1.21 data pack.
 
-Maintainers and contributors can explicitly opt in to local MCP tool evaluation history with
-`minecraft-skills evaluation enable`. It is disabled by default, stores raw tool requests and
-responses only under `~/.minecraft-skills/evaluation`, and never uploads records or creates issues
-automatically. See [Optional Evaluation History](docs/EVALUATION_HISTORY.md) for privacy guidance,
-project-level opt-out, scoring, search, deletion, and the manual sanitized-feedback workflow.
+Look for a call to `get_pack_format` with `{"version":"1.21","domain":"datapack"}`.
+The result should include `"format": 48`.
 
-## Agent Skills
+The [client guide](https://minecraft-skills.s7a.dev/agents.html#connect-an-mcp-client)
+shows how to open a skill as an MCP resource. See the
+[MCP reference](https://minecraft-skills.s7a.dev/mcp.html) for tools, resources and prompts.
 
-Clients that support external skills can use the bundled skill folders:
+## Run a check yourself
 
-- [`skills/minecraft-datapacks`](packages/data/data/skills/minecraft-datapacks)
-- [`skills/minecraft-resourcepacks`](packages/data/data/skills/minecraft-resourcepacks)
-- [`skills/minecraft-paper-plugins`](packages/data/data/skills/minecraft-paper-plugins)
+To find the `pack.mcmeta` format for a Java 1.21 data pack, run this in a terminal.
+
+```sh
+npx minecraft-skills minecraft pack-format 1.21 datapack
+```
+
+The JSON result includes `"format": 48`. The
+[sample data pack](https://minecraft-skills.s7a.dev/getting-started.html#data-packs)
+uses that format. Try it to see which line calls `demo:welcome` and how to fix the
+missing function.
 
 ## Documentation
 
-- [Usage](docs/USAGE.md): CLI commands, MCP capabilities, package APIs, cache behavior, and
-  authoring workflows.
-- [Version Support](docs/VERSION_SUPPORT.md): bundled and downloadable data by Minecraft version.
-- [Source Strategy](docs/SOURCE_STRATEGY.md): source tiers, redistribution rules, and claim wording.
-- [RCON](docs/RCON.md): configuration and permission presets.
-- [Optional Evaluation History](docs/EVALUATION_HISTORY.md): opt-in local MCP request, response,
-  and quality records for improving minecraft-skills.
-- [Mixin Configuration Validation](docs/MIXIN_CONFIG_VALIDATION.md): validator scope and limits.
-- [WAVE Audio Inspection](docs/WAVE_AUDIO_INSPECTION.md): parser and signal-metric boundaries.
-- [Changelog](CHANGELOG.md): release history.
-
-## Packages
-
-- [`minecraft-skills`](packages/cli): command-line interface.
-- [`@minecraft-skills/mcp`](packages/mcp): MCP server for AI clients.
-- [`@minecraft-skills/catalog`](packages/catalog): validated read APIs.
-- [`@minecraft-skills/lint`](packages/lint) provides offline checks and GitHub annotations.
-- [`@minecraft-skills/data`](packages/data): versioned data and Agent Skills.
-- [`@minecraft-skills/rcon`](packages/rcon): RCON configuration and execution utilities.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, maintainer workflows, data regeneration, and
-release checks.
+- [Minecraft Skills documentation](https://minecraft-skills.s7a.dev/)
+- [Version coverage](https://minecraft-skills.s7a.dev/version-support.html)
+- [Offline checks and GitHub Actions](https://minecraft-skills.s7a.dev/lint.html)
+- [Package APIs](https://minecraft-skills.s7a.dev/usage.html#package-apis)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)

@@ -1,0 +1,108 @@
+:root {
+  --vp-c-brand-1: #276143;
+  --vp-c-brand-2: #397d50;
+  --vp-c-brand-3: #266345;
+  --vp-c-brand-soft: #31865117;
+  --vp-c-bg-alt: #f6f8f5;
+  --vp-c-text-1: #1d3025;
+  --vp-c-text-2: #495a50;
+  --vp-code-block-bg: #f4f7f4;
+}
+
+.dark {
+  --vp-c-brand-1: #91dfaa;
+  --vp-c-brand-2: #68c88a;
+  --vp-c-bg-alt: #141b17;
+  --vp-c-bg: #1a221d;
+  --vp-c-text-1: #eaf3ec;
+  --vp-c-text-2: #bdcdc2;
+  --vp-code-block-bg: #111914;
+}
+
+.VPNavBarTitle .logo {
+  height: 30px;
+}
+
+.vp-doc a {
+  text-underline-offset: 0.18em;
+}
+
+.vp-doc :is(p, li, td, h2, h3, h4) {
+  overflow-wrap: anywhere;
+}
+
+.vp-doc th {
+  white-space: nowrap;
+}
+
+.vp-doc table:has(th:nth-child(2):last-child) td {
+  min-width: min(12rem, 42vw);
+}
+
+/* Keep the release visible while scrolling the support matrix horizontally. */
+.vp-doc #version-table + table :is(td, th) {
+  white-space: nowrap;
+  padding: 8px 12px;
+}
+
+.vp-doc #version-table + table :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--vp-c-bg-alt);
+  font-weight: 600;
+}
+
+.overview .VPDoc .content-container {
+  max-width: 790px;
+  margin: auto;
+}
+
+.vp-doc .intro h1 {
+  font-size: clamp(36px, 5vw, 54px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.vp-doc .intro p {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+  text-wrap: balance;
+}
+
+.vp-doc .intro ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-doc .intro li {
+  margin: 0;
+}
+
+.vp-doc .intro li a {
+  display: block;
+  padding: 7px 17px;
+  border-radius: 8px;
+  background: var(--vp-c-brand-3);
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vp-doc .intro li + li a {
+  background: var(--vp-c-default-3);
+  color: var(--vp-c-text-1);
+}
+
+.vp-doc .intro li a:hover {
+  background: #184830;
+}
+
+.vp-doc .intro li + li a:hover {
+  background: var(--vp-c-default-1);
+}

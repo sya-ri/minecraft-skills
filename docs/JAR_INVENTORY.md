@@ -1,8 +1,9 @@
-# JAR Inventory and Comparison
+# Compare JAR inventories
 
-Use a common inventory to compare local Fabric mods, Paper/Bukkit plugins and Velocity plugins
-without treating file names or unknown metadata as plugin versions. Collection reads and hashes
-local bytes; comparison operates on extracted records and never loads plugin code.
+Use `inventory` for the contents of a plugin or mod directory. Use `diff` with two
+directories to check which Fabric mods, Paper or Bukkit plugins and Velocity plugins
+changed between deployments. The CLI reads archive metadata and hashes without
+loading the code. Renaming a file alone doesn't establish that the plugin version changed.
 
 ```sh
 minecraft-skills minecraft jars inventory ./plugins

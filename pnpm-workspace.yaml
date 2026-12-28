@@ -1,3 +1,6 @@
 packages:
   - "packages/*"
 verifyDepsBeforeRun: false
+allowBuilds:
+  # pnpm installs the platform binary from the lockfile, so no postinstall download is needed.
+  esbuild: false

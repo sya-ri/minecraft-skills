@@ -1,12 +1,13 @@
-# Mixin Configuration Validation
+# Validate a Mixin configuration
 
-`minecraft-skills` provides a bounded, offline preflight for SpongePowered Mixin configuration
-JSON. It validates configuration shape and reports evidence for referenced resources and classes
-against optional entry paths from one supplied archive.
+Check a SpongePowered Mixin JSON file on its own or compare its class and resource
+references with the entries in a built archive. A successful file check still leaves
+runtime application and target compatibility to test.
 
-## Interfaces
+## Check classes and resources
 
-CLI:
+Run the first command for the configuration alone. For the second, provide paths
+from one archive. Only declare the list complete if it includes every entry.
 
 ```sh
 minecraft-skills minecraft validate-mixin-config example.mixins.json
@@ -21,13 +22,13 @@ minecraft-skills minecraft validate-mixin-config example.mixins.json \
 ["example.refmap.json", "com/example/mixin/ExampleMixin.class"]
 ```
 
-Catalog:
+Pass the same inputs to the TypeScript API.
 
 ```ts
 import { validateMixinConfig } from "@minecraft-skills/catalog";
 
 const result = validateMixinConfig({
-  config: rawJsonText,
+  config: JSON.stringify({ package: "com.example.mixin", mixins: ["ExampleMixin"] }),
   archiveEntries: ["com/example/mixin/ExampleMixin.class"],
   archiveEntriesComplete: true,
 });

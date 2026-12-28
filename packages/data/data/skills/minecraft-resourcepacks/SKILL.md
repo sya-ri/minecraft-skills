@@ -1,39 +1,47 @@
 ---
 
 name: minecraft-resourcepacks
-description: Create, review, validate or migrate Java Edition resource packs and embedded assets, including models, textures, animations, fonts, sounds, translations and pack.mcmeta.
+description: Create, review, debug or migrate Minecraft Java Edition resource packs and mod assets under assets/. Use for item and block models, textures, animations, fonts, sounds, translations and resource pack metadata.
 ---
 
 # Minecraft Resourcepacks
 
-Use the requested Java Edition release or the project's pinned target. If neither is known,
-state the assumption when using `minecraft-skills minecraft latest`. Keep the source and
-destination separate for migrations.
+Identify the requested Java Edition release, active pack order and root containing `assets/`.
+A root `pack.mcmeta` alone doesn't identify the pack type. Ask when the target is unclear
+and affects the fix. For a request for the latest release, resolve
+`minecraft-skills minecraft latest` and record which release you used.
 
-## Choose the check that answers the request
+## Find the first broken link
 
-- **Existing assets** — Run `minecraft-skills resourcepack validate-project <version> <root>`
-  on the directory containing `assets/`. Trace a missing asset from the blockstate or item
-  definition through the model, parent and texture variable to the exact PNG. Check namespace,
-  path case and the adjacent `.png.mcmeta`. For embedded mod assets, append
-  `--embedded-assets` and verify external references against the supplying mod.
-  If a local scan hits a limit, adjust only the affected budget with `--max-text-bytes`,
-  `--max-content-nodes` or `--max-model-graph-operations` and rerun the full check.
-- **Invisible or clipped textures** — Use `minecraft-skills resourcepack inspect-png-alpha <png> --require-nonempty`.
-  Compare decoded pixels with the requested dimensions, transparency and colors. Check scaling,
-  atlas sampling and clipping in the target client when available.
-- **Translations** — Compare actual locale files with
-  `minecraft-skills resourcepack validate-translations <version> <files...> --pack-root <root> --reference-locale en_us --required-locale ja_jp`.
-  Substitute the requested locales. Check that the comparison actually ran.
-  Keep placeholders and intentional fallback behavior intact.
-- **Create or migrate** — Resolve `minecraft-skills minecraft pack-format <version> resourcepack`
-  and check the target paths in [versioning](references/versioning.md). For upgrades use
-  `minecraft-skills resourcepack migration-plan <from> <to>`, then validate the destination.
+Run `minecraft-skills resourcepack validate-project <version> <root>`. For mod resources,
+use the directory above `assets/` and append `--embedded-assets`. Identify which mod or
+pack supplies external references. If the scan stops early, check the
+[reported limit](references/versioning.md#incomplete-scans) before drawing conclusions.
 
-To find a scenario ID, try `minecraft-skills resourcepack search-scenarios model --limit 3`.
-Choose a matching ID for `minecraft-skills resourcepack plan <scenario-id> <version>`.
-The plan includes preflight and evidence. Preserve identifiers, paths and literals.
-Reply in the user's requested language.
+- For a missing model, follow the item definition or blockstate through each parent and
+  texture variable. Check namespace and case. For example, `demo:item/wand` as a texture
+  points to `assets/demo/textures/item/wand.png`. As a model it points to a different file.
+- For blank or clipped art, run
+  `minecraft-skills resourcepack inspect-png-alpha <png> --require-nonempty`. Compare visible
+  bounds, dimensions and colors with the request. Check the [animation frames](references/versioning.md#textures-and-sounds)
+  in the adjacent `.png.mcmeta`.
+- For missing text, [compare the requested locales](references/versioning.md#translations).
+  Preserve placeholders and intentional fallback behavior.
+- For missing audio, follow the event in `sounds.json` to the [sound file](references/versioning.md#textures-and-sounds)
+  and check which pack defines it.
 
-Report the target, broken reference and any incomplete checks. For a visual or sound change,
-distinguish file validation from reloading the pack and observing the affected asset in game.
+For a wider model review, run `minecraft-skills resourcepack search-scenarios model --limit 3`.
+Pass a matching ID to `minecraft-skills resourcepack plan <scenario-id> <version>` to get
+the preflight and evidence for your target client.
+
+## Create or migrate assets
+
+Look up `minecraft-skills minecraft pack-format <version> resourcepack` and the
+[target paths](references/versioning.md#paths-and-models) before writing files. For an upgrade,
+use `minecraft-skills resourcepack migration-plan <from> <to>` and validate the assembled
+destination pack. Preserve the original files during a review.
+
+After a fix, rerun the failing check. If a test client is available, reload with the same
+pack order and examine the affected item, animation or sound. Report the target, first broken
+reference, expected path and what you observed in the user's language. Say which visual or
+audio checks still need a client.

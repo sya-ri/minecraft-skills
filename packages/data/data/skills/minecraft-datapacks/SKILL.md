@@ -1,38 +1,43 @@
 ---
 
 name: minecraft-datapacks
-description: Create, review, validate or migrate Java Edition data packs, including functions, command paths, tags, recipes, advancements and pack.mcmeta.
+description: Create, review, debug or migrate Minecraft Java Edition data packs. Use for data/ files, .mcfunction commands, load and tick tags, recipes, advancements and data pack metadata.
 ---
 
 # Minecraft Datapacks
 
-Use the requested Java Edition release or the project's pinned target. If neither is known,
-state the assumption when using `minecraft-skills minecraft latest`. A pack format can cover
-multiple releases. For a migration, keep the source and destination separate.
+Find the pack root and the requested or pinned Java Edition release. A root `pack.mcmeta`
+can describe either pack type, and a format can span releases. If the files don't settle
+which type or version matters, ask before changing paths. For a request targeting the
+latest release, resolve `minecraft-skills minecraft latest` and name the version you used.
 
-## Choose the check that answers the request
+## Trace the failing behavior
 
-- **Files on disk** — Run `minecraft-skills datapack validate-project <version> <root>`
-  from the directory containing `pack.mcmeta` or pass that directory as the root. Check function
-  calls, load/tick tags, advancement parents and cycles. Use
-  `--allow-merged-namespace-dependencies` only when other packs contribute to a local namespace.
-- **Command or function** — Start with `minecraft-skills datapack commands <version> --prefix <root>`.
-  For a specific argument, see [versioning](references/versioning.md). Preserve selectors, quoting
-  and namespace IDs. Check whether a scheduled or tagged function actually runs in the intended
-  execution context.
-- **Recipe** — For a fixed output, add `--expect-recipe <recipe>=<item>,<count>` to
-  `validate-project` using the requested result. Check ingredients separately. For a shaped
-  recipe, try valid offsets and mirrors, then remove or add an ingredient and confirm the craft fails.
-- **Create or migrate** — Check `minecraft-skills minecraft pack-format <version> datapack`
-  and the target's directory names. Use `minecraft-skills datapack migration-plan <from> <to>`
-  for changes, then validate the resulting files against the destination. Look up a specific
-  JSON shape only if the task needs it.
+Start with `minecraft-skills datapack validate-project <version> <root>` on an existing
+pack. Follow the first relevant diagnostic from its `path` to its `reference`. For example,
+a call to `demo:welcome` in `start.mcfunction` can point to a missing `welcome.mcfunction`.
+Check who supplies the namespace before adding a file.
 
-To find a scenario ID, try `minecraft-skills datapack search-scenarios function --limit 3`.
-Choose a matching ID for `minecraft-skills datapack plan <scenario-id> <version>`.
-The plan includes preflight and evidence. Preserve identifiers, paths and literals.
-Reply in the user's requested language.
+- For a function that never runs, trace the load or tick tag, call or schedule to the
+  function. Check executor, position, dimension and conditions. Look up the
+  [argument path](references/versioning.md#commands-and-functions) if the syntax is in doubt.
+- For a recipe, compare the declared result with the requested item and count. Check
+  [ingredients and crafting behavior](references/versioning.md#recipes) independently.
+- For a broken advancement, follow its parent chain and check for a missing parent or cycle.
+  For a tag shared across packs, inspect [pack order](references/versioning.md#tags-and-dependencies).
 
-Report the target, failing file and reference, and any checks that remain incomplete. Static
-checks cannot establish runtime success. When an authorized test world is available, reload
-and exercise the affected entry point with a known input and expected result.
+For a command review that spans several functions, find a matching scenario with
+`minecraft-skills datapack search-scenarios function --limit 3` and use its ID in
+`minecraft-skills datapack plan <scenario-id> <version>` for the target preflight and evidence.
+
+## Create or migrate a pack
+
+Check `minecraft-skills minecraft pack-format <version> datapack` and the
+[target paths and JSON shapes](references/versioning.md#paths-and-json-files) before writing.
+For an upgrade, run `minecraft-skills datapack migration-plan <from> <to>`. Keep the two
+releases separate and validate the finished pack against the destination.
+
+Keep a review read-only. For a requested fix, preserve namespace IDs, selectors, quoting and
+unrelated files. Rerun the failing check. If authorized to test in a world, reload and
+exercise the actual entry point with a known input. In the user's language, identify the
+target, file, cause and result. State which references or runtime effects remain unverified.

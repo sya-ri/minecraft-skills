@@ -1,4 +1,4 @@
 interface:
   display_name: "Minecraft Datapacks"
-  short_description: "Version-aware Java data pack help"
-  default_prompt: "Use $minecraft-datapacks to review or migrate this Java Edition data pack for a target Minecraft version."
+  short_description: "Trace missing functions, tags and recipe errors"
+  default_prompt: "Use $minecraft-datapacks to review this data pack for its target release. Trace one broken reference to the caller and explain how to verify the fix."

@@ -15,6 +15,37 @@ CI=true mise exec -- pnpm run check
 The root `pnpm test` ends with one full scan through the built maintainer CLI. Use
 `pnpm validate` to run that scan on its own.
 
+## Documentation
+
+Write the [documentation](https://minecraft-skills.s7a.dev/) for someone using the
+package. Start with a working example and verify it against the package tarball.
+Record pending release notes in the [changelog](CHANGELOG.md#unreleased). Keep the root
+and npm READMEs short enough to try the first example. Put option details and limits in the
+[CLI](docs/USAGE.md), [MCP](docs/mcp.md) or [TypeScript](docs/catalog.md) reference.
+
+```sh
+mise exec -- pnpm docs:dev
+mise exec -- pnpm docs:build
+mise exec -- pnpm docs:preview
+```
+
+Use `docs:dev` while editing. The build writes `docs/.vitepress/dist/` and checks
+internal links, README links to the site, heading IDs and assets. Preview that build and check the edited route on a narrow screen. Only
+commit the sources and lockfiles.
+
+- Edit [the overview](docs/README.md) and guides in `docs/`. Use relative Markdown links
+  so readers can also follow them on GitHub. Add new pages to `docs/.vitepress/config.mts`.
+- Edit this file and `CHANGELOG.md` at the repository root. VitePress includes them
+  directly. The version table in `docs/VERSION_SUPPORT.md` comes from the data refresh.
+- For agent changes, update the [setup guide](docs/agents.md) when the installation,
+  examples or expected results change. Check the [packaged skill files](#skill-payloads).
+
+The Documentation workflow builds and checks pull requests. A push to `main` or a manual
+run on `main` publishes the generated site to GitHub Pages. The Pages source is GitHub
+Actions and the custom domain is `minecraft-skills.s7a.dev`. After changing a workflow
+dependency, run `gh actions-lock` and commit the updated `.github/workflows/actions.lock`.
+Use `gh actions-lock --verify-local` to check it without contacting GitHub.
+
 ## Evaluation Feedback
 
 The optional evaluation-history feature can record raw MCP tool arguments and results locally for
@@ -121,6 +152,21 @@ dispatcher and the skill checks share the grouped commands in
 `packages/catalog/src/cliCommands.ts`. When adding a command, update dispatch, help, and a
 CLI test together. Keep task-specific instructions in the skill and detailed examples in
 its linked references. Exercise the shortest applicable path on a failing and repaired input.
+
+Use an empty output directory to review the files an agent will receive. For example,
+after `pnpm build`, export a skill and compare it with the source directory.
+
+```sh
+out=$(mktemp -d)
+node packages/cli/dist/cli.mjs skill write minecraft-datapacks --output "$out"
+diff -ru packages/data/data/skills/minecraft-datapacks "$out/minecraft-datapacks"
+node packages/lint/dist/cli.mjs skill "$out/minecraft-datapacks"
+```
+
+To try the local MCP build, set the client's command to `node` with the absolute path to
+`packages/mcp/dist/server.mjs` as its only argument. Follow the
+[connection check](docs/agents.md#connect-an-mcp-client) and confirm that the skill
+resource matches the exported `SKILL.md`.
 
 ## Downloadable Data Manifest
 

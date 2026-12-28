@@ -1,18 +1,27 @@
 # RCON
 
-minecraft-skills can run Minecraft RCON commands for local or configured servers. RCON is disabled
-until a profile is configured. Secrets should stay in environment variables, not in the repository.
+Use RCON to send a console command to a Minecraft server you administer.
+Connections are disabled until a profile is configured. Keep the password in the
+server environment or your secret manager.
 
-## Quick Start
+## Check a profile
 
-Create a local config:
+Create a local read-only profile. Inspect the generated host and port before proceeding.
 
 ```sh
 minecraft-skills rcon init --config ./.minecraft-skills/rcon.json --preset readonly
-export MINECRAFT_SKILLS_RCON_PASSWORD='your-rcon-password'
-minecraft-skills rcon status --config ./.minecraft-skills/rcon.json
-minecraft-skills rcon run list --config ./.minecraft-skills/rcon.json
 ```
+
+Provide `MINECRAFT_SKILLS_RCON_PASSWORD` in the CLI's environment. Then check the
+selected configuration.
+
+```sh
+minecraft-skills rcon status --config ./.minecraft-skills/rcon.json
+```
+
+Once the intended server and profile are configured, use
+`minecraft-skills rcon run list --config ./.minecraft-skills/rcon.json` to request
+the player list from that server.
 
 If the target config already exists, `rcon init` returns a warning and does not overwrite it. Pass
 `--force` only when you intentionally want to replace the file.
@@ -64,7 +73,6 @@ export MINECRAFT_SKILLS_RCON_CONFIG=./.minecraft-skills/rcon.json
 export MINECRAFT_SKILLS_RCON_PROFILE=local
 export MINECRAFT_SKILLS_RCON_HOST=127.0.0.1
 export MINECRAFT_SKILLS_RCON_PORT=25575
-export MINECRAFT_SKILLS_RCON_PASSWORD='your-rcon-password'
 export MINECRAFT_SKILLS_RCON_PRESET=readonly
 export MINECRAFT_SKILLS_RCON_TIMEOUT_MS=2000
 ```
@@ -94,6 +102,29 @@ Preset summary:
 - `guarded`: `defaultMode: "allow"` with stop/restart/save, op/deop, ban/pardon/kick, and whitelist
   commands denied even when nested behind `execute`.
 - `full`: `defaultMode: "allow"` with no built-in deny rules.
+
+## Node.js API
+
+Install `@minecraft-skills/rcon` with `pnpm add @minecraft-skills/rcon`.
+Use `createRconConfig` to write a profile or use the file from
+[Check a profile](#check-a-profile). Inspect the selected profile before sending
+any commands.
+
+```ts
+import { getRconConfigStatus } from "@minecraft-skills/rcon";
+
+const configPath = "./.minecraft-skills/rcon.json";
+const status = getRconConfigStatus({ configPath });
+console.log(status.configured, status.profile, status.missing);
+```
+
+`configured` means the profile has the required settings. It does not test the connection.
+To check a command locally, pass the profile's permission rules to `evaluateRconPermission`.
+For example, `evaluateRconPermission("list", { preset: "readonly" }).allowed` returns `true`.
+
+On a server you administer, `runRconCommand({ configPath, command: "list" })` returns a
+promise. Await it and check `result.permissionDecision.allowed` before reading
+`result.response`. A denied command returns a decision without contacting the server.
 
 ## MCP
 

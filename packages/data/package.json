@@ -19,7 +19,7 @@
   "bugs": {
     "url": "https://github.com/sya-ri/minecraft-skills/issues"
   },
-  "homepage": "https://github.com/sya-ri/minecraft-skills#readme",
+  "homepage": "https://minecraft-skills.s7a.dev/catalog.html#data-files-and-cache",
   "engines": {
     "node": ">=22.12"
   },

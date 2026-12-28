@@ -1,4 +1,4 @@
 interface:
   display_name: "Minecraft Paper Plugins"
-  short_description: "Paper plugin API and event guidance"
-  default_prompt: "Use $minecraft-paper-plugins to review or migrate this Paper plugin for a target Minecraft version."
+  short_description: "Check Paper plugin JARs, API calls and event handling"
+  default_prompt: "Use $minecraft-paper-plugins to review this plugin against the project's Paper dependency. Check the packaged entry point and explain what still needs a server test."

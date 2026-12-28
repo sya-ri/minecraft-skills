@@ -1,10 +1,13 @@
-# Java Target Inspection
+# Check Java compatibility
 
-This offline inspection finds Java classfile target requirements throughout a JAR, including helper
-and shaded classes that a plugin entrypoint check would miss. It can explain classfile version
-mismatches without loading code, extracting files, or inferring Minecraft/plugin API compatibility.
+If the server reports `UnsupportedClassVersionError`, compare every class in the built
+JAR with the server's Java runtime. A shaded library can require a newer Java release
+than the plugin entry point. This scan reads class headers without loading the plugin.
 
-## Interfaces
+## Inspect a JAR
+
+Use the Java runtime release for `--java`. Only include `--enable-preview` if the server
+also runs with preview features enabled.
 
 ```sh
 minecraft-skills minecraft inspect-java-targets ./example.jar --java 21

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- [Minecraft Skills documentation](https://minecraft-skills.s7a.dev/) with a sample pack,
+  agent setup and searchable CLI, MCP and TypeScript references.
 - Offline `@minecraft-skills/lint` package and `minecraft-skills-lint` executable with text, JSON
   and GitHub Actions output for packs, embedded assets, JARs, Mixin, properties and skill folders.
 - Project checks now cover command names, recognized asset JSON, embedded dependencies
@@ -135,7 +137,7 @@ All notable changes to this project are documented here.
 - Catalog search option types now reflect accepted enum values, including `edition: "java"`.
   Validate external inputs before passing them to the typed API. The shared definitions are
   available as `searchInputs` and their MCP-compatible schemas as `searchInputJsonSchemas`;
-  see the [Catalog search contract](packages/catalog/README.md#search-inputs).
+  see the [Catalog search contract](docs/catalog.md#search-inputs).
 
 ### Documentation
 
