@@ -64,73 +64,73 @@ describe("explicit Paper member data recovery", () => {
     rmSync(cacheDir, { recursive: true, force: true });
   });
 
-  it.each(
-    queries,
-  )("requires opt-in and recovers $type $contains from exactly one surface", async (query) => {
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response(body));
-    vi.stubGlobal("fetch", fetchMock);
+  it.each(queries)(
+    "requires opt-in and recovers $type $contains from exactly one surface",
+    async (query) => {
+      const fetchMock = vi.fn<typeof fetch>(async () => new Response(body));
+      vi.stubGlobal("fetch", fetchMock);
 
-    expect(() => searchPaperMembers(query)).toThrow("No available Paper API surface");
-    await expect(searchPaperMembersWithData(query)).rejects.toThrow(
-      "minecraft-skills data fetch paper-api-surface --version 26.2",
-    );
-    await expect(searchPaperMembersWithData({ ...query, fetchMissing: false })).rejects.toThrow(
-      "fetchMissing:true",
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(listCachedDataFiles()).toEqual([]);
+      expect(() => searchPaperMembers(query)).toThrow("No available Paper API surface");
+      await expect(searchPaperMembersWithData(query)).rejects.toThrow(
+        "minecraft-skills data fetch paper-api-surface --version 26.2",
+      );
+      await expect(searchPaperMembersWithData({ ...query, fetchMissing: false })).rejects.toThrow(
+        "fetchMissing:true",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(listCachedDataFiles()).toEqual([]);
 
-    const result = await searchPaperMembersWithData({ ...query, fetchMissing: true });
-    expect(result.version).toBe("26.2");
-    expect(result.matchedMembers).toBeGreaterThan(0);
-    expect(
-      result.members.every((member) =>
-        member.name.toLowerCase().includes(query.contains.toLowerCase()),
-      ),
-    ).toBe(true);
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(entry?.url, {
-      signal: expect.any(AbortSignal),
-    });
-    expect(listCachedDataFiles().map((file) => file.path)).toEqual([path]);
-    expect(searchPaperMembers(query)).toEqual(result);
-    expect(await searchPaperMembersWithData({ ...query, fetchMissing: true })).toEqual(result);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+      const result = await searchPaperMembersWithData({ ...query, fetchMissing: true });
+      expect(result.version).toBe("26.2");
+      expect(result.matchedMembers).toBeGreaterThan(0);
+      expect(
+        result.members.every((member) =>
+          member.name.toLowerCase().includes(query.contains.toLowerCase()),
+        ),
+      ).toBe(true);
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(entry?.url, {
+        signal: expect.any(AbortSignal),
+      });
+      expect(listCachedDataFiles().map((file) => file.path)).toEqual([path]);
+      expect(searchPaperMembers(query)).toEqual(result);
+      expect(await searchPaperMembersWithData({ ...query, fetchMissing: true })).toEqual(result);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
-  it.each([
-    "latest",
-    "latest-release",
-  ])("resolves %s before choosing the exact manifest entry", async (version) => {
-    const latest = JSON.parse(readDataText("java/paper.json")).latest.minecraftVersion as string;
-    const latestPath = `java/paper-api-surfaces/${latest}.json`;
-    const latestEntry = manifest.downloadable.find((candidate) => candidate.path === latestPath);
-    const latestBody = readDataText(latestPath).replaceAll("\r\n", "\n");
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response(latestBody));
-    const result = await searchPaperMembersWithData({
-      version,
-      type: "JavaPlugin",
-      contains: "onDisable",
-      fetchMissing: true,
-      fetch: fetchMock,
-    });
-    expect(result.version).toBe(latest);
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(latestEntry?.url, {
-      signal: expect.any(AbortSignal),
-    });
-  });
+  it.each(["latest", "latest-release"])(
+    "resolves %s before choosing the exact manifest entry",
+    async (version) => {
+      const latest = JSON.parse(readDataText("java/paper.json")).latest.minecraftVersion as string;
+      const latestPath = `java/paper-api-surfaces/${latest}.json`;
+      const latestEntry = manifest.downloadable.find((candidate) => candidate.path === latestPath);
+      const latestBody = readDataText(latestPath).replaceAll("\r\n", "\n");
+      const fetchMock = vi.fn<typeof fetch>(async () => new Response(latestBody));
+      const result = await searchPaperMembersWithData({
+        version,
+        type: "JavaPlugin",
+        contains: "onDisable",
+        fetchMissing: true,
+        fetch: fetchMock,
+      });
+      expect(result.version).toBe(latest);
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(latestEntry?.url, {
+        signal: expect.any(AbortSignal),
+      });
+    },
+  );
 
-  it.each([
-    "../26.2",
-    "future-version",
-    "26.2/../../other",
-  ])("does not fetch or fall back for unsupported input %s", async (version) => {
-    const fetchMock = vi.fn<typeof fetch>();
-    await expect(
-      searchPaperMembersWithData({ version, fetchMissing: true, fetch: fetchMock }),
-    ).rejects.toThrow("No bundled Paper API surface");
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(listCachedDataFiles()).toEqual([]);
-  });
+  it.each(["../26.2", "future-version", "26.2/../../other"])(
+    "does not fetch or fall back for unsupported input %s",
+    async (version) => {
+      const fetchMock = vi.fn<typeof fetch>();
+      await expect(
+        searchPaperMembersWithData({ version, fetchMissing: true, fetch: fetchMock }),
+      ).rejects.toThrow("No bundled Paper API surface");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(listCachedDataFiles()).toEqual([]);
+    },
+  );
 
   it("requires a unique matching manifest entry and never widens the download", async () => {
     const fetchMock = vi.fn<typeof fetch>();
@@ -177,18 +177,20 @@ describe("explicit Paper member data recovery", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    0,
-    -1,
-    501,
-    1.5,
-    Number.NaN,
-  ])("rejects limit %s before any opt-in cache write", async (limit) => {
-    const fetchMock = vi.fn<typeof fetch>();
-    await expect(
-      searchPaperMembersWithData({ version: "26.2", limit, fetchMissing: true, fetch: fetchMock }),
-    ).rejects.toThrow(/limit must/i);
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(listCachedDataFiles()).toEqual([]);
-  });
+  it.each([0, -1, 501, 1.5, Number.NaN])(
+    "rejects limit %s before any opt-in cache write",
+    async (limit) => {
+      const fetchMock = vi.fn<typeof fetch>();
+      await expect(
+        searchPaperMembersWithData({
+          version: "26.2",
+          limit,
+          fetchMissing: true,
+          fetch: fetchMock,
+        }),
+      ).rejects.toThrow(/limit must/i);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(listCachedDataFiles()).toEqual([]);
+    },
+  );
 });

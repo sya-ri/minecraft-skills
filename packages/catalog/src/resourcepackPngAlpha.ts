@@ -64,10 +64,7 @@ export type ResourcepackPngTransparentMargins = {
 
 /** PNG mechanism from which decoded alpha facts were derived. */
 export type ResourcepackPngAlphaTransparencySource =
-  | "alpha-channel"
-  | "trns-palette"
-  | "trns-color-key"
-  | "implicit-opaque";
+  "alpha-channel" | "trns-palette" | "trns-color-key" | "implicit-opaque";
 
 /** Completion state for pixel inspection, independent of nested structural validation. */
 export type ResourcepackPngAlphaInspectionStatus = "complete" | "invalid" | "indeterminate";

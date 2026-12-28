@@ -232,8 +232,7 @@ export interface ReadEvaluationRecordsResult {
 }
 
 export type DeleteEvaluationRecordsOptions =
-  | { ids: readonly string[]; all?: never }
-  | { all: true; ids?: never };
+  { ids: readonly string[]; all?: never } | { all: true; ids?: never };
 
 export interface DeleteEvaluationRecordsResult {
   deleted: string[];

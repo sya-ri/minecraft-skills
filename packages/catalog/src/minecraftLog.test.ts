@@ -6,31 +6,30 @@ import {
 } from "./minecraftLog.js";
 
 describe("Minecraft log analysis", () => {
-  it.each([
-    "",
-    "2026-10-24T12:00:00Z ",
-    "Client tests\tRun client\t2026-10-24T12:00:00Z ",
-  ])("extracts error-annotated exception branches without changing indentation with prefix %j", (prefix) => {
-    const lines = [
-      "java.lang.RuntimeException: resource failed",
-      "\tat example.Client.render(Client.java:10)",
-      "\tSuppressed: java.io.IOException: cleanup failed",
-      "\t\tCaused by: java.lang.IllegalStateException: cleanup cause",
-      "\t\t\tat example.Resource.close(Resource.java:11)",
-      "Caused by: java.io.FileNotFoundException: missing resource",
-      "\tat example.Resource.load(Resource.java:12)",
-    ];
-    const plain = analyzeMinecraftLog({ text: lines.join("\n") });
-    const annotated = analyzeMinecraftLog({
-      text: lines
-        .map((line, index) => prefix + (index % 2 === 0 ? "##[error]" : "") + line)
-        .join("\n"),
-    });
+  it.each(["", "2026-10-24T12:00:00Z ", "Client tests\tRun client\t2026-10-24T12:00:00Z "])(
+    "extracts error-annotated exception branches without changing indentation with prefix %j",
+    (prefix) => {
+      const lines = [
+        "java.lang.RuntimeException: resource failed",
+        "\tat example.Client.render(Client.java:10)",
+        "\tSuppressed: java.io.IOException: cleanup failed",
+        "\t\tCaused by: java.lang.IllegalStateException: cleanup cause",
+        "\t\t\tat example.Resource.close(Resource.java:11)",
+        "Caused by: java.io.FileNotFoundException: missing resource",
+        "\tat example.Resource.load(Resource.java:12)",
+      ];
+      const plain = analyzeMinecraftLog({ text: lines.join("\n") });
+      const annotated = analyzeMinecraftLog({
+        text: lines
+          .map((line, index) => prefix + (index % 2 === 0 ? "##[error]" : "") + line)
+          .join("\n"),
+      });
 
-    expect(annotated.exceptionChains).toEqual(plain.exceptionChains);
-    expect(annotated.stackFrameTotal).toBe(3);
-    expect(annotated.analysisComplete).toBe(true);
-  });
+      expect(annotated.exceptionChains).toEqual(plain.exceptionChains);
+      expect(annotated.stackFrameTotal).toBe(3);
+      expect(annotated.analysisComplete).toBe(true);
+    },
+  );
 
   it("counts error annotation prefixes in bounds and redacts the complete payload", () => {
     const text = "2026-10-24T12:00:00Z ##[error]java.lang.RuntimeException: peer=203.0.113.42";
@@ -56,35 +55,35 @@ describe("Minecraft log analysis", () => {
     }
   });
 
-  it.each([
-    "",
-    "Client tests\tRun client\t",
-  ])("extracts CI-wrapped Minecraft events and crash traces with wrapper %j", (wrapper) => {
-    const lines = [
-      "[11:18:33] [Render thread/ERROR]: java.lang.RuntimeException: resource failed",
-      "\tat example.Client.render(Client.java:10)",
-      "\tSuppressed: java.io.IOException: cleanup failed",
-      "\t\tCaused by: java.lang.IllegalStateException: cleanup cause",
-      "\t\t\tat example.Resource.close(Resource.java:11)",
-      "Caused by: java.io.FileNotFoundException: example:textures/gui/test.png",
-      "\tat example.Resource.load(Resource.java:12)",
-      "\t... 2 more",
-      "---- Minecraft Crash Report ----",
-      "Description: Rendering screen",
-      "Minecraft Version: 26.3",
-    ];
-    const plain = analyzeMinecraftLog({ text: lines.join("\n") });
-    const wrapped = analyzeMinecraftLog({
-      text: lines.map((line) => `${wrapper}2026-10-08T23:55:26.1234567Z ${line}`).join("\r\n"),
-    });
-    expect(wrapped.events).toEqual(plain.events);
-    expect(wrapped.exceptionChains).toEqual(plain.exceptionChains);
-    expect(wrapped.crashReport).toEqual(plain.crashReport);
-    expect(wrapped.platforms).toEqual(plain.platforms);
-    expect(wrapped.stackFrameTotal).toBe(3);
-    expect(wrapped.exceptionChains[0]?.deepestCause?.type).toBe("java.io.FileNotFoundException");
-    expect(wrapped.analysisComplete).toBe(true);
-  });
+  it.each(["", "Client tests\tRun client\t"])(
+    "extracts CI-wrapped Minecraft events and crash traces with wrapper %j",
+    (wrapper) => {
+      const lines = [
+        "[11:18:33] [Render thread/ERROR]: java.lang.RuntimeException: resource failed",
+        "\tat example.Client.render(Client.java:10)",
+        "\tSuppressed: java.io.IOException: cleanup failed",
+        "\t\tCaused by: java.lang.IllegalStateException: cleanup cause",
+        "\t\t\tat example.Resource.close(Resource.java:11)",
+        "Caused by: java.io.FileNotFoundException: example:textures/gui/test.png",
+        "\tat example.Resource.load(Resource.java:12)",
+        "\t... 2 more",
+        "---- Minecraft Crash Report ----",
+        "Description: Rendering screen",
+        "Minecraft Version: 26.3",
+      ];
+      const plain = analyzeMinecraftLog({ text: lines.join("\n") });
+      const wrapped = analyzeMinecraftLog({
+        text: lines.map((line) => `${wrapper}2026-10-08T23:55:26.1234567Z ${line}`).join("\r\n"),
+      });
+      expect(wrapped.events).toEqual(plain.events);
+      expect(wrapped.exceptionChains).toEqual(plain.exceptionChains);
+      expect(wrapped.crashReport).toEqual(plain.crashReport);
+      expect(wrapped.platforms).toEqual(plain.platforms);
+      expect(wrapped.stackFrameTotal).toBe(3);
+      expect(wrapped.exceptionChains[0]?.deepestCause?.type).toBe("java.io.FileNotFoundException");
+      expect(wrapped.analysisComplete).toBe(true);
+    },
+  );
 
   it("keeps transport bytes in limits and sanitizes complete payloads before retention", () => {
     const prefix = "2026-10-08T23:55:26.1234567Z ";
@@ -395,34 +394,33 @@ describe("Minecraft log analysis", () => {
     ]);
   });
 
-  it.each([
-    "",
-    "2026-10-24T12:00:00Z ",
-    "Client tests\tRun client\t2026-10-24T12:00:00Z ",
-  ])("retains explicit game versions from loading and server startup statements with prefix %j", (prefix) => {
-    const lines = [
-      "[12:00:00] [main/INFO]: Loading Minecraft 1.21.2 with Fabric Loader 0.19.5",
-      "[12:00:01] [Server thread/INFO]: Starting integrated minecraft server version 1.21.2",
-      "[12:00:02] [main/INFO]: Loading Minecraft 26.1 with Fabric Loader 0.19.5",
-      "[12:00:03] [Server thread/INFO]: Starting integrated minecraft server version 26.1",
-      "[12:00:04] [Server thread/INFO]: Starting minecraft server version 26.3",
-      "[12:00:05] [Server thread/INFO]: Starting integrated minecraft server version 1.21.11",
-    ];
-    const result = analyzeMinecraftLog({ text: lines.map((line) => prefix + line).join("\n") });
+  it.each(["", "2026-10-24T12:00:00Z ", "Client tests\tRun client\t2026-10-24T12:00:00Z "])(
+    "retains explicit game versions from loading and server startup statements with prefix %j",
+    (prefix) => {
+      const lines = [
+        "[12:00:00] [main/INFO]: Loading Minecraft 1.21.2 with Fabric Loader 0.19.5",
+        "[12:00:01] [Server thread/INFO]: Starting integrated minecraft server version 1.21.2",
+        "[12:00:02] [main/INFO]: Loading Minecraft 26.1 with Fabric Loader 0.19.5",
+        "[12:00:03] [Server thread/INFO]: Starting integrated minecraft server version 26.1",
+        "[12:00:04] [Server thread/INFO]: Starting minecraft server version 26.3",
+        "[12:00:05] [Server thread/INFO]: Starting integrated minecraft server version 1.21.11",
+      ];
+      const result = analyzeMinecraftLog({ text: lines.map((line) => prefix + line).join("\n") });
 
-    expect(result.platforms).toEqual([
-      { platform: "minecraft", version: "1.21.2", line: 1 },
-      { platform: "fabric-loader", version: "0.19.5", line: 1 },
-      { platform: "minecraft", version: "26.1", line: 3 },
-      { platform: "minecraft", version: "26.3", line: 5 },
-      { platform: "minecraft", version: "1.21.11", line: 6 },
-    ]);
-    expect(result.events.map(({ message }) => message)).toEqual(
-      lines.map((line) => line.slice(line.indexOf(": ") + 2)),
-    );
-    expect(result.crashReport).toBeNull();
-    expect(result.analysisComplete).toBe(true);
-  });
+      expect(result.platforms).toEqual([
+        { platform: "minecraft", version: "1.21.2", line: 1 },
+        { platform: "fabric-loader", version: "0.19.5", line: 1 },
+        { platform: "minecraft", version: "26.1", line: 3 },
+        { platform: "minecraft", version: "26.3", line: 5 },
+        { platform: "minecraft", version: "1.21.11", line: 6 },
+      ]);
+      expect(result.events.map(({ message }) => message)).toEqual(
+        lines.map((line) => line.slice(line.indexOf(": ") + 2)),
+      );
+      expect(result.crashReport).toBeNull();
+      expect(result.analysisComplete).toBe(true);
+    },
+  );
 
   it("separates parenthesized loggers from Fabric startup and failure messages", () => {
     const result = analyzeMinecraftLog({

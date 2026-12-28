@@ -25,32 +25,30 @@ describe("Paper member recovery CLI", () => {
     mocks.fetchData.mockReset().mockResolvedValue({ fetched: [] });
   });
 
-  it.each([
-    { flags: [] },
-    { flags: ["--fetch-missing"] },
-  ])("passes the explicit flag without enabling downloads by default ($flags)", async ({
-    flags,
-  }) => {
-    const result = await capture([
-      "plugin",
-      "paper",
-      "members",
-      "26.2",
-      "--type",
-      "JavaPlugin",
-      "--contains",
-      "onDisable",
-      ...flags,
-    ]);
-    expect(result.code).toBe(0);
-    expect(mocks.search).toHaveBeenCalledExactlyOnceWith({
-      version: "26.2",
-      type: "JavaPlugin",
-      contains: "onDisable",
-      limit: 50,
-      fetchMissing: flags.length > 0,
-    });
-  });
+  it.each([{ flags: [] }, { flags: ["--fetch-missing"] }])(
+    "passes the explicit flag without enabling downloads by default ($flags)",
+    async ({ flags }) => {
+      const result = await capture([
+        "plugin",
+        "paper",
+        "members",
+        "26.2",
+        "--type",
+        "JavaPlugin",
+        "--contains",
+        "onDisable",
+        ...flags,
+      ]);
+      expect(result.code).toBe(0);
+      expect(mocks.search).toHaveBeenCalledExactlyOnceWith({
+        version: "26.2",
+        type: "JavaPlugin",
+        contains: "onDisable",
+        limit: 50,
+        fetchMissing: flags.length > 0,
+      });
+    },
+  );
 
   it("accepts the flag before the version without consuming it", async () => {
     const result = await capture([

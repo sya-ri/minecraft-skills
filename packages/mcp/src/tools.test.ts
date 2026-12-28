@@ -4294,38 +4294,38 @@ describe("MCP tools", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "search_fabric_api_types",
-    "search_fabric_api_members",
-  ])("reports %s upstream failures", async (name) => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("unavailable", { status: 503 })),
-    );
-    const result = await callMinecraftSkillsTool(name, { gameVersion: "26.2" });
-    expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain("503");
-  });
+  it.each(["search_fabric_api_types", "search_fabric_api_members"])(
+    "reports %s upstream failures",
+    async (name) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("unavailable", { status: 503 })),
+      );
+      const result = await callMinecraftSkillsTool(name, { gameVersion: "26.2" });
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("503");
+    },
+  );
 
-  it.each([
-    "search_fabric_api_types",
-    "search_fabric_api_members",
-  ])("forwards the %s deadline", async (name) => {
-    let signal: AbortSignal | null | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((_url: string, init?: RequestInit) => {
-        signal = init?.signal;
-        return new Promise<Response>((_resolve, reject) => {
-          signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-        });
-      }),
-    );
-    const result = await callMinecraftSkillsTool(name, { gameVersion: "26.2", timeoutMs: 100 });
-    expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain("timed out after 100 milliseconds");
-    expect(signal?.aborted).toBe(true);
-  });
+  it.each(["search_fabric_api_types", "search_fabric_api_members"])(
+    "forwards the %s deadline",
+    async (name) => {
+      let signal: AbortSignal | null | undefined;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((_url: string, init?: RequestInit) => {
+          signal = init?.signal;
+          return new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          });
+        }),
+      );
+      const result = await callMinecraftSkillsTool(name, { gameVersion: "26.2", timeoutMs: 100 });
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("timed out after 100 milliseconds");
+      expect(signal?.aborted).toBe(true);
+    },
+  );
 
   it("calls get_fabric_toolchain", async () => {
     const intermediary = {
@@ -4375,49 +4375,49 @@ describe("MCP tools", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it.each([
-    "26.2",
-    "26w14a",
-  ])("returns a %s Loader recommendation without Yarn", async (gameVersion) => {
-    const intermediary = {
-      maven: "net.fabricmc:intermediary:0.0.0",
-      version: "0.0.0",
-      stable: true,
-    };
-    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-      const body = url.includes("/loader/")
-        ? [
-            {
-              loader: {
-                separator: "+build.",
-                build: 19,
-                maven: "net.fabricmc:fabric-loader:0.19.5",
-                version: "0.19.5",
-                stable: true,
+  it.each(["26.2", "26w14a"])(
+    "returns a %s Loader recommendation without Yarn",
+    async (gameVersion) => {
+      const intermediary = {
+        maven: "net.fabricmc:intermediary:0.0.0",
+        version: "0.0.0",
+        stable: true,
+      };
+      const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+        const body = url.includes("/loader/")
+          ? [
+              {
+                loader: {
+                  separator: "+build.",
+                  build: 19,
+                  maven: "net.fabricmc:fabric-loader:0.19.5",
+                  version: "0.19.5",
+                  stable: true,
+                },
+                intermediary,
               },
-              intermediary,
-            },
-          ]
-        : url.includes("/yarn/")
-          ? []
-          : [intermediary];
-      return new Response(JSON.stringify(body));
-    });
-    vi.stubGlobal("fetch", fetchMock);
+            ]
+          : url.includes("/yarn/")
+            ? []
+            : [intermediary];
+        return new Response(JSON.stringify(body));
+      });
+      vi.stubGlobal("fetch", fetchMock);
 
-    const result = await callMinecraftSkillsTool("get_fabric_toolchain", {
-      gameVersion,
-      limit: 1,
-      timeoutMs: 1000,
-    });
-    expect(result.content[0]?.text).toContain('"mappingMode": "unobfuscated"');
-    expect(result.content[0]?.text).toContain('"mappingsRequired": false');
-    expect(result.content[0]?.text).toContain('"loomPluginId": "net.fabricmc.fabric-loom"');
-    expect(result.content[0]?.text).toContain('"recommendedLoader"');
-    expect(result.content[0]?.text).toContain("net.fabricmc:fabric-loader:0.19.5");
-    expect(result.content[0]?.text).toContain('"recommended": null');
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
+      const result = await callMinecraftSkillsTool("get_fabric_toolchain", {
+        gameVersion,
+        limit: 1,
+        timeoutMs: 1000,
+      });
+      expect(result.content[0]?.text).toContain('"mappingMode": "unobfuscated"');
+      expect(result.content[0]?.text).toContain('"mappingsRequired": false');
+      expect(result.content[0]?.text).toContain('"loomPluginId": "net.fabricmc.fabric-loom"');
+      expect(result.content[0]?.text).toContain('"recommendedLoader"');
+      expect(result.content[0]?.text).toContain("net.fabricmc:fabric-loader:0.19.5");
+      expect(result.content[0]?.text).toContain('"recommended": null');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it("calls resolve_velocity_toolchain", async () => {
     const metadata = `<?xml version="1.0" encoding="UTF-8"?>

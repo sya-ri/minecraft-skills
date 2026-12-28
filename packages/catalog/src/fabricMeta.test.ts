@@ -278,43 +278,42 @@ describe("Fabric Meta toolchain lookup", () => {
       expected: "exceeds the 1048576 byte limit",
       cancellation: "hang",
     },
-  ])("cancels rejected supplemental response bodies without replacing $expected", async ({
-    init,
-    expected,
-    cancellation,
-  }) => {
-    const cancel = vi.fn(() => {
-      if (cancellation === "reject") {
-        return Promise.reject(new Error("cleanup failed"));
-      }
-      if (cancellation === "hang") {
-        return new Promise<void>(() => {});
-      }
-    });
-    const requests: RequestInit[] = [];
-    const result = await getFabricToolchainCompatibility(
-      { gameVersion: "26.2", timeoutMs: 100 },
-      async (url, requestInit) => {
-        if (requestInit !== undefined) {
-          requests.push(requestInit);
+  ])(
+    "cancels rejected supplemental response bodies without replacing $expected",
+    async ({ init, expected, cancellation }) => {
+      const cancel = vi.fn(() => {
+        if (cancellation === "reject") {
+          return Promise.reject(new Error("cleanup failed"));
         }
-        if (url.includes("/loader/")) {
-          return response([loader("0.19.5", 19, true, sentinelIntermediary)]);
+        if (cancellation === "hang") {
+          return new Promise<void>(() => {});
         }
-        if (url.includes("/yarn/")) {
-          return new Response(new ReadableStream<Uint8Array>({ cancel }), init);
-        }
-        return response([sentinelIntermediary]);
-      },
-    );
+      });
+      const requests: RequestInit[] = [];
+      const result = await getFabricToolchainCompatibility(
+        { gameVersion: "26.2", timeoutMs: 100 },
+        async (url, requestInit) => {
+          if (requestInit !== undefined) {
+            requests.push(requestInit);
+          }
+          if (url.includes("/loader/")) {
+            return response([loader("0.19.5", 19, true, sentinelIntermediary)]);
+          }
+          if (url.includes("/yarn/")) {
+            return new Response(new ReadableStream<Uint8Array>({ cancel }), init);
+          }
+          return response([sentinelIntermediary]);
+        },
+      );
 
-    expect(result.recommendedLoader?.version).toBe("0.19.5");
-    expect(result.source.endpointAvailability.yarn).toBe("unavailable");
-    expect(result.notes.join(" ")).toContain(expected);
-    expect(result.notes.join(" ")).not.toContain("cleanup failed");
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(requests.every((request) => request.signal?.aborted)).toBe(true);
-  });
+      expect(result.recommendedLoader?.version).toBe("0.19.5");
+      expect(result.source.endpointAvailability.yarn).toBe("unavailable");
+      expect(result.notes.join(" ")).toContain(expected);
+      expect(result.notes.join(" ")).not.toContain("cleanup failed");
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(requests.every((request) => request.signal?.aborted)).toBe(true);
+    },
+  );
 
   it("keeps a no-remap Loader recommendation when supplemental endpoints time out", async () => {
     vi.useFakeTimers();
@@ -651,20 +650,20 @@ describe("Fabric Meta toolchain lookup", () => {
     ).rejects.toThrow("loader response is not valid JSON");
   });
 
-  it.each([
-    "1.21.11",
-    "26.2",
-  ])("aborts a %s lookup when Loader exceeds the timeout", async (gameVersion) => {
-    vi.useFakeTimers();
-    const fetchImpl: FabricMetaFetch = async (_url, init) =>
-      new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          reject(new DOMException("aborted", "AbortError"));
+  it.each(["1.21.11", "26.2"])(
+    "aborts a %s lookup when Loader exceeds the timeout",
+    async (gameVersion) => {
+      vi.useFakeTimers();
+      const fetchImpl: FabricMetaFetch = async (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "AbortError"));
+          });
         });
-      });
-    const lookup = getFabricToolchainCompatibility({ gameVersion, timeoutMs: 100 }, fetchImpl);
-    const rejection = expect(lookup).rejects.toThrow("timed out after 100 milliseconds");
-    await vi.advanceTimersByTimeAsync(100);
-    await rejection;
-  });
+      const lookup = getFabricToolchainCompatibility({ gameVersion, timeoutMs: 100 }, fetchImpl);
+      const rejection = expect(lookup).rejects.toThrow("timed out after 100 milliseconds");
+      await vi.advanceTimersByTimeAsync(100);
+      await rejection;
+    },
+  );
 });

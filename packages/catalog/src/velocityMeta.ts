@@ -85,8 +85,7 @@ type MavenMetadata = {
 };
 
 type OptionalDocument =
-  | { status: "retrieved"; text: string }
-  | { status: "unavailable"; detail: string };
+  { status: "retrieved"; text: string } | { status: "unavailable"; detail: string };
 
 type DevelopmentEvidence = {
   status: VelocityToolchainSourceStatus;

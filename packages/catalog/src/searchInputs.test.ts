@@ -21,21 +21,23 @@ describe("shared search input validation at package boundaries", () => {
     searchResourcepackModelPaths,
   };
 
-  it.each(
-    Object.entries(searches),
-  )("%s rejects unknown fields before reading data", (_name, search) => {
-    expect(() => search({ version: "unavailable-test-version", query: "needle" } as never)).toThrow(
-      /query.*(removed|undeclared|unknown|not allowed)/i,
-    );
-  });
+  it.each(Object.entries(searches))(
+    "%s rejects unknown fields before reading data",
+    (_name, search) => {
+      expect(() =>
+        search({ version: "unavailable-test-version", query: "needle" } as never),
+      ).toThrow(/query.*(removed|undeclared|unknown|not allowed)/i);
+    },
+  );
 
-  it.each(
-    Object.entries(searches),
-  )("%s reports a malformed filter before reading data", (_name, search) => {
-    expect(() => search({ version: "unavailable-test-version", contains: 123 } as never)).toThrow(
-      /contains.*string/i,
-    );
-  });
+  it.each(Object.entries(searches))(
+    "%s reports a malformed filter before reading data",
+    (_name, search) => {
+      expect(() => search({ version: "unavailable-test-version", contains: 123 } as never)).toThrow(
+        /contains.*string/i,
+      );
+    },
+  );
 
   it("rejects invalid opt-in recovery inputs before version resolution or fetching", async () => {
     await expect(

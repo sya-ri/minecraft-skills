@@ -27,7 +27,8 @@ describe("common texture metadata", () => {
     expect(validate({ animation: { frames: [4] } }, 16, 64).valid).toBe(false);
   });
   it.each([0, -1, 1.5, "2", null])("rejects invalid frame time %s", (time) =>
-    expect(validate({ animation: { frames: [{ index: 0, time }] } }, 16, 16).valid).toBe(false));
+    expect(validate({ animation: { frames: [{ index: 0, time }] } }, 16, 16).valid).toBe(false),
+  );
   it("rejects non-divisible dimensions", () =>
     expect(validate({ animation: { width: 15 } }, 16, 64).valid).toBe(false));
   it("checks blur/clamp and villager hats", () => {
@@ -60,5 +61,6 @@ describe("common texture metadata", () => {
       validationComplete: false,
     }));
   it.each([NaN, Infinity, 0, -1, 1.5])("rejects invalid dimensions %s", (width) =>
-    expect(validate({}, width, 16).valid).toBe(false));
+    expect(validate({}, width, 16).valid).toBe(false),
+  );
 });

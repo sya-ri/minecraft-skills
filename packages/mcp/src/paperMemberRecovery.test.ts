@@ -22,22 +22,21 @@ describe("Paper member recovery tool", () => {
     expect(tool?.description).toContain("local cache");
   });
 
-  it.each([
-    undefined,
-    false,
-    true,
-  ])("allows recovery only for literal boolean true (%s)", async (fetchMissing) => {
-    const query = { version: "26.2", type: "JavaPlugin", contains: "onDisable", limit: 10 };
-    const result = await callMinecraftSkillsTool("search_paper_members", {
-      ...query,
-      ...(fetchMissing === undefined ? {} : { fetchMissing }),
-    });
-    expect(result.isError).not.toBe(true);
-    expect(mocks.search).toHaveBeenCalledExactlyOnceWith({
-      ...query,
-      fetchMissing: fetchMissing === true,
-    });
-  });
+  it.each([undefined, false, true])(
+    "allows recovery only for literal boolean true (%s)",
+    async (fetchMissing) => {
+      const query = { version: "26.2", type: "JavaPlugin", contains: "onDisable", limit: 10 };
+      const result = await callMinecraftSkillsTool("search_paper_members", {
+        ...query,
+        ...(fetchMissing === undefined ? {} : { fetchMissing }),
+      });
+      expect(result.isError).not.toBe(true);
+      expect(mocks.search).toHaveBeenCalledExactlyOnceWith({
+        ...query,
+        fetchMissing: fetchMissing === true,
+      });
+    },
+  );
 
   it("rejects a string recovery flag before delegating", async () => {
     const result = await callMinecraftSkillsTool("search_paper_members", { fetchMissing: "true" });

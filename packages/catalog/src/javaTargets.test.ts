@@ -225,20 +225,21 @@ describe("whole-JAR Java target inspection", () => {
     expect(result).toMatchObject({ targetCompatible: true, effectiveClassCount: 1 });
   });
 
-  it.each([
-    8, 9, 10, 11,
-  ])("keeps Java %s's historical highest-major minor-zero boundary", (java) => {
-    const result = metadata([root(java + 44, 65535)], { targetJavaRelease: java });
-    expect(result.targetCompatible).toBe(false);
-    expect(result.classes[0]?.preview).toBe(false);
-    expect(result.diagnostics[0]?.code).toBe("class.unsupported-minor-version");
-    expect(
-      metadata([root(java + 44, 65535)], { targetJavaRelease: java + 1 }).targetCompatible,
-    ).toBe(true);
-    expect(metadata([root(java + 43, 65535)], { targetJavaRelease: java }).targetCompatible).toBe(
-      true,
-    );
-  });
+  it.each([8, 9, 10, 11])(
+    "keeps Java %s's historical highest-major minor-zero boundary",
+    (java) => {
+      const result = metadata([root(java + 44, 65535)], { targetJavaRelease: java });
+      expect(result.targetCompatible).toBe(false);
+      expect(result.classes[0]?.preview).toBe(false);
+      expect(result.diagnostics[0]?.code).toBe("class.unsupported-minor-version");
+      expect(
+        metadata([root(java + 44, 65535)], { targetJavaRelease: java + 1 }).targetCompatible,
+      ).toBe(true);
+      expect(metadata([root(java + 43, 65535)], { targetJavaRelease: java }).targetCompatible).toBe(
+        true,
+      );
+    },
+  );
 
   it("reports version-directory target violations separately from selected target compatibility", () => {
     const result = metadata(

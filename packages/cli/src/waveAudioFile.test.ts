@@ -105,18 +105,18 @@ describe("readStableWaveAudioFile", () => {
     expect(operations.open).not.toHaveBeenCalled();
   });
 
-  it.each([
-    fileStatus({ link: true, file: false }),
-    fileStatus({ file: false }),
-  ])("rejects symbolic links and special final entries", (status) => {
-    const operations = stableOperations();
-    operations.lstat.mockReturnValue(status);
+  it.each([fileStatus({ link: true, file: false }), fileStatus({ file: false })])(
+    "rejects symbolic links and special final entries",
+    (status) => {
+      const operations = stableOperations();
+      operations.lstat.mockReturnValue(status);
 
-    expect(() => readStableWaveAudioFile("sound.wav", operations)).toThrow(
-      "regular, non-symbolic-link local .wav file",
-    );
-    expect(operations.open).not.toHaveBeenCalled();
-  });
+      expect(() => readStableWaveAudioFile("sound.wav", operations)).toThrow(
+        "regular, non-symbolic-link local .wav file",
+      );
+      expect(operations.open).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects an actual final symbolic link or junction entry", () => {
     const root = mkdtempSync(join(tmpdir(), "minecraft-skills-wave-link-"));

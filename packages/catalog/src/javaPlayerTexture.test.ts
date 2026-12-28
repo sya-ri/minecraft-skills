@@ -101,17 +101,17 @@ describe("inspectJavaPlayerTextureBytes", () => {
     expect(result.content.skinLayout).toMatchObject({ valid: true, layoutStatus: "legacy" });
   });
 
-  it.each([
-    "cape",
-    "elytra",
-  ] as const)("keeps %s inspection to bounded PNG structure without a skin-layout claim", (kind) => {
-    const result = inspectJavaPlayerTextureBytes(referenceHash, kind, structuralPng(17, 31));
+  it.each(["cape", "elytra"] as const)(
+    "keeps %s inspection to bounded PNG structure without a skin-layout claim",
+    (kind) => {
+      const result = inspectJavaPlayerTextureBytes(referenceHash, kind, structuralPng(17, 31));
 
-    expect(result.status).toBe("accepted");
-    if (result.status !== "accepted") return;
-    expect(result.content.skinLayout).toBeNull();
-    expect(result.nonGuarantees.join(" ")).toContain("Cape and elytra dimensions");
-  });
+      expect(result.status).toBe("accepted");
+      if (result.status !== "accepted") return;
+      expect(result.content.skinLayout).toBeNull();
+      expect(result.nonGuarantees.join(" ")).toContain("Cape and elytra dimensions");
+    },
+  );
 
   it("rejects unsupported skin dimensions after retaining PNG evidence", () => {
     const result = inspectJavaPlayerTextureBytes(referenceHash, "skin", structuralPng(64, 63));
@@ -305,16 +305,19 @@ describe("downloadJavaPlayerTexture", () => {
   it.each([
     ["text/plain", null, "invalid-content-type"],
     ["image/png", "gzip", "unsupported-content-encoding"],
-  ] as const)("rejects content type %s and encoding %s", async (contentType, contentEncoding, code) => {
-    const headers: Record<string, string> = { "content-type": contentType };
-    if (contentEncoding !== null) headers["content-encoding"] = contentEncoding;
-    const result = await downloadJavaPlayerTexture(
-      referenceHash,
-      "cape",
-      async () => new Response(structuralPng(), { status: 200, headers }),
-    );
-    expect(result).toMatchObject({ status: "invalid-response", code, httpStatus: 200 });
-  });
+  ] as const)(
+    "rejects content type %s and encoding %s",
+    async (contentType, contentEncoding, code) => {
+      const headers: Record<string, string> = { "content-type": contentType };
+      if (contentEncoding !== null) headers["content-encoding"] = contentEncoding;
+      const result = await downloadJavaPlayerTexture(
+        referenceHash,
+        "cape",
+        async () => new Response(structuralPng(), { status: 200, headers }),
+      );
+      expect(result).toMatchObject({ status: "invalid-response", code, httpStatus: 200 });
+    },
+  );
 
   it("accepts an explicit identity content encoding", async () => {
     const result = await downloadJavaPlayerTexture(referenceHash, "cape", async () =>
@@ -323,19 +326,17 @@ describe("downloadJavaPlayerTexture", () => {
     expect(result.status).toBe("downloaded");
   });
 
-  it.each([
-    "-1",
-    "+1",
-    "1.0",
-    "9999999999999999",
-  ])("rejects invalid declared content length %s", async (length) => {
-    const result = await downloadJavaPlayerTexture(referenceHash, "skin", async () =>
-      streamedResponse(new ReadableStream({ start: (controller) => controller.close() }), {
-        "content-length": length,
-      }),
-    );
-    expect(result).toMatchObject({ status: "invalid-response", code: "invalid-content-length" });
-  });
+  it.each(["-1", "+1", "1.0", "9999999999999999"])(
+    "rejects invalid declared content length %s",
+    async (length) => {
+      const result = await downloadJavaPlayerTexture(referenceHash, "skin", async () =>
+        streamedResponse(new ReadableStream({ start: (controller) => controller.close() }), {
+          "content-length": length,
+        }),
+      );
+      expect(result).toMatchObject({ status: "invalid-response", code: "invalid-content-length" });
+    },
+  );
 
   it("rejects declared and streamed byte limits before retaining oversized chunks", async () => {
     const declared = await downloadJavaPlayerTexture(referenceHash, "skin", async () =>
@@ -543,37 +544,41 @@ describe("downloadJavaPlayerTexture timeout boundary", () => {
     }
   });
 
-  it.each([
-    "synchronous throw",
-    "non-Promise return",
-  ])("keeps timeout closed when a hostile reader cancel has a %s", async (behavior) => {
-    vi.useFakeTimers();
-    try {
-      let cancelCalls = 0;
-      const reader = {
-        read: () => new Promise<never>(() => undefined),
-        cancel: () => {
-          cancelCalls += 1;
-          if (behavior === "synchronous throw") throw new Error("PRIVATE_CANCEL_DETAIL");
-          return undefined;
-        },
-      };
-      const response = {
-        status: 200,
-        redirected: false,
-        type: "default",
-        headers: new Headers({ "content-type": "image/png" }),
-        body: { getReader: () => reader },
-      } as unknown as Response;
-      const resultPromise = downloadJavaPlayerTexture(referenceHash, "skin", async () => response);
-      await vi.advanceTimersByTimeAsync(javaPlayerTextureDownloadLimits.requestTimeoutMs);
+  it.each(["synchronous throw", "non-Promise return"])(
+    "keeps timeout closed when a hostile reader cancel has a %s",
+    async (behavior) => {
+      vi.useFakeTimers();
+      try {
+        let cancelCalls = 0;
+        const reader = {
+          read: () => new Promise<never>(() => undefined),
+          cancel: () => {
+            cancelCalls += 1;
+            if (behavior === "synchronous throw") throw new Error("PRIVATE_CANCEL_DETAIL");
+            return undefined;
+          },
+        };
+        const response = {
+          status: 200,
+          redirected: false,
+          type: "default",
+          headers: new Headers({ "content-type": "image/png" }),
+          body: { getReader: () => reader },
+        } as unknown as Response;
+        const resultPromise = downloadJavaPlayerTexture(
+          referenceHash,
+          "skin",
+          async () => response,
+        );
+        await vi.advanceTimersByTimeAsync(javaPlayerTextureDownloadLimits.requestTimeoutMs);
 
-      const result = await resultPromise;
-      expect(result).toMatchObject({ status: "request-failed", code: "timeout" });
-      expect(JSON.stringify(result)).not.toContain("PRIVATE_CANCEL_DETAIL");
-      expect(cancelCalls).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        const result = await resultPromise;
+        expect(result).toMatchObject({ status: "request-failed", code: "timeout" });
+        expect(JSON.stringify(result)).not.toContain("PRIVATE_CANCEL_DETAIL");
+        expect(cancelCalls).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });

@@ -5280,21 +5280,20 @@ describe("catalog", () => {
     }
   });
 
-  it.each([
-    undefined,
-    "paper-plugin",
-    "resourcepack",
-  ] as const)("keeps the explicit domain on shared catalog records (%s)", (domain) => {
-    const query = "1.21.11";
-    const result = searchAll({ query, version: "26.2", ...(domain ? { domain } : {}) });
-    const support = result.results.find(
-      (entry) => entry.kind === "version-support" && entry.title === query,
-    );
-    expect(support?.domain).toBe(domain ?? "minecraft");
-    expect(support?.lookup).toBe(
-      `minecraft search "1.21.11" --kind version-support${domain ? ` --domain ${domain}` : ""}`,
-    );
-  });
+  it.each([undefined, "paper-plugin", "resourcepack"] as const)(
+    "keeps the explicit domain on shared catalog records (%s)",
+    (domain) => {
+      const query = "1.21.11";
+      const result = searchAll({ query, version: "26.2", ...(domain ? { domain } : {}) });
+      const support = result.results.find(
+        (entry) => entry.kind === "version-support" && entry.title === query,
+      );
+      expect(support?.domain).toBe(domain ?? "minecraft");
+      expect(support?.lookup).toBe(
+        `minecraft search "1.21.11" --kind version-support${domain ? ` --domain ${domain}` : ""}`,
+      );
+    },
+  );
 
   it("finds resourcepack assets from all available indexes", () => {
     const result = findResourcepackAssets({

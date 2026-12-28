@@ -309,22 +309,21 @@ describe("standalone lint", () => {
     expect(JSON.parse(formatLintReport(report, "json"))).toEqual(report);
   });
 
-  it.each([
-    "paper-jar",
-    "velocity-jar",
-    "fabric-jar",
-  ])("reports invalid %s archives as findings", (kind) => {
-    const file = put("bad.jar", "bad archive");
-    const result = run(kind, file, "--format", "json");
-    expect(result.code).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ kind, valid: false });
-    if (kind === "fabric-jar") {
-      expect(JSON.parse(result.stdout)).toMatchObject({
-        validationComplete: false,
-        incompleteReasons: ["fabric-archive-unverified"],
-      });
-    }
-  });
+  it.each(["paper-jar", "velocity-jar", "fabric-jar"])(
+    "reports invalid %s archives as findings",
+    (kind) => {
+      const file = put("bad.jar", "bad archive");
+      const result = run(kind, file, "--format", "json");
+      expect(result.code).toBe(1);
+      expect(JSON.parse(result.stdout)).toMatchObject({ kind, valid: false });
+      if (kind === "fabric-jar") {
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          validationComplete: false,
+          incompleteReasons: ["fabric-archive-unverified"],
+        });
+      }
+    },
+  );
 
   it("checks a Mixin config as text without loading classes", () => {
     const file = put("demo.mixins.json", '{"package":"demo.mixin","mixins":[{"bad":true}]}');

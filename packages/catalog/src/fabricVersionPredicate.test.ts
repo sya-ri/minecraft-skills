@@ -51,16 +51,12 @@ describe("Fabric Loader version predicates", () => {
     expect(compileFabricVersionPredicate([])("1")).toBe(false);
   });
 
-  it.each([
-    ">release",
-    "<snapshot",
-    ">=1.x",
-    "~1.2.x",
-    ">= 1",
-    "=",
-  ])("rejects malformed/exclusive nonsemantic predicate %s", (predicate) => {
-    expect(() => compileFabricVersionPredicate(predicate)).toThrow();
-  });
+  it.each([">release", "<snapshot", ">=1.x", "~1.2.x", ">= 1", "="])(
+    "rejects malformed/exclusive nonsemantic predicate %s",
+    (predicate) => {
+      expect(() => compileFabricVersionPredicate(predicate)).toThrow();
+    },
+  );
 
   it("parses all OR alternatives before matching", () => {
     expect(() => compileFabricVersionPredicate(["*", ">snapshot"])).toThrow();

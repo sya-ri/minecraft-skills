@@ -1778,26 +1778,25 @@ describe("@minecraft-skills/data", () => {
     });
   });
 
-  it.each([
-    "declared-too-large",
-    "stream-too-large",
-    "truncated",
-  ])("rejects manifest download size mismatch (%s) without a cache write", async (failure) => {
-    await withCacheDir(async () => {
-      const path = "java/datapack-schema-surfaces/26.2.json";
-      const entry = getDataManifest().downloadable.find((candidate) => candidate.path === path);
-      if (!entry) throw new Error("Expected manifest fixture");
-      const response =
-        failure === "declared-too-large"
-          ? new Response("x", { headers: { "content-length": String(entry.size + 1) } })
-          : new Response(failure === "stream-too-large" ? Buffer.alloc(entry.size + 1) : "x");
-      await expect(
-        fetchData({ path, fetch: async () => response, timeoutMs: 1000 }),
-      ).rejects.toThrow(failure === "truncated" ? "Size mismatch" : "response exceeds");
-      expect(hasCachedDataFile(path)).toBe(false);
-      expect(listCachedDataFiles()).toEqual([]);
-    });
-  });
+  it.each(["declared-too-large", "stream-too-large", "truncated"])(
+    "rejects manifest download size mismatch (%s) without a cache write",
+    async (failure) => {
+      await withCacheDir(async () => {
+        const path = "java/datapack-schema-surfaces/26.2.json";
+        const entry = getDataManifest().downloadable.find((candidate) => candidate.path === path);
+        if (!entry) throw new Error("Expected manifest fixture");
+        const response =
+          failure === "declared-too-large"
+            ? new Response("x", { headers: { "content-length": String(entry.size + 1) } })
+            : new Response(failure === "stream-too-large" ? Buffer.alloc(entry.size + 1) : "x");
+        await expect(
+          fetchData({ path, fetch: async () => response, timeoutMs: 1000 }),
+        ).rejects.toThrow(failure === "truncated" ? "Size mismatch" : "response exceeds");
+        expect(hasCachedDataFile(path)).toBe(false);
+        expect(listCachedDataFiles()).toEqual([]);
+      });
+    },
+  );
 
   it.each(["headers", "body"])("bounds manifest download time while awaiting %s", async (phase) => {
     await withCacheDir(async () => {
@@ -1818,20 +1817,16 @@ describe("@minecraft-skills/data", () => {
     });
   });
 
-  it.each([
-    0,
-    -1,
-    120001,
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    1.5,
-  ])("rejects invalid manifest download deadline %s before fetching", async (timeoutMs) => {
-    const fetchMock = vi.fn<typeof fetch>();
-    await expect(
-      fetchData({ kind: "paper-api-surface", version: "26.2", timeoutMs, fetch: fetchMock }),
-    ).rejects.toThrow("timeoutMs must be an integer");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+  it.each([0, -1, 120001, Number.NaN, Number.POSITIVE_INFINITY, 1.5])(
+    "rejects invalid manifest download deadline %s before fetching",
+    async (timeoutMs) => {
+      const fetchMock = vi.fn<typeof fetch>();
+      await expect(
+        fetchData({ kind: "paper-api-surface", version: "26.2", timeoutMs, fetch: fetchMock }),
+      ).rejects.toThrow("timeoutMs must be an integer");
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects a Mojang server jar response whose declared length exceeds the cache bound", async () => {
     await withCacheDir(async () => {

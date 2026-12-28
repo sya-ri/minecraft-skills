@@ -84,24 +84,21 @@ describe("registry entry indexes", () => {
       fromStatus: "official-report-unavailable",
       toStatus: "indexed",
     },
-  ] as const)("does not infer entry diffs from $fromStatus to $toStatus coverage", ({
-    from,
-    to,
-    registry,
-    fromStatus,
-    toStatus,
-  }) => {
-    const result = compareRegistryEntries({ from, to, registry });
+  ] as const)(
+    "does not infer entry diffs from $fromStatus to $toStatus coverage",
+    ({ from, to, registry, fromStatus, toStatus }) => {
+      const result = compareRegistryEntries({ from, to, registry });
 
-    expect(result.outcome).toBe("not-comparable");
-    expect(result.comparedRegistryCount).toBe(0);
-    expect(result.addedTotal).toBe(0);
-    expect(result.removedTotal).toBe(0);
-    expect(result.changedProtocolIdsTotal).toBe(0);
-    expect(result.excludedRegistries).toEqual([
-      { registryId: registry, from: fromStatus, to: toStatus },
-    ]);
-  });
+      expect(result.outcome).toBe("not-comparable");
+      expect(result.comparedRegistryCount).toBe(0);
+      expect(result.addedTotal).toBe(0);
+      expect(result.removedTotal).toBe(0);
+      expect(result.changedProtocolIdsTotal).toBe(0);
+      expect(result.excludedRegistries).toEqual([
+        { registryId: registry, from: fromStatus, to: toStatus },
+      ]);
+    },
+  );
 
   it("bounds and reports registries excluded from an unfiltered comparison", () => {
     const options = {
@@ -210,24 +207,24 @@ describe("registry entry indexes", () => {
     expect(result.notes.join(" ")).toContain("both versions expose numeric protocol IDs");
   });
 
-  it.each([
-    "minecraft:item",
-    "minecraft:block",
-  ])("matches the literal registry and entry IDs for %s", (registry) => {
-    const result = searchAll({
-      version: "26.2",
-      domain: "datapack",
-      query: `${registry} minecraft:cinnabar`,
-      limit: 100,
-    });
-    expect(result.results).toContainEqual(
-      expect.objectContaining({
-        surface: "registry-entries",
-        kind: registry,
-        title: "minecraft:cinnabar",
-      }),
-    );
-  });
+  it.each(["minecraft:item", "minecraft:block"])(
+    "matches the literal registry and entry IDs for %s",
+    (registry) => {
+      const result = searchAll({
+        version: "26.2",
+        domain: "datapack",
+        query: `${registry} minecraft:cinnabar`,
+        limit: 100,
+      });
+      expect(result.results).toContainEqual(
+        expect.objectContaining({
+          surface: "registry-entries",
+          kind: registry,
+          title: "minecraft:cinnabar",
+        }),
+      );
+    },
+  );
 
   it("does not insert registry synonyms into literal ID searches", () => {
     const { results } = searchAll({
