@@ -17,7 +17,7 @@ existing data cache verifies the manifest size and SHA-256 before using a downlo
 The corresponding MCP request is:
 
 ```json
-{"version":"26.2","entityId":"minecraft:armor_stand"}
+{ "version": "26.2", "entityId": "minecraft:armor_stand" }
 ```
 
 Catalog callers use `getEntityMetadata({ version: "26.2", entityId: "minecraft:armor_stand" })`.
@@ -26,14 +26,14 @@ Discover IDs with the existing registry search filtered to `minecraft:entity_typ
 An available result includes the entity's official class name, its class hierarchy from child
 to parent, and metadata entries ordered by their numeric index. Each entry contains:
 
-| Field | Evidence |
-| --- | --- |
-| `index` | Value returned by the static `EntityDataAccessor.id()` |
-| `declaredIn` | Official class declaring the accessor field |
-| `accessor` | Official field name, using verified Mojang mappings where necessary |
-| `valueType` | Mechanically extracted type argument `T` from `EntityDataAccessor<T>` |
-| `serializer` | Official static serializer field associated with that accessor |
-| `serializerId` | Value returned by `EntityDataSerializers.getSerializedId()` |
+| Field          | Evidence                                                              |
+| -------------- | --------------------------------------------------------------------- |
+| `index`        | Value returned by the static `EntityDataAccessor.id()`                |
+| `declaredIn`   | Official class declaring the accessor field                           |
+| `accessor`     | Official field name, using verified Mojang mappings where necessary   |
+| `valueType`    | Mechanically extracted type argument `T` from `EntityDataAccessor<T>` |
+| `serializer`   | Official static serializer field associated with that accessor        |
+| `serializerId` | Value returned by `EntityDataSerializers.getSerializedId()`           |
 
 For example, 26.2 armor stands have 22 inherited declarations. Index 0 is the inherited
 `Entity.DATA_SHARED_FLAGS_ID` with `java.lang.Byte` and serializer `BYTE` (ID 0); index 21 is
@@ -92,10 +92,10 @@ node packages/maintainer/dist/cli.mjs write-data-manifest
 
 The Java helper supports these pinned official artifacts only:
 
-| Version | Server artifact SHA-1 | Naming evidence |
-| --- | --- | --- |
-| 26.3 | [`33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c`](https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar) | Official unobfuscated classes |
-| 26.2 | [`823e2250d24b3ddac457a60c92a6a941943fcd6a`](https://piston-data.mojang.com/v1/objects/823e2250d24b3ddac457a60c92a6a941943fcd6a/server.jar) | Official unobfuscated classes |
+| Version | Server artifact SHA-1                                                                                                                       | Naming evidence                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 26.3    | [`33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c`](https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar) | Official unobfuscated classes                                                                                                                                               |
+| 26.2    | [`823e2250d24b3ddac457a60c92a6a941943fcd6a`](https://piston-data.mojang.com/v1/objects/823e2250d24b3ddac457a60c92a6a941943fcd6a/server.jar) | Official unobfuscated classes                                                                                                                                               |
 | 1.21.11 | [`64bb6d763bed0a9f1d632ec347938594144943ed`](https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar) | [Official server mappings](https://piston-data.mojang.com/v1/objects/5621e9253f05fd57872bbe7f8ddf5f9a7d525955/server.txt), SHA-1 `5621e9253f05fd57872bbe7f8ddf5f9a7d525955` |
 
 The ingested `source` retains the official URLs and SHA-1 hashes, raw extraction report SHA-256,

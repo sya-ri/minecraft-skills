@@ -1,4 +1,5 @@
 ---
+
 name: minecraft-datapacks
 description: Create, review, validate or migrate Java Edition data packs, including functions, command paths, tags, recipes, advancements and pack.mcmeta.
 ---

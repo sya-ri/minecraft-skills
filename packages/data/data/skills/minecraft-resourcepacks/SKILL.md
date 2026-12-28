@@ -1,4 +1,5 @@
 ---
+
 name: minecraft-resourcepacks
 description: Create, review, validate or migrate Java Edition resource packs and embedded assets, including models, textures, animations, fonts, sounds, translations and pack.mcmeta.
 ---

@@ -59,17 +59,17 @@ history.
 
 ## CLI Reference
 
-| Command | Behavior |
-| --- | --- |
-| `evaluation status` | Show the global setting, effective setting for the current directory, blocking marker, storage path, and record count. |
-| `evaluation enable` | Enable global recording after displaying the raw-data warning. Existing records are preserved. |
-| `evaluation disable` | Disable global recording. Existing records are preserved. |
-| `evaluation search [query]` | List newest matching summaries; filter by exact record ID, tool, evaluation state, score, missing-feature key, date, or result limit. |
-| `evaluation show <id>` | Print the complete raw JSON record after displaying a privacy warning. |
-| `evaluation rate <id>` | Add or replace the record's evaluation. |
-| `evaluation gaps` | Group evaluated records by stable missing-feature key. |
-| `evaluation delete <id...>` | Delete only the named records. |
-| `evaluation delete --all --yes` | Delete all records and owned crash-residue record temp files with explicit confirmation. |
+| Command                         | Behavior                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `evaluation status`             | Show the global setting, effective setting for the current directory, blocking marker, storage path, and record count.                |
+| `evaluation enable`             | Enable global recording after displaying the raw-data warning. Existing records are preserved.                                        |
+| `evaluation disable`            | Disable global recording. Existing records are preserved.                                                                             |
+| `evaluation search [query]`     | List newest matching summaries; filter by exact record ID, tool, evaluation state, score, missing-feature key, date, or result limit. |
+| `evaluation show <id>`          | Print the complete raw JSON record after displaying a privacy warning.                                                                |
+| `evaluation rate <id>`          | Add or replace the record's evaluation.                                                                                               |
+| `evaluation gaps`               | Group evaluated records by stable missing-feature key.                                                                                |
+| `evaluation delete <id...>`     | Delete only the named records.                                                                                                        |
+| `evaluation delete --all --yes` | Delete all records and owned crash-residue record temp files with explicit confirmation.                                              |
 
 The complete search filter syntax is:
 
@@ -117,13 +117,13 @@ in `missingFeatures`.
 
 The scoring anchors are:
 
-| Score | Meaning |
-| --- | --- |
-| 1 | Unusable for the stated information need. |
-| 2 | Major information or capability is missing. |
-| 3 | Partly useful, with a material gap. |
-| 4 | Useful, with only a minor gap. |
-| 5 | Fully meets the stated information need. |
+| Score | Meaning                                     |
+| ----- | ------------------------------------------- |
+| 1     | Unusable for the stated information need.   |
+| 2     | Major information or capability is missing. |
+| 3     | Partly useful, with a material gap.         |
+| 4     | Useful, with only a minor gap.              |
+| 5     | Fully meets the stated information need.    |
 
 `evaluation gaps` reports each missing-feature key's count, average score, affected tools, distinct
 MCP and catalog data versions, first and last timestamps, and record IDs. Use stable keys across
@@ -138,11 +138,11 @@ is saved, so it is not part of the stored response. MCP clients may hide `_meta`
 the receipt is the preferred model-visible correlation source. The server also exposes these
 management tools:
 
-| Tool | Input and purpose |
-| --- | --- |
-| `get_evaluation_status` | Takes `{}` and reports whether recording is effective and why, plus the current `runtime.mcpVersion` and `runtime.dataVersion`. |
+| Tool                       | Input and purpose                                                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_evaluation_status`    | Takes `{}` and reports whether recording is effective and why, plus the current `runtime.mcpVersion` and `runtime.dataVersion`.                                                                                                 |
 | `list_pending_evaluations` | Takes optional `limit` from 1 to 100, default 20, and returns minimal summaries of the newest process-local unevaluated calls: ID, timestamps, tool, outcome, and that record's `runtime.mcpVersion` and `runtime.dataVersion`. |
-| `record_tool_evaluation` | Takes `id`, `score`, `informationNeed`, `comment`, and optional `missingFeatures`; adds or replaces an evaluation. |
+| `record_tool_evaluation`   | Takes `id`, `score`, `informationNeed`, `comment`, and optional `missingFeatures`; adds or replaces an evaluation.                                                                                                              |
 
 The three management tools are never recorded. `list_pending_evaluations` does not return raw
 arguments or results; use the returned ID with the call already in the agent's context, or inspect

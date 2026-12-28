@@ -33,10 +33,10 @@
     }
   },
   "markdown": {
-    "formatter": { "enabled": false }
+    "formatter": { "enabled": true }
   },
   "yaml": {
-    "formatter": { "enabled": false }
+    "formatter": { "enabled": true }
   },
   "javascript": {
     "formatter": {

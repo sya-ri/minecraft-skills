@@ -23,7 +23,11 @@ maximum durability against the source and target versions before applying the ge
 For an input such as:
 
 ```json
-{"parent":"item/generated","textures":{"layer0":"example:item/wand"},"overrides":[{"predicate":{"custom_model_data":1},"model":"example:item/red_wand"}]}
+{
+  "parent": "item/generated",
+  "textures": { "layer0": "example:item/wand" },
+  "overrides": [{ "predicate": { "custom_model_data": 1 }, "model": "example:item/red_wand" }]
+}
 ```
 
 The output separates `generated.geometry` (the original geometry without `overrides`) and

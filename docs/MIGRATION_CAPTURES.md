@@ -5,7 +5,13 @@ Catalog: `compareMigrationCaptures(before, after)`.
 MCP: `compare_migration_captures` with `before` and `after` objects.
 
 ```json
-{"version":"source","caseId":"example:wand:idle","context":"inventory","conditions":"fixture-v1:camera-and-render-settings","pngBase64":"<base64 PNG>"}
+{
+  "version": "source",
+  "caseId": "example:wand:idle",
+  "context": "inventory",
+  "conditions": "fixture-v1:camera-and-render-settings",
+  "pngBase64": "<base64 PNG>"
+}
 ```
 
 Capture the same test case in each real client with fixed dimensions, UI scale, FOV, camera,

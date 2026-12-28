@@ -570,8 +570,9 @@ exact member in that verified official fat Javadoc. Copy all three option values
 `fabric api members` result so the selected artifact, archive entry, and member fragment stay
 pinned. `--timeout-ms` uses the same 100–60,000 ms range and 15,000 ms default as the search
 commands. Complete extraction returns exit code 0; unavailable or incomplete extraction returns
+
 1. The prose is evidence for the selected declaration, not an inferred runtime, lifecycle,
-thread-safety, or compatibility guarantee.
+   thread-safety, or compatibility guarantee.
 
 `minecraft search "Fabric Client GameTest visual evidence"` returns guidance for stable case IDs,
 bounded readiness, full-frame and runtime-bounds crop evidence, explicit compare versus
@@ -778,6 +779,7 @@ rejects path or same-handle identity changes during positioned reads, malformed 
 JSON object keys, more than 16 nested containers, or more than `12 * maxSamples + 256` JSON value
 nodes before parsing. Invalid or insufficient input and threshold violations exit 1. Only an
 analyzed result with no violations exits 0.
+
 ## Data Sources
 
 Bundled facts come from Mojang version metadata and downloads served through Piston endpoints,

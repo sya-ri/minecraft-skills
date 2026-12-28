@@ -428,7 +428,10 @@ function requireDocumentationIntegrity(root: string, messages: string[]): void {
   if (!versionSupport.includes("## Version Table")) {
     messages.push("docs/VERSION_SUPPORT.md must include a version table");
   }
-  if (!versionSupport.includes(`| latestJava | ${getCatalog().latest.java} |`)) {
+  const latestJava = /^\|[ \t]*latestJava[ \t]*\|[ \t]*([^|\s]+)[ \t]*\|$/m.exec(
+    versionSupport,
+  )?.[1];
+  if (latestJava !== getCatalog().latest.java) {
     messages.push("docs/VERSION_SUPPORT.md latestJava alias must match the catalog");
   }
 }

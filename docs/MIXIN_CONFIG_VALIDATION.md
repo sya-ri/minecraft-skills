@@ -18,10 +18,7 @@ minecraft-skills minecraft validate-mixin-config example.mixins.json \
 `archive-entries.json` is a JSON array of logical archive paths, for example:
 
 ```json
-[
-  "example.refmap.json",
-  "com/example/mixin/ExampleMixin.class"
-]
+["example.refmap.json", "com/example/mixin/ExampleMixin.class"]
 ```
 
 Catalog:

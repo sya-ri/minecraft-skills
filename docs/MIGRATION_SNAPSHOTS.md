@@ -5,7 +5,14 @@ caller-normalized observations. Catalog: `compareMigrationSnapshots(before, afte
 MCP: `compare_migration_snapshots` with `before` and `after` objects.
 
 ```json
-{"version":"source","coverage":"region-A:blockstates:normalizer-v1","complete":true,"records":[{"key":"overworld:0,64,0","value":{"block":"minecraft:stone","properties":{}}}]}
+{
+  "version": "source",
+  "coverage": "region-A:blockstates:normalizer-v1",
+  "complete": true,
+  "records": [
+    { "key": "overworld:0,64,0", "value": { "block": "minecraft:stone", "properties": {} } }
+  ]
+}
 ```
 
 Each snapshot must identify the actual observed version, coverage and normalization contract,

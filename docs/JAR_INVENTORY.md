@@ -19,11 +19,11 @@ resource. Nested archives and runtime classpaths remain outside the inventory.
 
 Catalog `inspectJarInventoryRecord(archiveName, bytes)` reuses the platform descriptor parsers:
 
-| Platform | Identity / version source |
-| --- | --- |
-| `fabric` | Root `fabric.mod.json` ID and version |
-| `paper` | Active `paper-plugin.yml` or `plugin.yml` name and version; Paper descriptor precedence applies |
-| `velocity` | Root `velocity-plugin.json` ID and optional version |
+| Platform   | Identity / version source                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `fabric`   | Root `fabric.mod.json` ID and version                                                           |
+| `paper`    | Active `paper-plugin.yml` or `plugin.yml` name and version; Paper descriptor precedence applies |
+| `velocity` | Root `velocity-plugin.json` ID and optional version                                             |
 
 Descriptor identity is separate from full plugin validation. Invalid unrelated descriptor fields,
 missing entrypoint classes, or unknown runtime compatibility do not turn parsed name/version fields
