@@ -4,11 +4,8 @@ Use these commands for files on disk. For structured inputs, see the
 [MCP tools](mcp.md) or the [Node.js APIs](#package-apis). To try an example, [check a sample project](getting-started.md)
 or [install a skill](agents.md).
 
-This reference follows the repository. See the [changelog](../CHANGELOG.md) for changes
-since the last npm release. For a local checkout, run `pnpm build` and substitute
-`node packages/cli/dist/cli.mjs` for `minecraft-skills`. The separate
-[offline linter](lint.md) supports GitHub Actions annotations and
-policies for warnings and incomplete checks.
+For GitHub Actions annotations or a CI policy that rejects warnings or incomplete checks,
+use the [offline linter](lint.md).
 
 ## Choose an operation
 
@@ -66,15 +63,15 @@ Path, registry and API results require all terms to match the indexed record. Us
 
 Run `npx minecraft-skills help` for full syntax. For command-specific arguments, append
 `--help` to a registered command such as `resourcepack validate-translations`. The examples use `minecraft-skills`
-for the executable. Prefix it with `npx` when using the published package without a global
-installation. Each group gives the prefix for its command table.
+for the executable. Use `npx minecraft-skills` if you haven't installed it globally.
+Each group gives the prefix for its command table.
 
 ```text
 minecraft-skills <group> <subcommand> [arguments] [options]
 ```
 
 Lookups and checks usually print JSON. Discovery, cache and file-writing commands can print
-text or paths. On `main`, `validate-files` exits with status 1 for invalid pack files.
+text or paths. `validate-files` exits with status 1 for invalid pack files.
 Read the report for any checks skipped because of missing data.
 
 ### Command groups

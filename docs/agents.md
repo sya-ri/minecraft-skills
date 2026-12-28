@@ -63,10 +63,10 @@ or explain why it couldn't find one. A clean build alone doesn't prove the serve
 
 ### Update a local copy
 
-`skill write` exports the instructions bundled with the CLI you run. The source links above
-track `main`, so they can be newer than npm. To check an update, export to a temporary
-directory and compare it with your installed folder. The CLI refuses to overwrite existing
-files by default. Use `--force` only after reviewing any edits you want to keep.
+`skill write` exports the instructions bundled with the CLI you run. After updating the
+CLI, export the skill to a temporary directory and compare it with your installed copy.
+The CLI refuses to overwrite existing files by default. Use `--force` only after reviewing
+any edits you want to keep.
 
 ## Connect an MCP client
 

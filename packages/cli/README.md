@@ -18,6 +18,6 @@ Read the diagnostics even if the command succeeds. `validationComplete` tells yo
 the scan covered all supported checks. [Check a project](https://minecraft-skills.s7a.dev/getting-started.html)
 includes a sample pack and a missing function you can fix.
 
-Run `npx minecraft-skills help` for the commands in your installed release. The
-[CLI reference](https://minecraft-skills.s7a.dev/usage.html) covers the development
-branch. To use these commands in a coding agent, [install a skill](https://minecraft-skills.s7a.dev/agents.html#install-a-skill).
+Run `npx minecraft-skills help` to list the commands. The
+[CLI reference](https://minecraft-skills.s7a.dev/usage.html) explains the arguments and
+output for each group. To run checks in an editor, [install an agent skill](https://minecraft-skills.s7a.dev/agents.html#install-a-skill).

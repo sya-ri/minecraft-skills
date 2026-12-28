@@ -4,22 +4,22 @@ Run offline Minecraft Java Edition checks from a shell, a Node.js program or a G
 job. The same catalog validators power the Minecraft Skills CLI. The linter reads one local
 target and never launches a server, loads plugin classes, connects to RCON or fetches data.
 
-## Run from a checkout
+## Check a data pack
 
-The linter is in the [unreleased changes](../CHANGELOG.md#unreleased). Use the repository
-checkout to try it. From the root of minecraft-skills, build the packages and check one
-of the bundled skills.
+Install the linter as a development dependency with Node.js 22.12 or newer. Run it from
+your project root and point it at the directory containing `pack.mcmeta`. This example
+uses the [sample Java 1.21 pack](getting-started.md#data-packs).
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-node packages/lint/dist/cli.mjs skill packages/data/data/skills/minecraft-datapacks
+pnpm add -D @minecraft-skills/lint
+pnpm exec minecraft-skills-lint datapack ./demo --version 1.21
 ```
 
-Expect zero errors and warnings. Use the directory under `packages/data/data/skills/`
-because the scanner refuses symlinks, including the repository's `skills` link.
-Run `node packages/lint/dist/cli.mjs --help` for the available options. The following
-examples assume you have replaced the paths with your own.
+Before you add `welcome.mcfunction`, the linter reports `missing-datapack-reference`
+at line 1 of `start.mcfunction` and exits with status 1. Add the missing function and
+run the check again. The summary should show `0 errors, 0 warnings`.
+
+Run `pnpm exec minecraft-skills-lint --help` to list all options.
 
 ## Choose a target
 
@@ -39,12 +39,12 @@ rendering, load order and behavior on a running server need separate verificatio
 `--allow-merged-namespace-dependencies` only when other packs contribute to a local namespace.
 
 ```sh
-node packages/lint/dist/cli.mjs datapack packs/example --version 1.21 \
+pnpm exec minecraft-skills-lint datapack packs/example --version 1.21 \
   --expect-recipe demo:arrows=minecraft:spectral_arrow,4 --format github
-node packages/lint/dist/cli.mjs assets src/main/resources --version 26.2 \
+pnpm exec minecraft-skills-lint assets src/main/resources --version 26.2 \
   --reference-locale en_us --required-locale ja_jp --fail-on-warning
-node packages/lint/dist/cli.mjs paper-jar build/libs/plugin.jar --fail-on-warning
-node packages/lint/dist/cli.mjs mixin src/main/resources/example.mixins.json --format json
+pnpm exec minecraft-skills-lint paper-jar build/libs/plugin.jar --fail-on-warning
+pnpm exec minecraft-skills-lint mixin src/main/resources/example.mixins.json --format json
 ```
 
 Repeat `--expect-recipe` once per recipe ID to compare a fixed result item and count.
@@ -57,6 +57,8 @@ For translation comparison, supply at least one different `--required-locale` an
 for additional languages. The reference defaults to `en_us`. A missing locale is a warning.
 Language files in a project also get JSON and primitive value checks without comparison.
 
+For an [installed skill](agents.md#install-a-skill), run
+`pnpm exec minecraft-skills-lint skill .agents/skills/minecraft-datapacks`.
 The `skill` check resolves Markdown links relative to each document and bare `references/*.md`
 paths from the skill root. Unicode filenames and punctuation are supported. For paths containing
 spaces, use an inline code span or a link such as `[Guide](<references/First steps.md>)`.
@@ -77,7 +79,7 @@ a positive integer. Higher values can increase memory use or validation time.
 | `--max-model-graph-operations` |    250,000 | Model and blockstate graph work           |
 
 ```sh
-node packages/lint/dist/cli.mjs assets src/main/resources --version 26.2 \
+pnpm exec minecraft-skills-lint assets src/main/resources --version 26.2 \
   --max-text-bytes 33554432 --max-content-nodes 2000000 --max-model-graph-operations 2000000
 ```
 
@@ -104,30 +106,29 @@ A successful static check alone cannot establish that a pack loads or a plugin w
 
 ## GitHub Actions
 
-After building the workspace, run the linter with `--format github` to emit
-[workflow annotations](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
+After your workflow installs the project's dependencies, use `--format github` to show
+[annotations](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 at the affected files and lines. The exit code determines whether the step passes.
 
 ```yaml
-- name: Check the data pack skill
-  run: |
-    node packages/lint/dist/cli.mjs skill packages/data/data/skills/minecraft-datapacks --format github
+- name: Check the data pack
+  run: pnpm exec minecraft-skills-lint datapack ./demo --version 1.21 --format github
 ```
 
 ## Node.js API
 
-Use the package entry point in a workspace that depends on `@minecraft-skills/lint`.
-For a checkout of this repository, the built module is `packages/lint/dist/index.mjs`.
+Use `lint` for the report and `lintExitCode` to apply your build policy. This example
+fails on warnings as well as errors.
 
 ```js
 import { lint, lintExitCode } from "@minecraft-skills/lint";
 
-const report = lint({ kind: "datapack", path: "packs/example", version: "1.21" });
+const report = lint({ kind: "datapack", path: "./demo", version: "1.21" });
 console.log(JSON.stringify(report));
 process.exitCode = lintExitCode(report, { failOnWarning: true });
 ```
 
-For a datapack, pass `expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count: 4 }]`.
+To check a recipe in a data pack, pass `expectedRecipeResults: [{ recipe: "demo:arrows", item: "minecraft:spectral_arrow", count: 4 }]`.
 For resource packs or assets, use `limits` with `maxTextContentCharacters`, `maxContentNodes`
 and `maxModelGraphOperations`. The scanner also uses the text limit as a UTF-8 byte budget.
 

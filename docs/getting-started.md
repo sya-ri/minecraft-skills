@@ -1,6 +1,6 @@
 # Check a project
 
-Use Node.js 22.12 or newer. The examples run the published CLI with `npx`.
+Use Node.js 22.12 or newer. The examples run the CLI with `npx`.
 You can try the first check in an empty directory. If you already have a project,
 substitute its Java Edition version and the directory that contains `pack.mcmeta`.
 

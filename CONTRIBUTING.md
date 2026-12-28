@@ -17,10 +17,10 @@ The root `pnpm test` ends with one full scan through the built maintainer CLI. U
 
 ## Documentation
 
-The [site](https://minecraft-skills.s7a.dev/) follows `main`. Start with the implementation
-and an example you can reproduce. Check the npm release before adding an install command
-and flag any differences in [Unreleased](CHANGELOG.md#unreleased). Keep the root and npm
-READMEs short enough to try the first example. Put option details and limits in the
+Write the [documentation](https://minecraft-skills.s7a.dev/) for someone using the
+package. Start with a working example and verify it against the package tarball.
+Record pending release notes in the [changelog](CHANGELOG.md#unreleased). Keep the root
+and npm READMEs short enough to try the first example. Put option details and limits in the
 [CLI](docs/USAGE.md), [MCP](docs/mcp.md) or [TypeScript](docs/catalog.md) reference.
 
 ```sh

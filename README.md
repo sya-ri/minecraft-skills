@@ -17,6 +17,5 @@ format, so specify the pack type even when all you have is `pack.mcmeta`.
 missing function from the first error to a passing check. To work in your editor,
 [install an agent skill or connect the MCP server](https://minecraft-skills.s7a.dev/agents.html).
 
-The [documentation](https://minecraft-skills.s7a.dev/) tracks `main`. Check the
-[changelog](CHANGELOG.md) for differences from the npm release or see
-[Contributing](CONTRIBUTING.md) to build the project locally.
+See the [documentation](https://minecraft-skills.s7a.dev/) for the CLI, MCP and TypeScript
+references. To build the project locally, read [Contributing](CONTRIBUTING.md).

@@ -20,7 +20,7 @@
   "bugs": {
     "url": "https://github.com/sya-ri/minecraft-skills/issues"
   },
-  "homepage": "https://github.com/sya-ri/minecraft-skills#readme",
+  "homepage": "https://minecraft-skills.s7a.dev/lint.html",
   "engines": {
     "node": ">=22.12"
   },

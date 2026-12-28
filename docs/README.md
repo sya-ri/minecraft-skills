@@ -37,5 +37,3 @@ class named in the descriptor. For an API change, look up the
 Use the [CLI reference](USAGE.md) for files on disk or the [MCP reference](mcp.md) for
 tool inputs. To call a check from your own code, try the [TypeScript examples](catalog.md#examples).
 Check [version coverage](VERSION_SUPPORT.md) before relying on an empty result.
-
-This site follows `main`. The [changelog](../CHANGELOG.md) lists changes awaiting release.

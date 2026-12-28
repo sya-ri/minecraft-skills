@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/sya-ri/minecraft-skills/issues"
   },
-  "homepage": "https://github.com/sya-ri/minecraft-skills#readme",
+  "homepage": "https://minecraft-skills.s7a.dev/",
   "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=22.12"

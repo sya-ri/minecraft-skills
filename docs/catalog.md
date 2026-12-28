@@ -50,7 +50,7 @@ The output is `missing-datapack-reference`. Add an entry with
 `path: "data/demo/function/welcome.mcfunction"` and `content: "say Welcome"` to the
 array and run it again. Check `valid`, `validationComplete` and any remaining diagnostics.
 
-For a specific recipe on `main`, include `expectedRecipeResults` with entries such as
+To check a specific recipe, include `expectedRecipeResults` with entries such as
 `{ recipe: "example:arrows", item: "minecraft:spectral_arrow", count: 4 }`. This compares
 the declared output. Test ingredient matching separately.
 
@@ -76,8 +76,8 @@ console.log(resourcepackProject.validationIncompleteReasons);
 ```
 
 The files omit `pack.mcmeta`, so the project is incomplete. Inspect
-`unsupportedReferenceKinds` before claiming coverage of a custom asset. To adjust a scan
-on `main`, set `limits.maxTextContentCharacters`, `limits.maxContentNodes` or
+`unsupportedReferenceKinds` before claiming coverage of a custom asset. To adjust the scan limits,
+set `limits.maxTextContentCharacters`, `limits.maxContentNodes` or
 `limits.maxModelGraphOperations` independently.
 
 ### Plan a listener review

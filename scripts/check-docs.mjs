@@ -49,7 +49,12 @@ for (const file of pending) {
   }
 }
 
-// Published READMEs are outside the VitePress source tree.
+// Package homepages and READMEs are outside the VitePress source tree.
+for await (const file of glob(["package.json", "packages/*/package.json"])) {
+  const { homepage } = JSON.parse(await readFile(file, "utf8"));
+  if (homepage) checkLink(file, homepage);
+}
+
 for await (const file of glob(["README.md", "packages/*/README.md"])) {
   const markdown = await readFile(file, "utf8");
   for (const [, href] of markdown.matchAll(/\]\((https:\/\/[^)\s]+)\)/g)) {
