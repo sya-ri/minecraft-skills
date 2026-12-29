@@ -1,6 +1,6 @@
 # Contributing
 
-This repository uses mise, pnpm workspaces, TypeScript, ArkType, tsdown, tsgo, Vitest, Biome, and
+This repository uses mise, pnpm workspaces, TypeScript, ArkType, tsdown, Vitest, Biome, and
 sherif.
 
 ## Setup

@@ -18,8 +18,8 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsgo -p tsconfig.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:tsc": "pnpm typecheck",
     "test": "vitest run --config ../../vitest.config.ts",
     "validate": "node dist/cli.mjs validate"
   },
@@ -30,7 +30,6 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "tsdown": "0.23.13",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
