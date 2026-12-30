@@ -5,18 +5,18 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/check.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.2'
+        - 'jdx/mise-action@v5.8.0'
     '.github/workflows/data-refresh.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.2'
+        - 'jdx/mise-action@v5.8.0'
     '.github/workflows/docs.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.1'
-        - 'jdx/mise-action@v5.6.2'
+        - 'jdx/mise-action@v5.8.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.6.2'
+        - 'jdx/mise-action@v5.8.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -40,8 +40,8 @@ dependencies:
         repo_id: 496012378
         uses:
             - 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
-    'jdx/mise-action@v5.6.2':
-        ref: 'v5.6.2'
-        commit: 'sha1-409a78585f16b1cb5a75497118d8054c35839b01'
+    'jdx/mise-action@v5.8.0':
+        ref: 'v5.8.0'
+        commit: 'sha1-52c224d3fd1306f28093070a2459b5ad26d3fcf7'
         owner_id: 216188
         repo_id: 738284564
